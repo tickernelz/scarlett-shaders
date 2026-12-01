@@ -38,6 +38,8 @@ def compile_and_validate(hlsl, stage, workdir, tag):
 
 
 def equivalence(code, stage, lanes, sig=None):
+    if stage == "cs":
+        return equivalence_cs(code, sig)
     if lanes <= 0:
         return None, ""
     try:
@@ -60,12 +62,43 @@ def equivalence(code, stage, lanes, sig=None):
                     continue
                 got_bits = evaluate.bits(got) if isinstance(got, float) else got
                 checked += 1
-                if want != got_bits and bad == 0:
-                    first = "lane=%d %s.%s isa=%s hlsl=%s" % (lane, tgt, "xyzw"[k], "%08x" % (want or 0), "%08x" % (got_bits or 0))
-                bad += want != got_bits
+                if not evaluate.same_bits(want, got_bits):
+                    if bad == 0:
+                        first = "lane=%d %s.%s isa=%s hlsl=%s" % (lane, tgt, "xyzw"[k], "%08x" % (want or 0), "%08x" % (got_bits or 0))
+                    bad += 1
     if checked == 0:
         return None, ""
     return (bad == 0), ("components=%d mismatch=%d %s" % (checked, bad, first)).strip()
+
+
+
+def equivalence_cs(code, sig):
+    numthreads = tuple((sig or {}).get("numthreads") or (8, 8, 1))
+    try:
+        lifter, ins = lift.lift_function(code, "cs", sig)
+        text = lifter.render()
+        layout = lift.cs_layout((sig or {}).get("rsrc2"))
+    except lift.Unsupported:
+        return None, ""
+    checked = bad = 0
+    first = ""
+    for gid in ((0, 0, 0), (1, 0, 2)):
+        isa_mem, isa_lds = evaluate.Mem(), evaluate.Lds()
+        evaluate.cs_workgroup(ins, numthreads, gid, isa_mem, isa_lds, layout=layout)
+        hl_mem, hl_lds = evaluate.Mem(), evaluate.Lds()
+        evaluate.run_hlsl_cs(text, numthreads, gid, 0, hl_mem, hl_lds, layout=layout)
+        for kind, want_map, got_map in (("mem", isa_mem.w, hl_mem.w), ("lds", isa_lds.w, hl_lds.w)):
+            for k in sorted(set(want_map) | set(got_map)):
+                checked += 1
+                want = want_map.get(k, 0)
+                got = got_map.get(k, 0)
+                if not evaluate.same_bits(want, got):
+                    bad += 1
+                    if not first:
+                        first = "%s[0x%x] isa=%08x hlsl=%08x" % (kind, k, want & 0xFFFFFFFF, got & 0xFFFFFFFF)
+    if checked == 0:
+        return None, ""
+    return (bad == 0), ("words=%d mismatch=%d %s" % (checked, bad, first)).strip()
 
 
 def main():

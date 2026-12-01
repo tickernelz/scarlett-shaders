@@ -1,0 +1,36 @@
+{
+ "summary": {
+  "cs": {
+   "calls": 42,
+   "distinct": 42,
+   "in_rpf_im": 42,
+   "distinct_rs": {
+    "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159": 41,
+    "16a3165714a35eea5d1771e8f422d254fe331dd9b8a262faf6d70c5b1134849d": 1
+   },
+   "numthreads_fssm_eq_psv0": "42/42",
+   "numthreads": {
+    "[8, 8, 1]": 35,
+    "[16, 16, 1]": 7
+   },
+   "rsrc2": {
+    "0x0000138a": 16,
+    "0x0000098a": 21,
+    "0x0001098a": 4,
+    "0x0000098c": 1
+   },
+   "lifter": {
+    "n": 42,
+    "dxc_valid": 0,
+    "equivalent_of_valid": 0,
+    "failure_classes": [
+     [
+      "unsupported cs_rsrc2_missing",
+      42
+     ]
+    ]
+   }
+  }
+ },
+ "note": "produced by the unmodified artifacts/zha8624/cs_lift_driver.py with the cs_gate-era kit; the driver passes no compute descriptor, so every cs lift stops at cs_rsrc2_missing"
+}
