@@ -525,18 +525,26 @@ def decode_at(words, pos):
         opcode = fields["target"]
     elif fmt == "smem":
         opcode = (w >> 18) & 0x7F
-        fields = {"op": opcode, "sdst": (w >> 6) & 0x7F, "sbase": ((w >> 16) & 0x3F),
-                  "soffset": (w1 & 0x3FF), "offset": (w1 >> 21) & 0xFFF,
-                  "imm": bool((w1 >> 20) & 1), "glc": bool((w >> 17) & 1)}
+        fields = {"op": opcode, "sdst": (w >> 6) & 0x7F, "sbase": ((w >> 1) & 0x1F) * 4,
+                  "soffset": (w1 >> 24) & 0xFF, "offset": w1 & 0xFFFFF,
+                  "glc": bool((w >> 16) & 1), "dlc": bool((w >> 14) & 1)}
         name = SMEM_OPS.get(opcode, "smem_op_%d" % opcode)
-    elif fmt in ("mubuf", "mtbuf"):
-        opcode = (w >> 18) & 0xFF if fmt == "mubuf" else (w >> 16) & 0x7
+    elif fmt == "mubuf":
+        opcode = (w >> 18) & 0xFF
+        fields = {"op": opcode, "vdst": (w1 >> 8) & 0xFF, "vaddr": w1 & 0xFF,
+                  "srsrc": ((w1 >> 16) & 0x1F) * 4, "soffset": (w1 >> 24) & 0xFF,
+                  "idxen": bool((w >> 13) & 1), "offen": bool((w >> 12) & 1),
+                  "offset": w & 0xFFF, "glc": bool((w >> 14) & 1), "dlc": bool((w >> 15) & 1),
+                  "slc": bool((w1 >> 22) & 1), "tfe": bool((w1 >> 23) & 1)}
+        name = MUBUF_OPS.get(opcode)
+    elif fmt == "mtbuf":
+        opcode = (w >> 16) & 0x7
         fields = {"op": opcode, "vdst": (w >> 4) & 0xFF, "vaddr": w1 & 0xFF,
                   "srsrc": ((w >> 16) & 0x1F) * 4, "soffset": (w1 >> 24) & 0xFF,
                   "idxen": bool((w >> 13) & 1), "offen": bool((w >> 12) & 1),
-                  "offset": (w1 >> 16) & 0xFFFF if fmt == "mubuf" else (w1 >> 0) & 0xFFF,
+                  "offset": (w1 >> 0) & 0xFFF,
                   "glc": bool((w1 >> 14) & 1), "slc": bool((w1 >> 13) & 1), "tfe": bool((w1 >> 23) & 1)}
-        name = (MUBUF_OPS if fmt == "mubuf" else MTBUF_OPS).get(opcode)
+        name = MTBUF_OPS.get(opcode)
     elif fmt == "mimg":
         opcode = (((w >> 16) & 0xFC) >> 2) | (((w >> 24) & 7) << 6)
         fields = {"op": opcode, "nsa": MIMG_NSA(w), "slc": bool((w >> 25) & 1), "glc": bool((w >> 24) & 1), "vdst": (w >> 4) & 0xFF,
