@@ -341,7 +341,8 @@ def run_offset(rpf, offset, stride, limit):
     for idx, rec in enumerate(picked):
         dxbc = rpf9_shaders.inflate_record(mm, rec[3], rec[4], rec[5])
         for stage in rpf9_shaders.dxil_stages(dxbc)[1]:
-            words, _ = amdgcn.split_stream(stage["code"][base:])
+            words, _ = amdgcn.split_stream(stage["code"])
+            words = words[base // 4:]
             body = struct.pack("<%dI" % len(words), *words)
             decoded = amdgcn.decode(body)
             stat["stages"] += 1

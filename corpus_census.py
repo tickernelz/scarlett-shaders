@@ -30,7 +30,8 @@ def main():
     for rec in records:
         dxbc = rpf9_shaders.inflate_record(mm, rec[3], rec[4], rec[5])
         for st in rpf9_shaders.dxil_stages(dxbc)[1]:
-            words, _ = amdgcn.split_stream(st["code"][base:])
+            words, _ = amdgcn.split_stream(st["code"])
+            words = words[base // 4:]
             body = struct.pack("<%dI" % len(words), *words)
             stat["stages"] += 1
             decoded = amdgcn.decode(body)

@@ -377,13 +377,18 @@ def size_of(w, w1):
     if fmt in LONG_FORMATS:
         return 8
     if fmt == "sop2":
-        return 8 if (w & 0xFF) == 0xFF or ((w >> 8) & 0xFF) == 0xFF else 4
+        if (w & 0xFF) == 0xFF or ((w >> 8) & 0xFF) == 0xFF:
+            name = OPCODES.get(("sop2", (w >> 23) & 0x3F))
+            return 12 if name and name.endswith("_b64") else 8
+        return 4
     if fmt == "sopc":
         return 8 if (w & 0xFF) == 0xFF or ((w >> 8) & 0xFF) == 0xFF else 4
     if fmt == "sopk":
         return 8 if (w >> 24) == 0xBA and (w >> 23) & 1 else 4
     if fmt == "sop1":
-        return 8 if (w & 0xFF) == 0xFF else 4
+        if (w & 0xFF) == 0xFF:
+            return 12 if OPCODES.get(("sop1", (w >> 8) & 0xFF)) in SOP1_64_LITERAL else 8
+        return 4
     if fmt == "sopp":
         return 4
     if fmt in ("vop1", "vop2", "vopc"):
@@ -449,6 +454,9 @@ def src9(raw, literal):
     return src8(raw, False, literal)
 
 
+SOP1_64_LITERAL = {"s_mov_b64", "s_swappc_b64", "s_getpc_b64", "s_setpc_b64"}
+
+
 def decode_at(words, pos):
     w = words[pos]
     w1 = words[pos + 1] if pos + 1 < len(words) else 0
@@ -466,12 +474,14 @@ def decode_at(words, pos):
     if fmt == "sop2":
         opcode = (w >> 23) & 0x3F
         fields = {"op": opcode, "sdst": (w >> 16) & 0x7F, "ssrc0": w & 0xFF, "op_byte3": w >> 24,
-                  "ssrc1": (w >> 8) & 0xFF, "literal": w1 if n == 2 else None}
+                  "ssrc1": (w >> 8) & 0xFF, "literal": w1 if n >= 2 else None,
+                  "literal_hi": w2 if n == 3 else None}
         name = OPCODES.get((fmt, opcode))
     elif fmt == "sop1":
         opcode = (w >> 8) & 0xFF
         fields = {"op": opcode, "sdst": (w >> 16) & 0x7F, "ssrc0": w & 0xFF,
-                  "literal": w1 if n == 2 else None}
+                  "literal": w1 if n >= 2 else None,
+                  "literal_hi": w2 if n == 3 else None}
         name = OPCODES.get((fmt, opcode))
     elif fmt == "sopk":
         base = (w >> 24) - 0xB0
@@ -547,8 +557,16 @@ def decode_at(words, pos):
         name = MTBUF_OPS.get(opcode)
     elif fmt == "mimg":
         opcode = (((w >> 16) & 0xFC) >> 2) | (((w >> 24) & 7) << 6)
-        fields = {"op": opcode, "nsa": MIMG_NSA(w), "slc": bool((w >> 25) & 1), "glc": bool((w >> 24) & 1), "vdst": (w >> 4) & 0xFF,
-                  "vaddr": w1 & 0xFF, "srsrc": ((w >> 16) & 0x3F) * 4, "ssamp": (w1 >> 24) & 0x1F, "dmask": (w1 >> 12) & 0xF, "words": list(chunk)}
+        nsa = MIMG_NSA(w)
+        extra = []
+        for _w in chunk[2:]:
+            extra.extend([_w & 0xFF, (_w >> 8) & 0xFF, (_w >> 16) & 0xFF])
+        fields = {"op": opcode, "nsa": nsa, "dim": (w >> 3) & 7, "slc": bool((w >> 25) & 1), "glc": bool((w >> 13) & 1),
+                  "unorm": bool((w >> 12) & 1), "tfe": bool((w >> 16) & 1), "lwe": bool((w >> 17) & 1),
+                  "vdst": (w1 >> 8) & 0xFF, "vaddr": w1 & 0xFF, "srsrc": ((w1 >> 16) & 0x1F) * 4,
+                  "ssamp": ((w1 >> 21) & 0x1F) * 4, "dmask": (w >> 8) & 0xF, "a16": bool((w1 >> 30) & 1),
+                  "vaddr_hi": extra if nsa else [],
+                  "words": list(chunk)}
         name = MIMG_OPS.get(opcode)
     elif fmt == "flat":
         opcode = (w >> 18) & 0x7F
@@ -557,8 +575,8 @@ def decode_at(words, pos):
         name = (nm.replace("flat_", "global_", 1) if (w >> 15) & 1 else nm) if nm else None
     elif fmt == "ds":
         opcode = (w >> 18) & 0xFF
-        fields = {"op": opcode, "vdst": (w >> 4) & 0xFF, "vaddr": w1 & 0xFF,
-                  "offset0": (w1 >> 8) & 0xFF, "offset1": (w1 >> 16) & 0xFF, "gds": bool((w >> 16) & 1)}
+        fields = {"op": opcode, "offset0": w & 0xFF, "offset1": (w >> 8) & 0xFF, "gds": bool((w >> 16) & 1),
+                  "vaddr": w1 & 0xFF, "data0": (w1 >> 8) & 0xFF, "data1": (w1 >> 16) & 0xFF, "vdst": (w1 >> 24) & 0xFF}
         name = DS_OPS.get(opcode)
     elif fmt == "vintrp":
         opcode = (w >> 16) & 3
@@ -587,13 +605,36 @@ def decode(code):
 
 def split_stream(code):
     words = list(struct.unpack("<%dI" % (len(code) // 4), code))
+    prefix = ENTRY_HEADER_WORDS + ENTRY_PREFIX_WORDS
     end = None
-    for i in range(len(words)):
+    for i in range(prefix, len(words)):
         if words[i] == S_ENDPGM:
             end = i
             break
     if end is None:
         raise ValueError("code section has no S_ENDPGM")
+    for _ in range(16):
+        want = end
+        pos = prefix
+        while pos <= end:
+            d = decode_at(words, pos)
+            if d.name and (d.name == "s_branch" or d.name.startswith("s_cbranch")):
+                target = pos + 1 + d.fields["simm16_signed"]
+                if target > want:
+                    want = target
+            pos += d.size // 4
+        if want <= end:
+            break
+        nxt = None
+        for i in range(want, len(words)):
+            if words[i] == S_ENDPGM and all(w in (S_CODE_END, 0) for w in words[i + 1:]):
+                nxt = i
+                break
+        if nxt is None or nxt == end:
+            raise ValueError("branch target beyond the last S_ENDPGM")
+        end = nxt
+    else:
+        raise ValueError("code section does not settle")
     return words[:end + 1], words[end + 1:]
 
 
