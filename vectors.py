@@ -333,7 +333,7 @@ REF = {
     "s_mul_i32": lambda a, b: u32(a * b),
     "s_bfe_u32": lambda a, b: bfe(b, a & 0x7F, (a >> 16) & 0x7F), "s_bfe_i32": lambda a, b: bfe_i(b, a & 0x7F, (a >> 16) & 0x7F),
     "s_absdiff_i32": lambda a, b: u32(i32(a) - i32(b)) if i32(a) >= i32(b) else u32(i32(b) - i32(a)), "s_mul_hi_u32": ref_mulhi, "s_mul_hi_i32": ref_mulhi_i,
-    "s_mov_b32": lambda a: u32(a), "s_not_b32": lambda a: u32(~a), "s_brev_b32": ref_bfrev,
+    "s_mov_b32": lambda a: u32(a), "s_mov_b64": lambda a: u32(a), "s_not_b32": lambda a: u32(~a), "s_brev_b32": ref_bfrev,
     "s_ff1_i32_b32": ref_ffbl, "s_flbit_i32_b32": ref_ffbh,
     "s_abs_i32": lambda a: u32(abs(i32(a))),
     "s_sext_i32_i8": lambda a: u32((a & 0xFF) - (0x100 if a & 0x80 else 0)), "s_sext_i32_i16": lambda a: u32((a & 0xFFFF) - (0x10000 if a & 0x8000 else 0)),
@@ -406,6 +406,239 @@ def inputs_for(op, arity):
     if arity == 3:
         return [(pool[i], pool[(i * 5 + 1) % len(pool)], pool[(i * 3 + 2) % len(pool)]) for i in range(len(pool))]
     return []
+
+
+def program_cases():
+    def ins(offset, fmt, name, opcode, size, fields):
+        fields = dict(fields)
+        fields.setdefault("literal", None)
+        return amdgcn.Decoded(offset, fmt, opcode, name, [0] * (size // 4), fields)
+
+    def sgpr(index):
+        return amdgcn.Operand("sgpr", index)
+
+    def exp_mrt(offset, srcs, size=8):
+        return ins(offset, "exp", "exp", 0, size, {"target": 0, "en": (True, True, False, False), "done": True,
+                                                   "compr": False, "vm": True, "src": list(srcs) + [0, 0]})
+
+    endpgm = lambda off: ins(off, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0})
+    loop = [
+        ins(0, "sop1", "s_mov_b32", 3, 4, {"sdst": 0, "ssrc0": 128}),
+        ins(4, "sop2", "s_add_u32", 0, 4, {"sdst": 0, "ssrc0": 0, "ssrc1": 129, "op_byte3": 0}),
+        ins(8, "sopc", "s_cmp_lt_u32", 3, 4, {"ssrc0": 0, "ssrc1": 136}),
+        ins(12, "sopp", "s_cbranch_scc1", 132, 4, {"simm16": 0xFFFD, "simm16_signed": -3}),
+        ins(16, "vop1", "v_mov_b32", 1, 4, {"vdst": 0, "src0": sgpr(0)}),
+        exp_mrt(20, [0, 0]),
+        endpgm(28),
+    ]
+    pair = [
+        ins(0, "sop1", "s_mov_b64", 4, 4, {"sdst": 2, "ssrc0": 4}),
+        ins(4, "vop1", "v_mov_b32", 1, 4, {"vdst": 0, "src0": sgpr(2)}),
+        ins(8, "vop1", "v_mov_b32", 1, 4, {"vdst": 1, "src0": sgpr(3)}),
+        exp_mrt(12, [0, 1]),
+        endpgm(20),
+    ]
+    exec_pair = [
+        ins(0, "sop1", "s_mov_b64", 4, 4, {"sdst": 0, "ssrc0": 126}),
+        ins(4, "vop1", "v_mov_b32", 1, 4, {"vdst": 0, "src0": sgpr(0)}),
+        ins(8, "vop1", "v_mov_b32", 1, 4, {"vdst": 1, "src0": sgpr(1)}),
+        exp_mrt(12, [0, 1]),
+        endpgm(20),
+    ]
+    forward = [
+        ins(0, "sopc", "s_cmp_lt_u32", 3, 4, {"ssrc0": 128, "ssrc1": 129}),
+        ins(4, "sopp", "s_cbranch_scc0", 132, 4, {"simm16": 3, "simm16_signed": 3}),
+        ins(8, "vop1", "v_mov_b32", 1, 4, {"vdst": 0, "src0": sgpr(0)}),
+        exp_mrt(12, [0, 0]),
+        endpgm(20),
+    ]
+    rows = []
+    for name, code in (("loop", loop), ("pair", pair), ("exec_pair", exec_pair), ("forward", forward)):
+        try:
+            lifter, ins_list = lift.lift_function(None, "ps", {}, ins=code)
+            text = lifter.render()
+        except Exception as e:
+            rows.append((name, "LIFT " + type(e).__name__ + ": " + str(e)[:60]))
+            continue
+        if name == "loop":
+            want_mode = "blocks"
+        elif name == "forward":
+            want_mode = "structured"
+        else:
+            want_mode = "structured"
+        if lifter.mode != want_mode:
+            rows.append((name, "MODE %s != %s" % (lifter.mode, want_mode)))
+            continue
+        bad = 0
+        try:
+            for lane in range(4):
+                isa = ev.Isa(ins_list, lane, 0).run()
+                hl = ev.render_env(text, lane)
+                for tgt in sorted(set(isa) | set(hl)):
+                    for k in range(4):
+                        want = isa.get(tgt, [None] * 4)[k]
+                        got = hl.get(tgt, [None] * 4)[k]
+                        if want is None:
+                            continue
+                        got_bits = bits(got) if isinstance(got, float) else got
+                        if not ev.same_bits(want, got_bits):
+                            bad += 1
+        except (lift.Unsupported, ValueError, KeyError, IndexError, TypeError, ZeroDivisionError) as e:
+            rows.append((name, "EVAL " + type(e).__name__ + ": " + str(e)[:60]))
+            continue
+        rows.append((name, "lane_mismatch=%d" % bad if bad else "ok"))
+    return rows
+
+
+def pair_ops():
+    def ins(offset, fmt, name, opcode, size, fields):
+        fields = dict(fields)
+        fields.setdefault("literal", None)
+        return amdgcn.Decoded(offset, fmt, opcode, name, [0] * (size // 4), fields)
+
+    def sgpr(index):
+        return amdgcn.Operand("sgpr", index)
+
+    def exp_pair(offset, srcs):
+        return ins(offset, "exp", "exp", 0, 8, {"target": 0, "en": (True, True, False, False), "done": True,
+                                                "compr": False, "vm": True, "src": list(srcs) + [0, 0]})
+
+    def tail(offset, count=2):
+        return [ins(offset + 4 * k, "vop1", "v_mov_b32", 1, 4, {"vdst": k, "src0": sgpr(4 + k)})
+                for k in range(count)]
+
+    cases = []
+    for name, opcode in (("s_and_b64", 0xF), ("s_or_b64", 0x11), ("s_xor_b64", 0x13), ("s_andn2_b64", 0x15),
+                         ("s_orn2_b64", 0x17), ("s_nand_b64", 0x19), ("s_nor_b64", 0x1B), ("s_xnor_b64", 0x1D),
+                         ("s_lshl_b64", 0x1F), ("s_lshr_b64", 0x21)):
+        cases.append((name, [ins(0, "sop2", name, opcode, 4, {"sdst": 4, "ssrc0": 0, "ssrc1": 2, "op_byte3": 0})]
+                      + tail(4) + [exp_pair(12, [0, 1]), ins(20, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0})]))
+    cases.append(("s_cselect_b64", [
+        ins(0, "sopc", "s_cmp_lt_u32", 3, 4, {"ssrc0": 0, "ssrc1": 2}),
+        ins(4, "sop2", "s_cselect_b64", 0xB, 4, {"sdst": 4, "ssrc0": 0, "ssrc1": 2, "op_byte3": 0})]
+        + tail(8) + [exp_pair(16, [0, 1]), ins(24, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0})]))
+    for name, opcode in (("s_wqm_b64", 0xA), ("s_not_b64", 0x8), ("s_and_saveexec_b64", 0x24), ("s_or_saveexec_b64", 0x25)):
+        cases.append((name, [ins(0, "sop1", name, opcode, 4, {"sdst": 4, "ssrc0": 2})]
+                      + tail(4) + [exp_pair(12, [0, 1]), ins(20, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0})]))
+    for name, opcode in (("s_bcnt1_i32_b64", 0x10), ("s_ff1_i32_b64", 0x14)):
+        cases.append((name, [ins(0, "sop1", name, opcode, 4, {"sdst": 4, "ssrc0": 0})]
+                      + tail(4, 1) + [exp_pair(8, [0, 0]), ins(16, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0})]))
+    rows = []
+    for name, code in cases:
+        try:
+            lifter, ins_list = lift.lift_function(None, "ps", {}, ins=code)
+            text = lifter.render()
+            bad = 0
+            for lane in range(4):
+                isa = ev.Isa(ins_list, lane, 0).run()
+                hl = ev.render_env(text, lane)
+                for tgt in sorted(set(isa) | set(hl)):
+                    for k in range(4):
+                        want = isa.get(tgt, [None] * 4)[k]
+                        got = hl.get(tgt, [None] * 4)[k]
+                        if want is None:
+                            continue
+                        got_bits = bits(got) if isinstance(got, float) else got
+                        if not ev.same_bits(want, got_bits):
+                            bad += 1
+            rows.append((name, "lane_mismatch=%d" % bad if bad else "ok"))
+        except Exception as e:
+            rows.append((name, type(e).__name__ + ": " + str(e)[:60]))
+    return rows
+
+
+def texture_ops():
+    def ins(offset, fmt, name, opcode, size, fields):
+        return amdgcn.Decoded(offset, fmt, opcode, name, [0] * (size // 4), fields)
+
+    def tex(offset, name, opcode, vdst, vaddr, dmask, **extra):
+        f = {"dim": 1, "nsa": 0, "a16": False, "tfe": False, "lwe": False, "unorm": False, "vaddr_hi": [],
+             "vdst": vdst, "vaddr": vaddr, "srsrc": 8, "ssamp": 4, "dmask": dmask}
+        f.update(extra)
+        return ins(offset, "mimg", name, opcode, 8 + 4 * f["nsa"], f)
+
+    def interp(offset, name, opcode, vdst, vaddr, chan):
+        return ins(offset, "vintrp", name, opcode, 4, {"op": opcode, "vdst": vdst, "vaddr": vaddr, "attr": 0, "attrchan": chan})
+
+    def exp_mrt(offset, srcs):
+        return ins(offset, "exp", "exp", 0, 8, {"target": 0, "en": (True, True, True, True), "done": True, "compr": False, "vm": True, "src": list(srcs)})
+
+    def end(offset):
+        return ins(offset, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0})
+
+    def coords(offset):
+        return [ins(offset, "vop1", "v_mov_b32", 1, 4, {"vdst": 2, "src0": amdgcn.Operand("sgpr", 4)}),
+                ins(offset + 4, "vop1", "v_mov_b32", 1, 4, {"vdst": 3, "src0": amdgcn.Operand("sgpr", 5)})]
+
+    cases = [
+        ("image_load", coords(0) + [tex(8, "image_load", 0, 4, 2, 0xF), exp_mrt(16, [4, 5, 6, 7]), end(24)]),
+        ("image_load_dmask_5", coords(0) + [tex(8, "image_load", 0, 4, 2, 0x5), exp_mrt(16, [4, 4, 6, 6]), end(24)]),
+        ("image_sample_lz", coords(0) + [tex(8, "image_sample_lz", 39, 4, 2, 0xF), exp_mrt(16, [4, 5, 6, 7]), end(24)]),
+        ("image_sample_l", coords(0) + [tex(8, "image_sample_l", 36, 4, 2, 0xF), exp_mrt(16, [4, 5, 6, 7]), end(24)]),
+        ("image_sample_b", coords(0) + [tex(8, "image_sample_b", 37, 4, 2, 0xF), exp_mrt(16, [4, 5, 6, 7]), end(24)]),
+        ("image_gather4_lz", coords(0) + [tex(8, "image_gather4_lz", 71, 4, 2, 0x2), exp_mrt(16, [4, 5, 6, 7]), end(24)]),
+        ("image_sample_lz_a16", [ins(0, "vop1", "v_mov_b32", 1, 4, {"vdst": 2, "src0": amdgcn.Operand("sgpr", 4)}),
+                                 tex(4, "image_sample_lz", 39, 4, 2, 0xF, a16=True), exp_mrt(12, [4, 5, 6, 7]), end(20)]),
+        ("image_sample_lz_nsa", coords(0) + [ins(8, "vop1", "v_mov_b32", 1, 4, {"vdst": 9, "src0": amdgcn.Operand("sgpr", 6)}),
+                                             tex(12, "image_sample_lz", 39, 4, 2, 0xF, nsa=1, vaddr_hi=[9, 0, 0]),
+                                             exp_mrt(24, [4, 5, 6, 7]), end(32)]),
+        ("interp_pair", [interp(0, "v_interp_p1_f32", 0, 2, 0, 0), interp(4, "v_interp_p1_f32", 0, 3, 0, 1),
+                         interp(8, "v_interp_p2_f32", 1, 2, 1, 0), interp(12, "v_interp_p2_f32", 1, 3, 1, 1),
+                         tex(16, "image_sample_lz", 39, 4, 2, 0xF), exp_mrt(24, [4, 5, 6, 7]), end(32)]),
+    ]
+    split = {"in": [{"semantic": "TEXCOORD", "index": 1, "system": 0, "type": "float4", "register": 1, "mask": 3, "rw": 3},
+                    {"semantic": "TEXCOORD", "index": 5, "system": 0, "type": "float4", "register": 1, "mask": 12, "rw": 12}],
+             "out": []}
+    cases.append(("interp_split_register", [interp(0, "v_interp_p1_f32", 0, 2, 0, 0), interp(4, "v_interp_p1_f32", 0, 3, 0, 3),
+                                            interp(8, "v_interp_p2_f32", 1, 2, 1, 0), interp(12, "v_interp_p2_f32", 1, 3, 1, 3),
+                                            exp_mrt(16, [2, 3, 2, 3]), end(24)]))
+    rows = []
+    for case in cases:
+        name, code = case[0], case[1]
+        sig = case[2] if len(case) > 2 else {}
+        try:
+            lifter, ins_list = lift.lift_function(None, "ps", sig, ins=code)
+            text = lifter.render()
+            bad = 0
+            for lane in range(4):
+                isa = ev.Isa(ins_list, lane, 0).run()
+                hl = ev.render_env(text, lane)
+                for tgt in sorted(set(isa) | set(hl)):
+                    for k in range(4):
+                        want = isa.get(tgt, [None] * 4)[k]
+                        got = hl.get(tgt, [None] * 4)[k]
+                        if want is None:
+                            continue
+                        got_bits = bits(got) if isinstance(got, float) else got
+                        if not ev.same_bits(want, got_bits):
+                            bad += 1
+            if sig and not any(line.startswith("float4 in0 : TEXCOORD1") for line in text.splitlines()):
+                bad += 1
+            rows.append((name, "lane_mismatch=%d" % bad if bad else "ok"))
+        except Exception as e:
+            rows.append((name, type(e).__name__ + ": " + str(e)[:60]))
+    return rows
+
+
+def texture_model():
+    base, w, h = 0x4000, 8, 8
+    one, zero, half = ev.f32(0x3F800000), ev.f32(0), ev.f32(0x3F000000)
+
+    def texel(x, y, c):
+        return ev.mem_word(base + (((y * w + x) << 4) + (c << 2)))
+
+    checks = []
+    checks.append(("load_center", ev.img_load2(base, w, h, ev.f32(0x40000000), ev.f32(0x40400000), 1) == texel(2, 3, 1)))
+    checks.append(("load_clamp_high", ev.img_load2(base, w, h, ev.f32(0x42C80000), zero, 0) == texel(7, 0, 0)))
+    checks.append(("load_clamp_low", ev.img_load2(base, w, h, ev.f32(0xBF800000), ev.f32(0xBF800000), 3) == texel(0, 0, 3)))
+    center = ev.f32(0x3E400000)
+    checks.append(("sample_texel_center", ev.img_sample2(base, w, h, center, center, 0) == texel(1, 1, 0)))
+    checks.append(("gather_offsets", [ev.img_gather2(base, w, h, center, center, 0, k) for k in range(4)]
+                   == [texel(1, 1, 0), texel(2, 1, 0), texel(1, 2, 0), texel(2, 2, 0)]))
+    checks.append(("sample_edge_clamp", ev.img_sample2(base, w, h, ev.f32(0x41200000), ev.f32(0xC1200000), 0)
+                   == texel(7, 0, 0)))
+    rows = [(name, "ok" if good else "mismatch") for name, good in checks]
+    return rows
 
 
 def arity_of(spec):
@@ -518,6 +751,10 @@ def run():
         0xD7630033: {"name": "v_bfm_b32"},
         0xD5408015: {"name": "v_fma_legacy_f32"},
         0x58020702: {"name": "v_fmamk_f32", "vdst": 1, "literal": 0x3F800000},
+        0xf09c0f08: {"name": "image_sample_lz", "vdst": 0, "vaddr": 2, "srsrc": 4, "ssamp": 0, "dmask": 15, "dim": 1},
+        0xf11c0108: {"name": "image_gather4_lz", "vdst": 0, "vaddr": 2, "srsrc": 4, "ssamp": 0, "dmask": 1, "dim": 1},
+        0xf0001f08: {"name": "image_load", "vdst": 0, "vaddr": 2, "srsrc": 4, "ssamp": 0, "dmask": 15, "dim": 1, "unorm": True},
+        0xf09c0f0a: {"name": "image_sample_lz", "vaddr": 2, "vaddr_hi": [9, 0, 0], "nsa": 1, "dmask": 15},
     }
     decoder_cases = [
         (0x7e2416f9, 0, "sdwa", 8),
@@ -564,6 +801,11 @@ def run():
         (0xC8080000, 0, None, 4),
         (0xBBFD0000, 0, None, 4),
         (0xF100110A, 0x00400114, None, 8),
+        (0xf09c0f08, 0x00010002, None, 8),
+        (0xf11c0108, 0x00010002, None, 8),
+        (0xf0001f08, 0x00010002, None, 8),
+        (0xf09c0f0a, 0x00010002, 0x00000009, None, 12),
+        (0xf09c0f08, 0x40010002, None, 8),
         (0xD7111011, 0x00022311, None, 8), (0xD8000000, 0x01020000, None, 8), (0xD707000A, 0x00022083, None, 8), (0xD4E20000, 0x0002641E, None, 8), (0xBE870F07, 0, None, 4), (0xB9811019, 0, None, 4), (0xD7630033, 0x00026734, None, 8), (0xD5408015, 0x23CA5315, None, 8),
         (0x58020702, 0x3F800000, None, 8),
     ]
@@ -617,6 +859,34 @@ def run():
         if not line.startswith("pass=") or "fail=0" not in line:
             print("%-28s %s" % (op, line))
     print("ops with vectors=%d pass=%d fail=%d" % (sum(1 for o, l in report if l.startswith("pass=")), total_pass, total_fail))
+    prog_fail = 0
+    for name, status in program_cases():
+        print("program %-10s %s" % (name, status))
+        if status != "ok":
+            prog_fail += 1
+    print("programs fail=%d" % prog_fail)
+    total_fail += prog_fail
+    pair_fail = 0
+    for name, status in pair_ops():
+        print("pair %-22s %s" % (name, status))
+        if status != "ok":
+            pair_fail += 1
+    print("pair_ops fail=%d" % pair_fail)
+    total_fail += pair_fail
+    tex_fail = 0
+    for name, status in texture_ops():
+        print("texture %-22s %s" % (name, status))
+        if status != "ok":
+            tex_fail += 1
+    print("texture_ops fail=%d" % tex_fail)
+    total_fail += tex_fail
+    model_fail = 0
+    for name, status in texture_model():
+        print("model %-22s %s" % (name, status))
+        if status != "ok":
+            model_fail += 1
+    print("texture_model fail=%d" % model_fail)
+    total_fail += model_fail
     if bad_gate or missing:
         print("TESTED gate out of sync: in-gate-but-failing=%s passing-not-in-gate=%s" % (sorted(bad_gate), sorted(missing)))
         return 1

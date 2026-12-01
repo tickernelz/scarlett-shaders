@@ -1,4 +1,5 @@
 """Lift one straight-line FSSM stage (RDNA2 GFX10) to HLSL that DXC compiles to DXIL."""
+import re
 import struct
 import amdgcn
 from amdgcn import Operand
@@ -148,20 +149,27 @@ SCC_EXPR = {
 AMBIGUOUS_TARGET = {"v_mad_f32", "v_mac_f32", "v_madak_f32", "v_madmk_f32", "v_fma_legacy_f32", "v_fmac_legacy_f32"}
 NOP_SOPP = {"s_nop", "s_waitcnt", "s_barrier", "s_inst_prefetch", "s_clause", "s_code_end"}
 SMEM_DWORD_LOADS = {"s_buffer_load_dword": 1, "s_buffer_load_dwordx2": 2, "s_buffer_load_dwordx4": 4,
-                    "s_buffer_load_dwordx8": 8, "s_buffer_load_dwordx16": 16}
+                    "s_buffer_load_dwordx8": 8, "s_buffer_load_dwordx16": 16,
+                    "s_load_dword": 1, "s_load_dwordx2": 2, "s_load_dwordx4": 4,
+                    "s_load_dwordx8": 8, "s_load_dwordx16": 16}
 MUBUF_DWORD_LOADS = {"buffer_load_dword": 1, "buffer_load_dwordx2": 2, "buffer_load_dwordx3": 3,
                      "buffer_load_dwordx4": 4}
 SMEM_NULL_SOFFSET = 0xFA
 MUBUF_NULL_SOFFSET = 0x80
+IMAGE_OPS = {"image_load": "load", "image_sample": "sample", "image_sample_l": "sample", "image_sample_lz": "sample",
+             "image_sample_b": "sample", "image_gather4_lz": "gather"}
+IMAGE_DIM_2D = 1
 SCALAR_BRANCHES = {"s_cbranch_scc1": "scc != 1u", "s_cbranch_scc0": "scc != 0u", "s_branch": "1u == 0u",
                    "s_cbranch_execnz": "1u == 0u", "s_cbranch_execz": "1u != 0u"}
+TAKEN = {"s_cbranch_scc1": "scc == 1u", "s_cbranch_scc0": "scc == 0u", "s_branch": "1u != 0u",
+         "s_cbranch_execnz": "1u != 0u", "s_cbranch_execz": "1u == 0u"}
 
 TESTED = {
     "s_abs_i32", "s_absdiff_i32", "s_add_i32", "s_add_u32", "s_addc_u32", "s_and_b32", "s_andn2_b32", "s_ashr_i32",
     "s_bfe_i32", "s_bfe_u32", "s_bfm_b32", "s_brev_b32", "s_cmp_eq_i32", "s_cmp_eq_u32", "s_cmp_ge_i32",
     "s_cmp_ge_u32", "s_cmp_gt_i32", "s_cmp_gt_u32", "s_cmp_le_i32", "s_cmp_le_u32", "s_cmp_lg_i32", "s_cmp_lg_u32",
     "s_cmp_lt_i32", "s_cmp_lt_u32", "s_cselect_b32", "s_ff1_i32_b32", "s_flbit_i32_b32", "s_lshl_b32",
-    "s_lshr_b32", "s_max_i32", "s_max_u32", "s_min_i32", "s_min_u32", "s_mov_b32", "s_mul_hi_i32", "s_mul_hi_u32",
+    "s_lshr_b32", "s_max_i32", "s_max_u32", "s_min_i32", "s_min_u32", "s_mov_b32", "s_mov_b64", "s_mul_hi_i32", "s_mul_hi_u32",
     "s_mul_i32", "s_nand_b32", "s_nor_b32", "s_not_b32", "s_or_b32", "s_orn2_b32", "s_sext_i32_i16",
     "s_sext_i32_i8", "s_sub_i32", "s_sub_u32", "s_subb_u32", "s_xnor_b32", "s_xor_b32", "v_add3_u32", "v_add_f32",
     "v_add_i32", "v_add_lshl_u32", "v_add_nc_u32", "v_add_u32", "v_alignbit_b32", "v_alignbyte_b32", "v_and_b32",
@@ -218,6 +226,34 @@ float f(uint v) { return asfloat(v); }
 float mul_legacy(float a, float b) { return (a == 0.0 || b == 0.0) ? 0.0 : a * b; }
 float mad_legacy(float a, float b, float c) { return mul_legacy(a, b) + c; }
 uint funnelshift_r(uint lo, uint hi, uint s) { uint sh = s & 31u; return (sh == 0u) ? lo : ((hi << (32u - sh)) | (lo >> sh)); }
+uint img_clamp(int x, uint n) { return (uint)(x < 0 ? 0 : (x >= (int)n ? (int)n - 1 : x)); }
+float img_floor(float x) { return (x != x || x > 1e9f || x < -1e9f) ? 0.0 : floor(x); }
+int img_int(float x) { return (x != x || x > 1e9f || x < -1e9f) ? 0 : (int)x; }
+uint img_word(uint base, uint w, uint h, uint x, uint y, uint c) { return _ld(base + (((y * w + x) << 4) + (c << 2))); }
+float img_lerp(float a, float b, float t) { return a + (b - a) * t; }
+uint img_load2(uint base, uint w, uint h, float s, float t, uint c) { return img_word(base, w, h, img_clamp(img_int(s), w), img_clamp(img_int(t), h), c); }
+uint img_sample2(uint base, uint w, uint h, float s, float t, uint c) {
+    float u = s * (float)w - 0.5;
+    float v = t * (float)h - 0.5;
+    float fu = img_floor(u);
+    float fv = img_floor(v);
+    uint x0 = img_clamp(img_int(fu), w);
+    uint y0 = img_clamp(img_int(fv), h);
+    uint x1 = img_clamp(img_int(fu + 1.0), w);
+    uint y1 = img_clamp(img_int(fv + 1.0), h);
+    float t00 = asfloat(img_word(base, w, h, x0, y0, c));
+    float t10 = asfloat(img_word(base, w, h, x1, y0, c));
+    float t01 = asfloat(img_word(base, w, h, x0, y1, c));
+    float t11 = asfloat(img_word(base, w, h, x1, y1, c));
+    return asuint(img_lerp(img_lerp(t00, t10, u - fu), img_lerp(t01, t11, u - fu), v - fv));
+}
+uint img_gather2(uint base, uint w, uint h, float s, float t, uint c, uint k) {
+    float u = s * (float)w - 0.5;
+    float v = t * (float)h - 0.5;
+    int xi = img_int(img_floor(u)) + (int)(k & 1u);
+    int yi = img_int(img_floor(v)) + (int)(k >> 1);
+    return img_word(base, w, h, img_clamp(xi, w), img_clamp(yi, h), c);
+}
 """
 
 class Lifter(object):
@@ -225,6 +261,14 @@ class Lifter(object):
         self.stage = stage
         self.sig = sig or {}
         self.sig_in = [e for e in self.sig.get("in") or [] if not e["system"]]
+        self.sig_regs = []
+        for _e in self.sig_in:
+            _group = next((g for g in self.sig_regs if g["register"] == _e["register"]), None)
+            if _group is None:
+                _group = {"register": _e["register"], "mask": 0, "rows": []}
+                self.sig_regs.append(_group)
+            _group["mask"] |= _e["mask"]
+            _group["rows"].append(_e)
         self.sig_out = self.sig.get("out") or []
         self.body = []
         self.exports = {}
@@ -236,6 +280,13 @@ class Lifter(object):
         self.temps = 0
         self.branch_open = {}
         self.branch_close = {}
+        self.mode = "structured"
+        self.limit = 0
+        self.extra = set()
+        self.blocks = []
+        self.chunks = {}
+        self.block_tail = {}
+        self.block_of = {}
         self.interp_attrs = set()
         self.key = "vid" if stage in ("vs", "ms") else "0u"
 
@@ -328,21 +379,230 @@ class Lifter(object):
 
     def plan_control_flow(self, ins):
         offsets = {i.offset for i in ins}
+        limit = self.limit = ins[-1].offset + ins[-1].size
         spans = []
+        blocks = False
         for i in ins:
             if i.format != "sopp" or i.name not in SCALAR_BRANCHES:
                 continue
             target = i.offset + 4 + i.fields["simm16_signed"] * 4
-            if target not in offsets or target <= i.offset:
+            if target != limit and target not in offsets:
                 raise Unsupported("branch_target", i.offset)
+            if target <= i.offset or target == limit:
+                blocks = True
             spans.append((i.offset, target))
             self.branch_open[i.offset] = SCALAR_BRANCHES[i.name]
         for a, (o1, c1) in enumerate(spans):
             for o2, c2 in spans[a + 1:]:
                 if o1 < o2 < c1 < c2 or o2 < o1 < c2 < c1:
-                    raise Unsupported("branch_overlap", o1)
+                    blocks = True
             self.branch_close[c1] = self.branch_close.get(c1, 0) + 1
+        if blocks:
+            self.mode = "blocks"
+            self.branch_open = {}
+            self.branch_close = {}
+            self.plan_blocks(ins, offsets)
         return self.branch_open
+
+    def plan_blocks(self, ins, offsets):
+        targets = set()
+        for i in ins:
+            if i.format == "sopp" and i.name in SCALAR_BRANCHES:
+                target = i.offset + 4 + i.fields["simm16_signed"] * 4
+                if target in offsets:
+                    targets.add(target)
+        starts = []
+        tail = False
+        for i in ins:
+            if not starts or tail or i.offset in targets:
+                if not starts or starts[-1] != i.offset:
+                    starts.append(i.offset)
+            tail = i.format == "sopp" and i.name in SCALAR_BRANCHES
+        self.blocks = starts
+        self.block_tail = {}
+        self.block_of = {}
+        n = 0
+        for i in ins:
+            while n + 1 < len(starts) and i.offset >= starts[n + 1]:
+                n += 1
+            self.block_tail[starts[n]] = i
+            self.block_of[i.offset] = starts[n]
+
+    def close_blocks(self):
+        for start in self.blocks:
+            last = self.block_tail.get(start)
+            if last is None or (last.format == "sopp" and (last.name in SCALAR_BRANCHES or last.name == "s_endpgm")):
+                continue
+            nxt = last.offset + last.size
+            chunk = self.chunks.setdefault(start, [])
+            chunk.append("pc = 0xFFFFFFFFu;" if nxt == self.limit else "pc = %du;" % nxt)
+            chunk.append("continue;")
+
+    def need(self, name):
+        self.extra.add(name)
+
+    def pair_src(self, raw, literal=None, literal_hi=None):
+        if raw == 255:
+            if literal is None:
+                raise Unsupported("sop_src_255", self.offset)
+            return "0x%08Xu" % (literal & 0xFFFFFFFF), "0x%08Xu" % ((literal_hi or 0) & 0xFFFFFFFF)
+        if raw == 106:
+            self.need("vcc_hi")
+            return "vcc_lo", "vcc_hi"
+        if raw == 126:
+            self.need("exec_hi")
+            return "exec_lo", "exec_hi"
+        if raw in (107, 124, 127):
+            raise Unsupported("sop_src_%d" % raw, self.offset)
+        if raw >= 128:
+            return self.sop_src(raw), "0u"
+        return self.s(raw), self.s(raw + 1)
+
+    def pair_dst(self, dst):
+        if dst == 124:
+            raise Unsupported("sop_dst_m0", self.offset)
+        return "s%d" % dst, "s%d" % (dst + 1)
+
+    def store_pair(self, dst, lo, hi):
+        dlo, dhi = self.pair_dst(dst)
+        self.body.append("%s = %s;" % (dlo, lo))
+        self.body.append("%s = %s;" % (dhi, hi))
+
+    def sop2_b64(self, name, f):
+        a_lo, a_hi = self.pair_src(f["ssrc0"], f.get("literal"), f.get("literal_hi"))
+        b_lo, b_hi = self.pair_src(f["ssrc1"], f.get("literal"), f.get("literal_hi"))
+        dlo, dhi = self.pair_dst(f["sdst"])
+        if name == "s_cselect_b64":
+            self.store_pair(f["sdst"], "scc ? %s : %s" % (a_lo, b_lo), "scc ? %s : %s" % (a_hi, b_hi))
+            return
+        if name in ("s_lshl_b64", "s_lshr_b64"):
+            self.temps += 1
+            k = "k%d" % self.temps
+            self.body.append("uint %s = %s & 63u;" % (k, b_lo))
+            self.body.append("uint %sl = 0u; uint %sh = 0u;" % (k, k))
+            self.body.append("if (%s == 0u) {" % k)
+            self.body.append("    %sl = %s; %sh = %s;" % (k, a_lo, k, a_hi))
+            self.body.append("} else {")
+            self.body.append("    if (%s < 32u) {" % k)
+            if name == "s_lshl_b64":
+                self.body.append("        %sl = %s << %s;" % (k, a_lo, k))
+                self.body.append("        %sh = (%s << %s) | (%s >> (32u - %s));" % (k, a_hi, k, a_lo, k))
+            else:
+                self.body.append("        %sl = (%s >> %s) | (%s << (32u - %s));" % (k, a_lo, k, a_hi, k))
+                self.body.append("        %sh = %s >> %s;" % (k, a_hi, k))
+            self.body.append("    } else {")
+            if name == "s_lshl_b64":
+                self.body.append("        %sl = 0u;" % k)
+                self.body.append("        %sh = %s << (%s - 32u);" % (k, a_lo, k))
+            else:
+                self.body.append("        %sl = %s >> (%s - 32u);" % (k, a_hi, k))
+                self.body.append("        %sh = 0u;" % k)
+            self.body.append("    }")
+            self.body.append("}")
+            self.body.append("%s = %sl;" % (dlo, k))
+            self.body.append("%s = %sh;" % (dhi, k))
+            self.scc_known = False
+            return
+        expr = {"s_and_b64": ("%s & %s", "%s & %s"), "s_or_b64": ("%s | %s", "%s | %s"),
+                "s_xor_b64": ("%s ^ %s", "%s ^ %s"), "s_andn2_b64": ("%s & ~%s", "%s & ~%s"),
+                "s_orn2_b64": ("%s | ~%s", "%s | ~%s"), "s_nand_b64": ("~(%s & %s)", "~(%s & %s)"),
+                "s_nor_b64": ("~(%s | %s)", "~(%s | %s)"), "s_xnor_b64": ("~(%s ^ %s)", "~(%s ^ %s)")}.get(name)
+        if expr is None:
+            raise Unsupported(name, self.offset)
+        self.temps += 1
+        tlo, thi = "p%da" % self.temps, "p%db" % self.temps
+        self.body.append("uint %s = %s; uint %s = %s;" % (tlo, expr[0] % (a_lo, b_lo), thi, expr[1] % (a_hi, b_hi)))
+        self.body.append("%s = %s;" % (dlo, tlo))
+        self.body.append("%s = %s;" % (dhi, thi))
+        self.body.append("scc = ((%s | %s) != 0u) ? 1u : 0u;" % (tlo, thi))
+        self.scc_known = True
+
+    def sop1_b64(self, name, f):
+        lo, hi = self.pair_src(f["ssrc0"], f.get("literal"), f.get("literal_hi"))
+        dst = f["sdst"]
+        if name == "s_wqm_b64":
+            self.store_pair(dst, lo, hi)
+            return
+        if name == "s_not_b64":
+            self.store_pair(dst, "~%s" % lo, "~%s" % hi)
+            self.scc_known = False
+            return
+        if name in ("s_and_saveexec_b64", "s_or_saveexec_b64"):
+            self.need("exec_hi")
+            self.store_pair(dst, "exec_lo", "exec_hi")
+            op = "&" if name == "s_and_saveexec_b64" else "|"
+            self.body.append("exec_lo = exec_lo %s %s;" % (op, lo))
+            self.body.append("exec_hi = exec_hi %s %s;" % (op, hi))
+            self.scc_known = False
+            return
+        if name == "s_bcnt1_i32_b64":
+            self.body.append("s%d = countbits(%s) + countbits(%s);" % (dst, lo, hi))
+            self.scc_known = False
+            return
+        if name == "s_ff1_i32_b64":
+            self.temps += 1
+            k = "k%d" % self.temps
+            self.body.append("uint %s = 0u;" % k)
+            self.body.append("if (%s != 0u) {" % lo)
+            self.body.append("    %s = firstbitlow(%s);" % (k, lo))
+            self.body.append("} else {")
+            self.body.append("    if (%s != 0u) {" % hi)
+            self.body.append("        %s = firstbitlow(%s) + 32u;" % (k, hi))
+            self.body.append("    } else {")
+            self.body.append("        %s = 0xFFFFFFFFu;" % k)
+            self.body.append("    }")
+            self.body.append("}")
+            self.body.append("s%d = %s;" % (dst, k))
+            self.scc_known = False
+            return
+        raise Unsupported(name, self.offset)
+
+    def mov_b64(self, f):
+        dst = f["sdst"]
+        if dst == 124:
+            raise Unsupported("s_mov_b64_m0", self.offset)
+        raw = f["ssrc0"]
+        if raw == 255:
+            if f.get("literal") is None:
+                raise Unsupported("sop_src_255", self.offset)
+            self.body.append("s%d = 0x%08Xu;" % (dst, f["literal"] & 0xFFFFFFFF))
+            self.body.append("s%d = 0x%08Xu;" % (dst + 1, (f.get("literal_hi") or 0) & 0xFFFFFFFF))
+            return
+        if raw == 106:
+            self.need("vcc_hi")
+            self.body.append("s%d = vcc_lo;" % dst)
+            self.body.append("s%d = vcc_hi;" % (dst + 1))
+            return
+        if raw == 126:
+            self.need("exec_hi")
+            self.body.append("s%d = exec_lo;" % dst)
+            self.body.append("s%d = exec_hi;" % (dst + 1))
+            return
+        if raw >= 128:
+            self.body.append("s%d = %s;" % (dst, self.sop_src(raw)))
+            self.body.append("s%d = 0u;" % (dst + 1))
+            return
+        self.temps += 1
+        self.body.append("uint c%da = s%d; uint c%db = s%d;" % (self.temps, raw, self.temps, raw + 1))
+        self.body.append("s%d = c%da;" % (dst, self.temps))
+        self.body.append("s%d = c%db;" % (dst + 1, self.temps))
+
+    def branch_block(self, ins):
+        target = ins.offset + 4 + ins.fields["simm16_signed"] * 4
+        if ins.name == "s_branch":
+            self.body.append("pc = %du;" % target if target != self.limit else "pc = 0xFFFFFFFFu;")
+            self.body.append("continue;")
+            return
+        if target == self.limit:
+            self.body.append("if (%s) {" % TAKEN[ins.name])
+            self.body.append("    break;")
+            self.body.append("}")
+        else:
+            self.body.append("if (%s) {" % TAKEN[ins.name])
+            self.body.append("    pc = %du;" % target)
+            self.body.append("    continue;")
+            self.body.append("}")
+        self.body.append("pc = %du; continue;" % (ins.offset + ins.size))
 
     def load_words(self, targets, addr):
         self.temps += 1
@@ -357,11 +617,14 @@ class Lifter(object):
         name = ins.name
         f = ins.fields
         self.offset = ins.offset
-        for _ in range(self.branch_close.get(ins.offset, 0)):
-            self.body.append("}")
-        if self.branch_open.get(ins.offset):
-            self.body.append("if (%s) {" % self.branch_open[ins.offset])
-            return
+        if self.mode == "blocks":
+            self.body = self.chunks.setdefault(self.block_of.get(ins.offset, ins.offset), [])
+        else:
+            for _ in range(self.branch_close.get(ins.offset, 0)):
+                self.body.append("}")
+            if self.branch_open.get(ins.offset):
+                self.body.append("if (%s) {" % self.branch_open[ins.offset])
+                return
         if f.get("modifier"):
             raise Unsupported(f["modifier"], ins.offset, "%s op 0x%x" % (ins.format, ins.opcode or 0))
         if name is None:
@@ -372,6 +635,8 @@ class Lifter(object):
         if ins.format == "vop1":
             if name == "v_nop":
                 return
+            if "vdst" not in f:
+                raise Unsupported(name, ins.offset)
             self.emit(f["vdst"], self.template(ALU1, name), {"a": self.operand(f["src0"])})
             return
         if ins.format == "vop3":
@@ -390,7 +655,8 @@ class Lifter(object):
             return
         if ins.format == "sop2":
             if "b64" in name:
-                raise Unsupported(name, ins.offset)
+                self.sop2_b64(name, f)
+                return
             if name in ("s_addc_u32", "s_subb_u32", "s_cselect_b32") and not self.scc_known:
                 raise Unsupported("scc_source_unknown", ins.offset, name)
             a = self.sop_src(f["ssrc0"], f["literal"] if f["ssrc0"] == 255 else None)
@@ -406,11 +672,16 @@ class Lifter(object):
             self.update_scc(name, sdst, a, b)
             return
         if ins.format == "sop1":
+            if name == "s_mov_b64":
+                self.mov_b64(f)
+                return
+            if name in ("s_wqm_b64", "s_and_saveexec_b64", "s_or_saveexec_b64", "s_bcnt1_i32_b64",
+                        "s_ff1_i32_b64", "s_not_b64"):
+                self.sop1_b64(name, f)
+                return
             src = self.sop_src(f["ssrc0"], f["literal"])
             dst = "m0" if f["sdst"] == 124 else "s%d" % f["sdst"]
-            self.body.append("    %s = %s;" % (dst, self.subst(self.template(SOP1, name)[0], {"a": src})))
-            if name == "s_mov_b64" and f["ssrc0"] < 106:
-                self.body.append("    s%d = s%d;" % (f["sdst"] + 1, f["ssrc0"] + 1))
+            self.body.append("%s = %s;" % (dst, self.subst(self.template(SOP1, name)[0], {"a": src})))
             if name not in ("s_mov_b32", "s_mov_b64"):
                 self.scc_known = False
             return
@@ -426,7 +697,12 @@ class Lifter(object):
                 return
             raise Unsupported(name, ins.offset)
         if ins.format == "sopp":
+            if name in SCALAR_BRANCHES:
+                self.branch_block(ins)
+                return
             if name in NOP_SOPP or name == "s_endpgm":
+                if name == "s_endpgm" and self.mode == "blocks":
+                    self.body.append("break;")
                 return
             raise Unsupported(name, ins.offset)
         if ins.format == "exp":
@@ -456,20 +732,32 @@ class Lifter(object):
                         comps[k] = "asfloat(%s)" % tmp
                     else:
                         comps[k] = "0.0"
+            if self.mode == "blocks":
+                names = ["o_%s_%d" % (tgt, k) for k in range(4)]
+                for k in range(4):
+                    self.body.append("%s = asuint(%s);" % (names[k], comps[k]))
+                self.exports[tgt] = names
+                return
             self.exports[tgt] = comps
             return
         if ins.format == "vintrp":
-            if name != "v_interp_mov_f32" or f["op"] != 2 or f["vaddr"] != 2:
+            if name == "v_interp_mov_f32":
+                if f["op"] != 2 or f["vaddr"] != 2:
+                    raise Unsupported("vintrp_%s_%d" % (str(name), f["vaddr"]), ins.offset)
+            elif name not in ("v_interp_p1_f32", "v_interp_p2_f32"):
                 raise Unsupported("vintrp_%s_%d" % (str(name), f["vaddr"]), ins.offset)
             if self.stage != "ps":
                 raise Unsupported("vintrp_in_%s" % self.stage, ins.offset)
-            if self.sig_in:
-                if f["attr"] >= len(self.sig_in):
+            if self.sig_regs:
+                if f["attr"] >= len(self.sig_regs):
                     raise Unsupported("interp_attr_%d_not_in_ISG1" % f["attr"], ins.offset)
-                if not (1 << f["attrchan"]) & self.sig_in[f["attr"]]["mask"]:
+                if not (1 << f["attrchan"]) & self.sig_regs[f["attr"]]["mask"]:
                     raise Unsupported("interp_chan_outside_ISG1_mask", ins.offset)
             self.interp_attrs.add(f["attr"])
-            self.body.append("v%d = asuint(in%d.%s);" % (f["vdst"], f["attr"], "xyzw"[f["attrchan"]]))
+            if name == "v_interp_p1_f32":
+                self.body.append("v%d = 0u;" % f["vdst"])
+            else:
+                self.body.append("v%d = asuint(in%d.%s);" % (f["vdst"], f["attr"], "xyzw"[f["attrchan"]]))
             self.defined.add(f["vdst"])
             return
         if ins.format == "smem":
@@ -490,7 +778,53 @@ class Lifter(object):
             self.load_words(["v%d" % (f["vdst"] + k) for k in range(count)],
                             "s%d + %s + v%d + 0x%Xu" % (f["srsrc"], soff, f["vaddr"], f["offset"]))
             return
+        if ins.format == "mimg":
+            self.image(ins)
+            return
         raise Unsupported("%s_%s" % (ins.format, name), ins.offset)
+
+    def image(self, ins):
+        f = ins.fields
+        kind = IMAGE_OPS.get(ins.name)
+        if kind is None:
+            raise Unsupported(ins.name, ins.offset)
+        if f["dim"] != IMAGE_DIM_2D:
+            raise Unsupported("image_dim_%d" % f["dim"], ins.offset)
+        if f["tfe"] or f["lwe"]:
+            raise Unsupported("image_%s" % ("tfe" if f["tfe"] else "lwe"), ins.offset)
+        if kind == "gather":
+            if bin(f["dmask"]).count("1") != 1:
+                raise Unsupported("image_gather_dmask", ins.offset)
+        elif f["dmask"] == 0:
+            raise Unsupported("image_dmask_0", ins.offset)
+        sbase = f["srsrc"]
+        width = "(s%d & 0x3FFFu) + 1u" % (sbase + 2)
+        height = "((s%d >> 16) & 0x3FFFu) + 1u" % (sbase + 2)
+        if f["a16"]:
+            self.temps += 1
+            packed = "k%d" % self.temps
+            self.body.append("    uint %s = %s;" % (packed, self.v(f["vaddr"])))
+            coords = ["f16tof32(%s & 0xFFFFu)" % packed, "f16tof32(%s >> 16)" % packed]
+        else:
+            second = f["vaddr_hi"][0] if f["nsa"] else f["vaddr"] + 1
+            self.temps += 1
+            first_reg = "k%d" % self.temps
+            self.temps += 1
+            second_reg = "k%d" % self.temps
+            self.body.append("    uint %s = %s; uint %s = %s;" % (first_reg, self.v(f["vaddr"]), second_reg, self.v(second)))
+            coords = ["f(%s)" % first_reg, "f(%s)" % second_reg]
+        call = "img_%s2(s%d, %s, %s, %s, %s" % (kind, sbase, width, height, coords[0], coords[1])
+        if kind == "gather":
+            chan = (f["dmask"] & -f["dmask"]).bit_length() - 1
+            for k in range(4):
+                self.body.append("    v%d = %s, %du, %du);" % (f["vdst"] + k, call, chan, k))
+                self.defined.add(f["vdst"] + k)
+            return
+        for k in range(4):
+            if not (f["dmask"] >> k) & 1:
+                continue
+            self.body.append("    v%d = %s, %du);" % (f["vdst"] + k, call, k))
+            self.defined.add(f["vdst"] + k)
     def targets(self):
         outs = []
         for tgt in sorted(self.exports, key=lambda t: (t.startswith("param"), t)):
@@ -516,14 +850,13 @@ class Lifter(object):
         outs = self.targets()
         struct = "struct %s { %s };" % (out_struct, " ".join("float4 %s : %s;" % (t, s) for t, s in outs))
         used_s = set()
-        for line in self.body:
-            for tok in line.replace("=", " = ").replace(";", " ; ").replace("(", " ( ").replace(")", " ) ").replace(",", " , ").split():
-                if tok.startswith("s") and tok[1:].isdigit() and "_" not in tok:
-                    used_s.add(int(tok[1:]))
+        body_lines = self.body if self.mode != "blocks" else [l for s in self.blocks for l in self.chunks.get(s, [])]
+        for line in body_lines:
+            used_s.update(int(k) for k in re.findall(r"\bs(\d+)\b", line))
         if self.stage == "ps":
-            if self.sig_in:
-                params = ["%s in%d : %s%d" % (e["type"], idx, e["semantic"], e["index"])
-                          for idx, e in enumerate(self.sig_in) if idx in self.interp_attrs]
+            if self.sig_regs:
+                params = ["float4 in%d : %s%d" % (idx, self.sig_regs[idx]["rows"][0]["semantic"], self.sig_regs[idx]["rows"][0]["index"])
+                          for idx in sorted(self.interp_attrs)]
             else:
                 params = ["float4 in%d : TEXCOORD%d" % (idx, idx) for idx in sorted(self.interp_attrs)]
         else:
@@ -531,22 +864,40 @@ class Lifter(object):
         lines = [PRELUDE, struct]
         lines.append("%s %s(%s) {" % (out_struct, entry_name, ", ".join(params)))
         lines.append("    uint vcc_lo = 0u; uint exec_lo = 0xFFFFFFFFu; uint scc = 0u; uint m0 = 0u;")
+        for name in sorted(self.extra):
+            lines.append("    uint %s = 0u;" % name)
         for idx in sorted(self.defined | set(self.read_unwritten)):
             lines.append("    uint v%d = 0u;" % idx)
         for idx in sorted(used_s):
             lines.append("    uint s%d = _rc(%s, %du);" % (idx, self.key, idx))
         if self.stage != "ps":
             lines.append("    v0 = vid;")
-        depth = 0
-        for line in self.body:
-            if line == "}":
-                depth -= 1
-            lines.append("    " * max(depth, 0) + line.strip())
-            if line.rstrip().endswith("{"):
-                depth += 1
+        if self.mode == "blocks":
+            for tgt, names in sorted(self.exports.items()):
+                for name in names:
+                    lines.append("    uint %s = 0u;" % name)
+            lines.append("    uint pc = 0u;")
+            lines.append("    while (true) {")
+            for n, start in enumerate(self.blocks):
+                lines.append("        %s (pc == %du) {" % ("if" if n == 0 else "} else if", start))
+                for line in self.chunks.get(start, []):
+                    lines.append("            " + line.strip())
+            lines.append("        } else {")
+            lines.append("            break;")
+            lines.append("        }")
+            lines.append("    }")
+        else:
+            depth = 0
+            for line in self.body:
+                if line == "}":
+                    depth -= 1
+                lines.append("    " * max(depth, 0) + line.strip())
+                if line.rstrip().endswith("{"):
+                    depth += 1
         lines.append("    %s o;" % out_struct)
         for tgt, sem in outs:
-            lines.append("    o.%s = float4(%s);" % (tgt, ", ".join(self.exports[tgt])))
+            comps = ["asfloat(%s)" % name for name in self.exports[tgt]] if self.mode == "blocks" else self.exports[tgt]
+            lines.append("    o.%s = float4(%s);" % (tgt, ", ".join(comps)))
         lines.append("    return o;")
         lines.append("}")
         return "\n".join(lines)
@@ -566,12 +917,15 @@ def render_record(dxbc_bytes, stage="vs"):
     return lifter.render()
 
 
-def lift_function(code, stage="vs", sig=None):
-    body, tail = amdgcn.split_stream(code)
-    body = body[amdgcn.ENTRY_HEADER_WORDS + amdgcn.ENTRY_PREFIX_WORDS:]
-    ins = amdgcn.decode(struct.pack("<%dI" % len(body), *body))
+def lift_function(code, stage="vs", sig=None, ins=None):
+    if ins is None:
+        body, tail = amdgcn.split_stream(code)
+        body = body[amdgcn.ENTRY_HEADER_WORDS + amdgcn.ENTRY_PREFIX_WORDS:]
+        ins = amdgcn.decode(struct.pack("<%dI" % len(body), *body))
     lifter = Lifter(stage, sig)
     lifter.plan_control_flow(ins)
     for i in ins:
         lifter.lift(i)
+    if lifter.mode == "blocks":
+        lifter.close_blocks()
     return lifter, ins

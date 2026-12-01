@@ -92,12 +92,12 @@ with a loop reports `branch_target`/`branch_overlap` instead of the opcode it wo
 | metric | value |
 |---|---|
 | records | 100 (53 VS, 47 MS; 101 hardware stages) |
-| **compiles** (passes `dxc` + `dxv`) | **23/100** |
-| **equivalent (CPU evaluator)** | **23/23** of the compiled ones (bit-identical, **16 lanes per record = 128 components**) |
-| lifter unsupported (Unsupported, reason recorded) | 77 |
+| **compiles** (passes `dxc` + `dxv`) | **24/100** |
+| **equivalent (CPU evaluator)** | **24/24** of the compiled ones (bit-identical except NaN payloads, **16 lanes per record = 128 components**) |
+| lifter unsupported (Unsupported, reason recorded) | 76 |
 | lifter_error | 0 |
 | rejected by DXC / rejected by dxv | 0 / 0 |
-| unsupported reasons (opcode, count) | branch_overlap x54, branch_target x14, s_swappc_b64 x6, exp_pos1_needs_OSG1 x1, s_load_dwordx4 x1, s_bfm_b64 x1 |
+| unsupported reasons (opcode, count), after the ZHA-8560 scalar round | v_mbcnt_lo_u32_b32 x27, v_readfirstlane_b32 x20, mubuf_idxen x14, v_cmpx_eq_u32 x7, s_swappc_b64 x6, exp_pos1_needs_OSG1 x1, s_bfm_b64 x1, s_addk_i32 x1 |
 
 The lift time per record is not reported as a metric: on this shared box it moved between 0.7 and 1.8 ms with the load average; the raw
 JSON summary printed by `parity_gate.py --out` holds the run that was measured.
@@ -105,6 +105,13 @@ JSON summary printed by `parity_gate.py --out` holds the run that was measured.
 "Equivalent (CPU evaluator)" = ISA reference per op (`kit/shaders/vectors.py`, REF) vs the HLSL the lifter renders, evaluated on the CPU
 (`kit/shaders/evaluate.py`). The evaluator's HLSL built-ins `mul_legacy` and `mad_legacy` are evaluated from `lift.PRELUDE` itself, so the
 template and the evaluator cannot drift apart for the DX9 legacy rule.
+Two comparison rules, both stated because they weaken the word "identical":
+- **NaN payloads.** Two words that are both NaN (exponent all ones, non-zero mantissa) compare equal; the payload is not part of the
+  value and no hardware guarantee makes it portable (`same_bits` in `evaluate.py`). NaN against a number still fails.
+- **`mad`/`fma` round once.** HLSL `mad` may be fused or not; the evaluator and the ISA reference both compute `a * b + c` exactly
+  (rational) and round once, which is what the AMD GPU does for `v_fma_f32`/`v_fmac_f32`. Evaluating them as two float roundings
+  differed from the reference by one ULP on `VS_ShadowRevealDenoising` (ZHA-8560 round 2).
+
 **Input domain** (`lane_regs`): lanes 0..7 vid = lane (the original inputs); lanes 8..23 vid and v1..v7 = deterministic edge/random values
 (0x100, 0x10000, 0xFFFFFFFF, 0x7F800000, 0x3F800000, 0x80000000, 1, 0x00FF00FF, 0x7F7FFFFF, 0x0000FFFF, 0xFF, 0xFF000000, 0x12345678,
 0xDEADBEEF, 2, 0x01000000); VGPR 8+ and SGPR random 32-bit per lane; random vcc. This is not a GPU readback.
@@ -160,9 +167,9 @@ bitcast alone neutralised -> mismatch=0 (the CPU evaluator cannot tell a float f
 
 | path | compiles | equivalent (CPU evaluator) | not measured |
 |---|---|---|---|
-| our lifter (stage 1), corpus records | 23/100 | 23/23 of the compiled ones, 16 lanes | GPU readback (stage 2); evaluator coverage see section 2 |
+| our lifter (stage 1), corpus records | 24/100 | 24/24 of the compiled ones, 16 lanes | GPU readback (stage 2); evaluator coverage see section 2 |
 | our lifter (stage 1), the 10 in-exe DXBC containers | 10/10 | 10/10, 16 lanes (`evidence/zha8542/`) | GPU readback (stage 2) |
-| our lifter, corpus PS sample (`--stage PS --count 100`) | 1/100 | 1/1 | 99 unsupported: 49 backward branches, 26 `s_mov_b64`, 16 branch_overlap |
+| our lifter, corpus PS sample (`--stage PS --count 100`) | 1/100 | 1/1 | 99 unsupported: 81 `v_interp_p1_f32`, 10 `image_load`, 4 `v_pack_b32_f16`, 2 `v_cmpx_lt_f32`, 1 `buffer_store_dword`, 1 `vop3_modifier` (after the ZHA-8560 rounds no control-flow, `s_mov_b64`, span, mask or `s_load_*` stop is left) |
 | TuxBox @f7afdd1 (without root sig) | 53/100 | not measured | GPU readback; MS with root sig |
 
 ## 5. Interface for M2 (`d3d12_xs`) - design it, do not hard-code it
@@ -211,7 +218,9 @@ GPU budget (module rule): one probe run <= 60 s, at most 3 runs per design. The 
 
 ## 7. Next work (order)
 0. Full-corpus name + operand parity (26,698 stages, ~1 h through `heavy`) once the box budget allows; operand comparison for VOP3/VOP3P/EXP/MEM.
-1. CFG walk (branches + `s_and_saveexec_b64` -> `clip`/mask), `v_readfirstlane_b32`, `vop3 0x165`.
+1. Scalar mask and descriptor class: `s_wqm_b64`, `s_and_b64`/`s_andn2_b64`/`s_or_b64`/`s_cselect_b64`/`s_and_saveexec_b64`,
+   `s_load_dword*`, `v_readfirstlane_b32`; then the texture class (`image_sample`, `image_load`, `v_interp_p1/p2`) which is what the
+   remaining PS records need before DXC sees them (section 11).
 2. Memory loads (`s_load*`, `s_buffer_load*`, `buffer_load*`, `ds_*`, `image_*`) through the binding plan from the root signature (RTS0) - this is what
    lifts the remaining 47 MS and 22 VS records.
 3. ISG1/OSG1/PSV0 parser for semantics + `en` mask, replacing the `v0 = SV_VertexID` assumption.
@@ -225,11 +234,12 @@ GPU budget (module rule): one probe run <= 60 s, at most 3 runs per design. The 
   -> sha256 731f19927854793491f1fe4f0dc54e4235e81f14f7a363a53821ef2ebe9aee07 (== `evidence/shaders_m8/record0_lifted.hlsl`, cmp identical);
   `dxc -T vs_6_0` -> DXIL 6a48256fccb2593d..., `dxv` -> Validation succeeded.
 - A bug the director found and that is fixed: `render()` once gave `pos0` the semantic `SEM_POS0` (lift.py before the patch); now `pos0 -> SV_Position` always.
-- Re-measured from the code on disk (2026-12-01, after the ZHA-8542 rounds): 23/100 compiles, 23/23 equivalent (CPU evaluator), 77 unsupported,
-  0 lifter_error, 0 dxc_error, 0 dxv_reject; parity gate stride 66: 404/404 and 403/403 identical. In-exe containers: 10/10 and 10/10.
+- Re-measured from the code on disk (2026-12-01, after the ZHA-8560 rounds): 24/100 compiles, 24/24 equivalent (CPU evaluator), 76 unsupported,
+  0 lifter_error, 0 dxc_error, 0 dxv_reject; parity gate stride 66: 404/404 and 403/403 identical; corpus census 26,503 records / 26,698
+  stages / 44,407,042 instructions, 0 stages whose last instruction is not `s_endpgm` (evidence/zha8560/). In-exe containers: 10/10 and 10/10.
 - Toolchain: `<repo>/tools/dxc/` (toolchain is not part of the repository) (DXC v1.9.2609; tar sha256 96faadc7f5c2..., `bin/dxc` 3dfc856b7629..., `bin/dxv` 33778294d671...,
   `libdxcompiler.so` d40e4a7b3b46..., `libdxil.so` 730b31420ea0...); `measure.py` uses it by default (`DXC_DIR` overrides).
-- Source hashes at measurement time (2026-12-01, ZHA-8542, sha256 16 digits): amdgcn.py 8caa801b56bcaff0, corpus_census.py 6921b391bc2bbca1, evaluate.py 77e182ad0c588ac5, exe_dxbc.py b585208d0e4c51db, lift.py 26fe39af6cd0f961, measure.py 81d1a3aa0ac9ccff, parity_gate.py 76864c7f4d9041e8, rpf9_shaders.py 548c81bf637bb965, vectors.py 639bebb4e768b5d9
+- Source hashes at measurement time (2026-12-01, ZHA-8560 rounds 1-2, sha256 16 digits): amdgcn.py 2004b64f97e3a95e, corpus_census.py b3d7008cb7f5c40d, evaluate.py 3e73cfccb713d5f6, exe_dxbc.py b585208d0e4c51db, lift.py 4e0dab93bc8eeeed, measure.py 6a03b0985d3bd0a3, parity_gate.py 816750fba5b69952, rpf9_shaders.py 548c81bf637bb965, vectors.py b4a733ad79e530b6
 
 ## 9. In-exe DXBC containers: buffer model, scalar branches, interpolants (ZHA-8542)
 
@@ -265,7 +275,136 @@ Model limits (deliberate, not silent):
   rasteriser's interpolation across a primitive.
 - The PS output type is `float4` whatever the OSG1 component type says; the model compares 32-bit words.
 
-## 10. Licence
+## 11. Control flow as blocks, `s_mov_b64`, multi-exit code sections (ZHA-8560)
+
+Three classes removed from the lifter, one measurement rule: every number below is the summary block of the command named next to it
+(raw output in `evidence/zha8560/`).
+
+**Block model.** `plan_control_flow` now has two modes. A program whose branch spans are strictly forward and non-crossing keeps the
+previous rendering (nested `if`) and its bytes do not change (record 0 hash in section 8 still matches). A program with a backward
+target, a target at the code end (the `exec`-mask discard idiom), or two crossing spans is planned as basic blocks instead: leaders are
+the branch targets and the instruction after every branch, every block body is lifted into its own statement list, and `render()` emits
+
+    uint pc = 0u;
+    while (true) {
+        if (pc == <leader>) { <block> pc = <next>; continue; }
+        } else if (pc == <leader>) { ... }
+        } else { break; }
+    }
+
+`exp` snapshots each enabled channel into `o_<target>_<k>` at the export site, because an export inside a loop must not be re-evaluated at
+the end. `s_endpgm` becomes `break`. Evaluation: `evaluate.py` parses the rendered text into if/while/break/continue nodes.
+
+**`s_mov_b64`.** Pair semantics in both the lifter and the ISA reference: SGPR pair (copy low and high through a temp against overlap),
+`exec` (0xFFFFFFFF/0, the 32-lane wave this model assumes), `vcc` (vcc_lo/vcc_hi), and a 64-bit literal. The decoder now sizes a SOP1
+with a 64-bit literal as 12 bytes and exposes `literal_hi` (s_mov_b64, s_swappc_b64, s_getpc_b64, s_setpc_b64).
+
+**Multi-exit code sections (decoder, not lifter).** `split_stream` used to stop at the *first* `s_endpgm`. Shaders with several exit
+blocks continued past it; branches into that region were refused as `branch_target`, and shader-embedded constant data after the code was
+never a problem only because it was never decoded. The split now extends the body to the last `s_endpgm` **only when a decoded branch
+targets beyond the current end** and the region after that target ends in the `s_endpgm` whose suffix is padding (`S_CODE_END`/0 words).
+This is a decoder boundary, not a lifter rule: PL_PrefilterEnvMap holds ~19 inline float constants after `s_endpgm` and no branch into
+them, so it still ends at the first exit; `CS_RaytracingResolve` (21,787 instructions) and `PS_OctaFire` do branch into their later exit
+blocks and now decode whole. Evidence that the extended region is real code and not data: `llvm-mc` agrees instruction for instruction on
+the extended stages (`parity_gate.run_stage`: 0 problems on CS_RaytracingResolve 21,787, PS_OctaFire 892, PS_PrefilterEnvMap1 145) and the
+strided gate is 404/404 + 403/403 identical. Corpus census moves from 36,633,953 to 44,407,042 instructions over the same 26,698 stages;
+7,029 stages extended.
+
+**What the round did and did not buy.**
+
+| command | before | after |
+|---|---|---|
+| `measure.py --stage PS --count 100 --lanes 16` | 1/100 compiles, 1/1, 99 unsupported (49 branch_target, 26 `s_mov_b64`, 16 branch_overlap) | 1/100 compiles, 1/1, 99 unsupported (58 `s_wqm_b64`, 26 `s_load_dwordx8`, 15 `s_load_dwordx4`) |
+| `measure.py --count 100 --lanes 16` | 23/100, 23/23 | 23/100, 23/23 |
+| corpus scan, records with no lifter stop | 464 | 464 |
+| corpus scan, records whose stop set contains the class | `s_mov_b64` 21,463; `branch_target` 11,383; `branch_overlap` 9,980 | 0; 0; 0 |
+
+24,288 of 26,503 records changed stop set, and **none became liftable**: every PS record that clears control flow next needs the scalar
+mask/descriptor class (`s_wqm_b64` 58, `s_load_dword*` 41 in the PS sample) and then the texture class (`image_sample`/`image_load` +
+`v_interp_p1/p2`, present in 60 of the 100 PS records). The first-blocker histogram was hiding that: control flow was the *first* wall for
+65 records, never the last one. The scalar class followed in round 2 (section 12); the texture class is what remains, and it needs
+a texture model for the CPU reference, because "equivalent" cannot be claimed for a sampled value without one.
+
+**Gates added.** `vectors.py` now builds four synthetic programs from `Decoded` objects (no byte encoding) and requires the ISA reference
+and the rendered HLSL to agree on every exported component for 4 lanes, plus the expected rendering mode: `loop` (backward branch, blocks
+mode), `pair` (`s_mov_b64` SGPR pair), `exec_pair` (`s_mov_b64` from exec), `forward` (single forward branch, stays in structured mode).
+`vectors.py` output after the round: decoder 53/53, scc 10,752/10,752, per-op 4,411/4,411, programs 4 pass. The block-model HLSL also passes
+`dxc -T ps_6_0` + `dxv` (`evidence/zha8560/loop_dxc_dxv.txt`). Negative controls, run on scratch copies: `plan_blocks` no-op'd and
+`close_blocks` removed each make the `loop` program die on the evaluator step cap (`hlsl_loop_cap`); a `mov_b64` that writes only the low
+dword makes `pair` and `exec_pair` report `lane_mismatch=4`; the unmutated tree passes all four.
+
+## 12. Scalar 64-bit registers, mask ops and descriptor loads (ZHA-8560 round 2)
+
+Round 1 (block model, `s_mov_b64`, multi-exit decode) is section 11; raw output for both rounds in `evidence/zha8560/`.
+
+What was added, all of it exact 64-bit integer arithmetic on SGPR pairs, plus the SMEM loads:
+
+| group | ops | how |
+|---|---|---|
+| SOP2 pair logic | `s_and_b64`, `s_or_b64`, `s_xor_b64`, `s_andn2_b64`, `s_orn2_b64`, `s_nand_b64`, `s_nor_b64`, `s_xnor_b64` | per-dword expressions; SCC = (result != 0) |
+| SOP2 pair shift | `s_lshl_b64`, `s_lshr_b64` | shift = ssrc1[5:0], three-way branch on 0 / <32 / >=32; SCC left unknown, so a later SCC reader is refused instead of guessed |
+| SOP2 pair select | `s_cselect_b64` | pair select on SCC |
+| SOP1 pair | `s_wqm_b64` (pair copy: the model assumes a fully covered wave), `s_not_b64`, `s_and_saveexec_b64`, `s_or_saveexec_b64` (dst = exec, then exec &= / \|= src) | exec is carried as `exec_lo`/`exec_hi`; VALU is not predicated by it, stated here so nobody assumes otherwise |
+| SOP1 scalar from a pair | `s_bcnt1_i32_b64`, `s_ff1_i32_b64` | `countbits`, `firstbitlow`; SCC left unknown |
+| SMEM loads | `s_load_dword/x2/x4/x8/x16` | same descriptor model as `s_buffer_load_*`; the two names are the same RDNA2 instruction family |
+
+SOP2 with a 64-bit inline literal now sizes as 12 bytes and exposes `literal_hi`, like the SOP1 case in section 11.
+
+**Measured** (`measure.py`, the numbers in sections 2 and 4):
+
+| command | before | after |
+|---|---|---|
+| `--stage PS --count 100 --lanes 16` | 1/100 compiles, 1/1, 99 unsupported (58 `s_wqm_b64`, 26 `s_load_dwordx8`, 15 `s_load_dwordx4`) | 1/100, 1/1, 99 unsupported (81 `v_interp_p1_f32`, 10 `image_load`, 4 `v_pack_b32_f16`, 2 `v_cmpx_lt_f32`, 1 `buffer_store_dword`, 1 `vop3_modifier`) |
+| `--count 100 --lanes 16` | 23/100, 23/23 | 24/100, 24/24 |
+| `exe_dxbc.py` | 10/10, 10/10 | 10/10, 10/10 |
+| `parity_gate.py --stride 66` | 404/404, 403/403 | 404/404, 403/403 |
+| `corpus_census.py` | 26,503 / 26,698 / 44,407,042 | unchanged |
+
+The one record that changed status: `VS_ShadowRevealDenoising_2c65c4fd`, unsupported -> valid and equivalent; its only blocker was
+`s_load_dwordx4`. Every class this round took is now at 0 records in the PS sample's stop sets; what is left is the texture class
+(`vintrp` 89, `mimg` 96) and the wave ops (`v_readfirstlane_b32` 25, `v_cmpx_*`, `s_cbranch_vcc*`).
+
+**Gates.** `vectors.py` gained `pair_ops()`: 18 synthetic programs (one per pair op) built from `Decoded` objects, ISA reference vs
+rendered HLSL on both dwords for 4 lanes. The new layer caught two real defects before they shipped: a register-declaration scan
+that missed operands glued to `~` (so `s0` was undeclared and the evaluator silently used a seeded value) and the two comparison
+rules now listed in section 2 (NaN payloads, single-rounding `mad`). The old layers stayed green: record0 hash unchanged,
+decoder 53/53, scc 10,752/10,752, per-op 4,411/4,411.
+
+**What the next class is, from the same output.** A PS record whose whole stop set is `{vintrp, mimg}` compiles: 14 of the 100
+sample records are in that state, 18 if `v_pack_b32_f16` is included. That is the target to read after the texture class lands; it
+needs a texture and sampler model in the CPU reference, otherwise "equivalent" cannot be claimed for a sampled value.
+
+## 13. Licence
 
 A LICENSE file for kit/shaders **must exist before stage 2**. Reviewer proposal: MIT (original code; opcode names are facts; llvm-mc is used
 through its CLI only). The final decision belongs to the project owner; the author does not choose.
+
+## 14. Texture and interpolation model (ZHA-8600)
+
+`v_interp_p1_f32` / `p2_f32` and `mimg` are lifted through a documented model, because neither carries a value that
+can be read from the instruction stream alone.
+
+- Interpolants. `attr` indexes the interpolant register: the non-system ISG1 rows grouped by `register`, in order of
+  first appearance, with the union of the group's masks as the valid channel set. Two rows that split one register
+  (TEXCOORD1 = .xy, TEXCOORD5 = .zw) are therefore one interpolant, which is what the ISG1 in `PS_Cable_*` shows.
+  `v_interp_mov_f32` and `v_interp_p2_f32` return the lane's value from `evaluate.interp_value`; `v_interp_p1_f32`
+  returns zero. The model has no barycentric coordinates and a zero slope, so a p1/p2 pair yields the vertex-0 value.
+  The lift emits the natural HLSL for that model: p1 -> `0u`, p2 -> `asuint(inN.chan)`. Parameters are declared
+  `float4`; a split register is declared once, with the first row's semantic, which is a signature deviation the
+  pipeline stage must resolve against the game's ISG1 mask.
+- Image unit. T# is `srsrc` (sgpr index, `w1[20:16] * 4`); base = low dword of the descriptor, width =
+  `(s[b+2] & 0x3FFF) + 1`, height = `((s[b+2] >> 16) & 0x3FFF) + 1`; texels are 16-byte, row-major, and a texel word is
+  `mem_word(base + ((y * width + x) << 4) + (c << 2))`, i.e. the same synthetic 4 GiB space the buffer loads use.
+  `image_load` returns the exact texel at `trunc(coords)`, clamped. `image_sample`, `_lz`, `_l`, `_b` normalize
+  (`u = s * w - 0.5`), take the 2x2 footprint and bilinear-filter with `a + (b - a) * t` and one rounding per
+  operation, clamp addressing. Mip chains, derivatives, LOD bias, unorm/d16 conversion, sRGB and anisotropy are not
+  modelled: every sample resolves at LOD 0. `image_gather4_lz` returns the four footprint texels of the single enabled
+  dmask channel as v0..v3. `_o`, `_d`, `_c` (PCF), `_pck`, atomics, stores, non-2D dims, tfe and lwe are refused.
+  The model is a CPU-reference model: "equivalent" here means the lifted HLSL and the ISA reference agree on it, not
+  that the image unit behaves like hardware. The GPU stage replaces the helpers with real texture bindings.
+- MIMG field layout, measured with `llvm-mc --show-encoding` on gfx1030. The previous decode was wrong:
+  dim = w0[5:3], dmask = w0[11:8], unorm = w0[12], glc = w0[13], tfe = w0[16], lwe = w0[17], opcode bits 18..23 plus
+  w0[24:25], vaddr = w1[7:0], vdata = w1[15:8], srsrc = w1[20:16] * 4, ssamp = w1[25:21] * 4, a16 = w1[30].
+  The nsa form is a 12-byte instruction whose third dword carries up to three extra address VGPR numbers, one byte each;
+  llvm-mc refuses to decode those words but its encoder produces exactly this shape, so the layout is verified by
+  assembling and comparing bytes (`vectors.py` decoder cases pin the observed words).

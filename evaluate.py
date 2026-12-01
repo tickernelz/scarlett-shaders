@@ -1,12 +1,81 @@
 """CPU evaluation of lifted HLSL: an expression interpreter over the emitted statements, plus the ISA reference per op."""
 import math
 import re
+from fractions import Fraction
 import struct
 import sys
 
 import amdgcn
 import lift
 import rpf9_shaders
+
+
+def to_frac(x):
+    b = u32(x)
+    sign = -1 if b >> 31 else 1
+    e = (b >> 23) & 0xFF
+    m = b & 0x7FFFFF
+    if e == 0:
+        return Fraction(sign * m, 1 << 149)
+    return Fraction(sign * (m | 0x800000), 1) * Fraction(2) ** (e - 150)
+
+
+def from_frac(fr):
+    if fr == 0:
+        return 0
+    sign = 0x80000000 if fr < 0 else 0
+    fr = abs(fr)
+    e = fr.numerator.bit_length() - fr.denominator.bit_length()
+    while Fraction(2) ** e > fr:
+        e -= 1
+    while Fraction(2) ** (e + 1) <= fr:
+        e += 1
+    if e >= 128:
+        return sign | 0x7F800000
+    if e >= -126:
+        scaled = fr / Fraction(2) ** (e - 23)
+        q, r = divmod(scaled.numerator, scaled.denominator)
+        if 2 * r > scaled.denominator or (2 * r == scaled.denominator and q & 1):
+            q += 1
+        if q == (1 << 24):
+            q >>= 1
+            e += 1
+            if e >= 128:
+                return sign | 0x7F800000
+        return sign | ((e + 127) << 23) | (q - (1 << 23))
+    scaled = fr / Fraction(2) ** (-149)
+    q, r = divmod(scaled.numerator, scaled.denominator)
+    if 2 * r > scaled.denominator or (2 * r == scaled.denominator and q & 1):
+        q += 1
+    if q >= (1 << 23):
+        return sign | (1 << 23)
+    return sign | q
+
+
+def fma_float(a, b, c):
+    fa, fb, fc = f32(a), f32(b), f32(c)
+    for value in (fa, fb, fc):
+        if math.isnan(value):
+            return value
+    if math.isinf(fa) or math.isinf(fb):
+        if fa == 0.0 or fb == 0.0:
+            return math.nan
+        sgn = math.copysign(1.0, fa) * math.copysign(1.0, fb)
+        if math.isinf(fc) and math.copysign(1.0, fc) != sgn:
+            return math.nan
+        return math.inf if sgn > 0 else -math.inf
+    if math.isinf(fc):
+        return fc
+    return f32(from_frac(to_frac(f32bits(fa)) * to_frac(f32bits(fb)) + to_frac(f32bits(fc))))
+
+
+def same_bits(want, got):
+    if want == got:
+        return True
+    if want is None or got is None:
+        return False
+    return (want & 0x7F800000) == 0x7F800000 and (want & 0x007FFFFF) != 0 and \
+           (got & 0x7F800000) == 0x7F800000 and (got & 0x007FFFFF) != 0
 
 
 def u32(x):
@@ -412,7 +481,7 @@ def make_env():
         "exp2": F(lambda v: math.nan if math.isnan(v) else (2.0 ** v if -150 < v < 128 else (0.0 if v < 0 else math.inf))), "log2": F(lambda v: math.log2(v) if v > 0 else (-math.inf if v == 0 else math.nan)),
         "sin": F(lambda v: math.sin(v) if math.isfinite(v) else math.nan), "cos": F(lambda v: math.cos(v) if math.isfinite(v) else math.nan), "saturate": sat, "reversebits": reversebits,
         "firstbithigh": firstbithigh, "firstbitlow": firstbitlow,
-        "f32tof16": f16_round, "f16tof32": f16_to_f32,
+        "f32tof16": f16_round, "f16tof32": f16_to_f32, "countbits": lambda x: bin(u32(x)).count("1"),
         "isnan": lambda x: 1 if math.isnan(f32(x)) else 0,
         "mulhi": mulhi, "mulhi_i": mulhi_i, "mul_u24": mul_u24, "mul_i24": mul_i24, "mulhi_u24": mulhi_u24, "mulhi_i24": mulhi_i24,
         "bfe": bfe, "bfe_i": bfe_i, "bfi": bfi,
@@ -423,8 +492,11 @@ def make_env():
         "f16topair": lambda v: [f16_to_f32(v & 0xFFFF), f16_to_f32(v >> 16)], "unpack_i8": unpack_i8,
         "dot2c": dot2c, "dot4c": dot4c, "f": f32,
         "funnelshift_r": funnelshift_r,
-        "mad": lambda a, b, c: f32bits(f32(a) * f32(b) + f32(c)) if not isinstance(a, float) else f32bits(a * b + c),
-        "fma": lambda a, b, c: f32bits(f32(a) * f32(b) + f32(c)) if not isinstance(a, float) else f32bits(a * b + c),
+        "img_load2": lambda b, w, h, s, t, c: img_load2(b, u32(w), u32(h), s, t, u32(c)),
+        "img_sample2": lambda b, w, h, s, t, c: img_sample2(b, u32(w), u32(h), s, t, u32(c)),
+        "img_gather2": lambda b, w, h, s, t, c, k: img_gather2(b, u32(w), u32(h), s, t, u32(c), u32(k)),
+        "mad": fma_float,
+        "fma": fma_float,
         "dot": lambda a, b: f32bits(sum(f32(x) * f32(y) for x, y in zip(a, b))) if isinstance(a[0], int) is False else u32(sum(int(x) * int(y) for x, y in zip(a, b))),
     }
     for name, (decl, expr) in prelude_functions().items():
@@ -488,6 +560,58 @@ def mix32(x):
     return x ^ (x >> 16)
 
 
+def f32r(x):
+    return f32(f32bits(x))
+
+
+def img_clamp(x, n):
+    return 0 if x < 0 else (n - 1 if x >= n else x)
+
+
+def img_floor(x):
+    return 0.0 if (x != x or x > 1e9 or x < -1e9) else float(math.floor(x))
+
+
+def img_int(x):
+    return 0 if (x != x or x > 1e9 or x < -1e9) else int(x)
+
+
+def img_word(base, w, h, x, y, c):
+    return mem_word(u32(base) + (((y * w + x) << 4) + (c << 2)))
+
+
+def img_lerp(a, b, t):
+    return f32r(f32r(a) + f32r(f32r(f32r(b) - f32r(a)) * f32r(t)))
+
+
+def img_load2(base, w, h, s, t, c):
+    return img_word(base, w, h, img_clamp(img_int(f32r(s)), w), img_clamp(img_int(f32r(t)), h), c)
+
+
+def img_sample2(base, w, h, s, t, c):
+    u = f32r(f32r(f32r(s) * f32r(float(w))) - 0.5)
+    v = f32r(f32r(f32r(t) * f32r(float(h))) - 0.5)
+    fu = img_floor(u)
+    fv = img_floor(v)
+    x0 = img_clamp(img_int(fu), w)
+    y0 = img_clamp(img_int(fv), h)
+    x1 = img_clamp(img_int(f32r(fu + 1.0)), w)
+    y1 = img_clamp(img_int(f32r(fv + 1.0)), h)
+    t00 = f32(img_word(base, w, h, x0, y0, c))
+    t10 = f32(img_word(base, w, h, x1, y0, c))
+    t01 = f32(img_word(base, w, h, x0, y1, c))
+    t11 = f32(img_word(base, w, h, x1, y1, c))
+    return f32bits(img_lerp(img_lerp(t00, t10, f32r(u - fu)), img_lerp(t01, t11, f32r(u - fu)), f32r(v - fv)))
+
+
+def img_gather2(base, w, h, s, t, c, k):
+    u = f32r(f32r(f32r(s) * f32r(float(w))) - 0.5)
+    v = f32r(f32r(f32r(t) * f32r(float(h))) - 0.5)
+    xi = img_int(img_floor(u)) + (k & 1)
+    yi = img_int(img_floor(v)) + ((k >> 1) & 1)
+    return img_word(base, w, h, img_clamp(xi, w), img_clamp(yi, h), c)
+
+
 def lane_regs(lane, key=None):
     vid = lane if lane < len(EDGE) + 0 and lane < 8 else EDGE[lane - 8]
     if key is None:
@@ -524,51 +648,95 @@ def render_env(text, lane):
             if part:
                 lines.append(part)
     out = {}
-    run_block(env, lines, 0, out)
+    exec_nodes(parse_block(lines, 0)[0], env, out)
     return out
 
 
-def skip_block(lines, pos):
-    depth = 1
-    while pos < len(lines):
-        if lines[pos].endswith("{"):
-            depth += 1
-        elif lines[pos] == "}":
-            depth -= 1
-            if depth == 0:
-                return pos + 1
-        pos += 1
-    return pos
-
-
-def run_block(env, lines, pos, out):
+def parse_block(lines, pos):
+    nodes = []
     while pos < len(lines):
         line = lines[pos]
         if line == "}":
-            return pos + 1
+            return nodes, pos + 1
+        if line.startswith("} else"):
+            return nodes, pos
+        if line.startswith("while (") and line.endswith("{"):
+            cond = line[line.index("(") + 1:line.rindex(")")].strip()
+            body, pos = parse_block(lines, pos + 1)
+            nodes.append(("while", cond, body))
+            continue
         if line.startswith("if (") and line.endswith("{"):
             cond = line[line.index("(") + 1:line.rindex(")")].strip()
-            if Interp(env).run(cond):
-                pos = run_block(env, lines, pos + 1, out)
-            else:
-                pos = skip_block(lines, pos + 1)
+            body, pos = parse_block(lines, pos + 1)
+            node = ("if", cond, body, [])
+            head = node
+            while pos < len(lines) and lines[pos].startswith("} else"):
+                tail = lines[pos]
+                if tail == "} else {":
+                    other, pos = parse_block(lines, pos + 1)
+                    head[3].extend(other)
+                    break
+                rest = tail[tail.index("else") + 4:].strip()
+                body, pos = parse_block(lines, pos + 1)
+                nxt = ("if", rest[rest.index("(") + 1:rest.rindex(")")].strip(), body, [])
+                head[3].append(nxt)
+                head = nxt
+            nodes.append(node)
             continue
-        m = re.match(r"^uint (\w+) = (.*)$", line)
-        if m:
-            eval_statement(env, (m.group(1), m.group(2)))
-            pos += 1
-            continue
-        m = re.match(r"^(v\d+|s\d+|vcc_lo|scc) = (.*)$", line)
-        if m:
-            eval_statement(env, (m.group(1), m.group(2)))
-            pos += 1
-            continue
-        m = re.match(r"^o\.(\w+) = float4\((.*)\)$", line)
-        if m:
-            toks = re.findall(r"[^,]+", m.group(2))
-            out[m.group(1)] = [Interp(env).run(c) for c in toks]
+        nodes.append(("stmt", line))
         pos += 1
-    return pos
+    return nodes, pos
+
+
+def cond_value(env, cond):
+    if cond in ("true", "1u", "1"):
+        return True
+    return bool(Interp(env).run(cond))
+
+
+def exec_nodes(nodes, env, out):
+    for node in nodes:
+        if node[0] == "stmt":
+            text = node[1]
+            if text == "break":
+                return "break"
+            if text == "continue":
+                return "continue"
+            m = re.match(r"^uint (\w+) = (.*)$", text)
+            if m:
+                eval_statement(env, (m.group(1), m.group(2)))
+                steps = env.get("__steps", 0) + 1
+                if steps > STEP_CAP:
+                    raise lift.Unsupported("hlsl_step_cap", 0)
+                env["__steps"] = steps
+                continue
+            m = re.match(r"^([A-Za-z_]\w*) = (.*)$", text)
+            if m:
+                eval_statement(env, (m.group(1), m.group(2)))
+                continue
+            m = re.match(r"^o\.(\w+) = float4\((.*)\)$", text)
+            if m:
+                out[m.group(1)] = [Interp(env).run(c) for c in re.findall(r"[^,]+", m.group(2))]
+            continue
+        if node[0] == "if":
+            branch = node[2] if cond_value(env, node[1]) else node[3]
+            if branch:
+                signal = exec_nodes(branch, env, out)
+                if signal:
+                    return signal
+            continue
+        rounds = 0
+        while cond_value(env, node[1]):
+            signal = exec_nodes(node[2], env, out)
+            if signal == "break":
+                break
+            rounds += 1
+            if rounds > STEP_CAP:
+                raise lift.Unsupported("hlsl_loop_cap", 0)
+    return None
+
+
+STEP_CAP = 1000000
 
 
 class Isa(object):
@@ -580,6 +748,8 @@ class Isa(object):
         self.v[0] = vid
         self.ins = ins
         self.out = {}
+        self.exec_lo = 0xFFFFFFFF
+        self.exec_hi = 0
 
     def val(self, op):
         if op.kind in ("vgpr", "sgpr"):
@@ -609,6 +779,76 @@ class Isa(object):
             return f32bits(lift.amdgcn.inline_const(raw))
         return self.s.get(raw, 0)
 
+    def ssrc64(self, raw, literal, literal_hi):
+        if raw == 255:
+            return u32(literal or 0), u32(literal_hi or 0)
+        if raw == 106:
+            return self.vcc, 0
+        if raw == 126:
+            return self.exec_lo, self.exec_hi
+        if raw in (107, 124, 127):
+            return 0, 0
+        if raw >= 128:
+            return self.ssrc(raw, literal), 0
+        return self.s.get(raw, 0), self.s.get(raw + 1, 0)
+
+    def sop2_b64(self, n, f):
+        a_lo, a_hi = self.ssrc64(f["ssrc0"], f.get("literal"), f.get("literal_hi"))
+        b_lo, b_hi = self.ssrc64(f["ssrc1"], f.get("literal"), f.get("literal_hi"))
+        dst = f["sdst"]
+        if n == "s_cselect_b64":
+            lo, hi = (a_lo, a_hi) if self.scc else (b_lo, b_hi)
+        elif n in ("s_lshl_b64", "s_lshr_b64"):
+            sh = b_lo & 63
+            value = (a_hi << 32) | a_lo
+            value = (value << sh) & 0xFFFFFFFFFFFFFFFF if n == "s_lshl_b64" else value >> sh
+            lo, hi = value & 0xFFFFFFFF, value >> 32
+        elif n == "s_and_b64":
+            lo, hi = a_lo & b_lo, a_hi & b_hi
+        elif n == "s_or_b64":
+            lo, hi = a_lo | b_lo, a_hi | b_hi
+        elif n == "s_xor_b64":
+            lo, hi = a_lo ^ b_lo, a_hi ^ b_hi
+        elif n == "s_andn2_b64":
+            lo, hi = a_lo & ~b_lo, a_hi & ~b_hi
+        elif n == "s_orn2_b64":
+            lo, hi = a_lo | ~b_lo, a_hi | ~b_hi
+        elif n == "s_nand_b64":
+            lo, hi = ~(a_lo & b_lo), ~(a_hi & b_hi)
+        elif n == "s_nor_b64":
+            lo, hi = ~(a_lo | b_lo), ~(a_hi | b_hi)
+        elif n == "s_xnor_b64":
+            lo, hi = ~(a_lo ^ b_lo), ~(a_hi ^ b_hi)
+        else:
+            raise lift.Unsupported("isa-" + str(n), 0)
+        self.s[dst] = lo & 0xFFFFFFFF
+        self.s[dst + 1] = hi & 0xFFFFFFFF
+        if n in ("s_and_b64", "s_or_b64", "s_xor_b64", "s_andn2_b64", "s_orn2_b64", "s_nand_b64", "s_nor_b64", "s_xnor_b64"):
+            self.scc = 1 if ((lo | hi) & 0xFFFFFFFFFFFFFFFF) else 0
+
+    def sop1_b64(self, n, f):
+        lo, hi = self.ssrc64(f["ssrc0"], f.get("literal"), f.get("literal_hi"))
+        dst = f["sdst"]
+        if n == "s_wqm_b64":
+            self.s[dst], self.s[dst + 1] = lo, hi
+        elif n == "s_not_b64":
+            self.s[dst], self.s[dst + 1] = ~lo & 0xFFFFFFFF, ~hi & 0xFFFFFFFF
+        elif n == "s_and_saveexec_b64":
+            self.s[dst], self.s[dst + 1] = self.exec_lo, self.exec_hi
+            self.exec_lo &= lo
+            self.exec_hi &= hi
+        elif n == "s_or_saveexec_b64":
+            self.s[dst], self.s[dst + 1] = self.exec_lo, self.exec_hi
+            self.exec_lo = (self.exec_lo | lo) & 0xFFFFFFFF
+            self.exec_hi = (self.exec_hi | hi) & 0xFFFFFFFF
+        elif n == "s_bcnt1_i32_b64":
+            self.s[dst] = bin(lo).count("1") + bin(hi).count("1")
+        elif n == "s_ff1_i32_b64":
+            value = (hi << 32) | lo
+            self.s[dst] = 0xFFFFFFFF if value == 0 else (value & -value).bit_length() - 1
+        else:
+            raise lift.Unsupported("isa-" + str(n), 0)
+
     def interp(self, attr, chan):
         return interp_value(self.lane, attr, chan)
 
@@ -618,7 +858,7 @@ class Isa(object):
         steps = 0
         while pc < len(self.ins):
             steps += 1
-            if steps > len(self.ins) + 8:
+            if steps > 200000:
                 raise lift.Unsupported("isa_branch_loop", self.ins[pc].offset)
             target = self.step(pc)
             if target is None:
@@ -651,6 +891,42 @@ class Isa(object):
         hi = self.s.get(sbase + 1, 0) & 0xFFFF
         return (hi << 32) | self.s.get(sbase, 0)
 
+    def image(self, i):
+        f = i.fields
+        kind = lift.IMAGE_OPS.get(i.name)
+        if kind is None:
+            raise lift.Unsupported("isa-" + str(i.name), i.offset)
+        if f["dim"] != lift.IMAGE_DIM_2D or f["tfe"] or f["lwe"]:
+            raise lift.Unsupported("isa-image_flags", i.offset)
+        if kind == "gather":
+            if bin(f["dmask"]).count("1") != 1:
+                raise lift.Unsupported("isa-image_gather_dmask", i.offset)
+        elif f["dmask"] == 0:
+            raise lift.Unsupported("isa-image_dmask_0", i.offset)
+        sbase = f["srsrc"]
+        base = u32(self.s.get(sbase, 0))
+        desc = self.s.get(sbase + 2, 0)
+        w = (desc & 0x3FFF) + 1
+        h = ((desc >> 16) & 0x3FFF) + 1
+        if f["a16"]:
+            packed = self.v.get(f["vaddr"], 0)
+            s = f16_to_f32(packed & 0xFFFF)
+            t = f16_to_f32(packed >> 16)
+        else:
+            second = f["vaddr_hi"][0] if f["nsa"] else f["vaddr"] + 1
+            s = f32(self.v.get(f["vaddr"], 0))
+            t = f32(self.v.get(second, 0))
+        if kind == "gather":
+            chan = (f["dmask"] & -f["dmask"]).bit_length() - 1
+            for k in range(4):
+                self.v[f["vdst"] + k] = img_gather2(base, w, h, s, t, chan, k)
+            return
+        fn = img_load2 if kind == "load" else img_sample2
+        for k in range(4):
+            if not (f["dmask"] >> k) & 1:
+                continue
+            self.v[f["vdst"] + k] = fn(base, w, h, s, t, k)
+
     def step(self, pc):
         import vectors
         i = self.ins[pc]
@@ -659,6 +935,8 @@ class Isa(object):
         ref = vectors.REF.get(n)
         if i.format in ("vop1", "vop2"):
             if ref is None:
+                raise lift.Unsupported("isa-" + str(n), i.offset)
+            if "vdst" not in f:
                 raise lift.Unsupported("isa-" + str(n), i.offset)
             args = [self.val(f["src0"])] + ([self.val(f["src1"])] if i.format == "vop2" else [])
             if "f(d)" in lift.ALU2.get(n, ("",))[0] if i.format == "vop2" else False:
@@ -677,6 +955,9 @@ class Isa(object):
                 raise lift.Unsupported("isa-" + str(n), i.offset)
             self.vcc = 0xFFFFFFFF if ref(self.val(f["src0"]), self.val(f["src1"])) else 0
         elif i.format == "sop2":
+            if n.endswith("_b64"):
+                self.sop2_b64(n, f)
+                return None
             if ref is None:
                 raise lift.Unsupported("isa-" + str(n), i.offset)
             a = self.ssrc(f["ssrc0"], f["literal"] if f["ssrc0"] == 255 else None)
@@ -715,8 +996,18 @@ class Isa(object):
         elif i.format == "sop1":
             if n == "s_mov_b32":
                 self.s[f["sdst"]] = self.ssrc(f["ssrc0"], f["literal"])
+            elif n == "s_mov_b64":
+                lo, hi = self.ssrc64(f["ssrc0"], f.get("literal"), f.get("literal_hi"))
+                self.s[f["sdst"]] = lo
+                self.s[f["sdst"] + 1] = hi
+            elif n in ("s_wqm_b64", "s_not_b64", "s_and_saveexec_b64", "s_or_saveexec_b64",
+                       "s_bcnt1_i32_b64", "s_ff1_i32_b64"):
+                self.sop1_b64(n, f)
             else:
-                raise lift.Unsupported("isa-" + str(n), i.offset)
+                ref = vectors.REF.get(n)
+                if ref is None:
+                    raise lift.Unsupported("isa-" + str(n), i.offset)
+                self.s[f["sdst"]] = u32(ref(self.ssrc(f["ssrc0"], f["literal"])))
         elif i.format == "smem":
             count = lift.SMEM_DWORD_LOADS.get(n)
             if count is None:
@@ -736,9 +1027,16 @@ class Isa(object):
             for k in range(count):
                 self.v[f["vdst"] + k] = mem_word(addr + 4 * k)
         elif i.format == "vintrp":
-            if n != "v_interp_mov_f32" or f["op"] != 2 or f["vaddr"] != 2:
-                raise lift.Unsupported("isa-vintrp_%d" % f["vaddr"], i.offset)
-            self.v[f["vdst"]] = self.interp(f["attr"], f["attrchan"])
+            if n == "v_interp_mov_f32":
+                if f["op"] != 2 or f["vaddr"] != 2:
+                    raise lift.Unsupported("isa-vintrp_%d" % f["vaddr"], i.offset)
+                self.v[f["vdst"]] = self.interp(f["attr"], f["attrchan"])
+            elif n == "v_interp_p1_f32":
+                self.v[f["vdst"]] = f32bits(0.0)
+            elif n == "v_interp_p2_f32":
+                self.v[f["vdst"]] = self.interp(f["attr"], f["attrchan"])
+            else:
+                raise lift.Unsupported("isa-vintrp_" + str(n), i.offset)
         elif i.format == "sopp":
             if n == "s_endpgm":
                 return "end"
@@ -747,6 +1045,8 @@ class Isa(object):
             if n in ("s_cbranch_vccz", "s_cbranch_vccnz"):
                 raise lift.Unsupported("isa-" + n, i.offset)
             return None
+        elif i.format == "mimg":
+            self.image(i)
         elif i.format == "exp":
             vals = [None] * 4
             for k in range(4):
@@ -776,7 +1076,7 @@ def record0_cases(dxbc_bytes, lanes=(0, 1, 2)):
                 want = isa.get(tgt, [None] * 4)[k]
                 got = hl.get(tgt, [None] * 4)[k]
                 got_bits = bits(got) if isinstance(got, float) else (u32(got) if got is not None else None)
-                rows.append((lane, tgt, k, want, got_bits, want is None or want == got_bits))
+                rows.append((lane, tgt, k, want, got_bits, want is None or same_bits(want, got_bits)))
     return rows
 
 

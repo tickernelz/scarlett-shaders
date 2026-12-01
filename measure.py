@@ -60,9 +60,10 @@ def equivalence(code, stage, lanes, sig=None):
                     continue
                 got_bits = evaluate.bits(got) if isinstance(got, float) else got
                 checked += 1
-                if want != got_bits and bad == 0:
-                    first = "lane=%d %s.%s isa=%s hlsl=%s" % (lane, tgt, "xyzw"[k], "%08x" % (want or 0), "%08x" % (got_bits or 0))
-                bad += want != got_bits
+                if not evaluate.same_bits(want, got_bits):
+                    if bad == 0:
+                        first = "lane=%d %s.%s isa=%s hlsl=%s" % (lane, tgt, "xyzw"[k], "%08x" % (want or 0), "%08x" % (got_bits or 0))
+                    bad += 1
     if checked == 0:
         return None, ""
     return (bad == 0), ("components=%d mismatch=%d %s" % (checked, bad, first)).strip()
