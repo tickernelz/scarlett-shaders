@@ -292,6 +292,7 @@ REF = {
     "v_sin_f32": ff(lambda v: math.sin(f32(f32bits(v * 6.283185307179586))) if math.isfinite(v) else math.nan), "v_cos_f32": ff(lambda v: math.cos(f32(f32bits(v * 6.283185307179586))) if math.isfinite(v) else math.nan),
     "v_not_b32": lambda a: u32(~a),
     "v_cvt_f16_f32": lambda a: u32(f16_round(f32(a))), "v_cvt_f32_f16": lambda a: f16_to_f32(a),
+    "v_cvt_pkrtz_f16_f32": lambda a, b: u32(ev.f16_rtz(f32(a)) | (ev.f16_rtz(f32(b)) << 16)),
     "v_bfrev_b32": ref_bfrev, "v_ffbh_u32": ref_ffbh, "v_ffbl_b32": ref_ffbl,
     "v_ffbh_i32": ref_ffbh,
     "v_fma_f32": fma_ref,

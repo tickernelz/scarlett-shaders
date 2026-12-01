@@ -97,7 +97,7 @@ def describe(body, chunks):
     return info
 
 
-def lift_stream(code, stage, workdir, tag, n, lanes):
+def lift_stream(code, stage, workdir, tag, n, lanes, sig=None):
     ins = stream_of(code)
     row = {"hw_stage": n, "stage": stage, "instructions": len(ins)}
     isa = evaluate.Isa(ins, 0)
@@ -115,7 +115,7 @@ def lift_stream(code, stage, workdir, tag, n, lanes):
     profile = {"VS": "vs_6_0", "PS": "ps_6_0", "CS": "cs_6_0", "GS": "gs_6_0", "MS": "ms_6_0"}.get(stage)
     t0 = time.perf_counter()
     try:
-        lifter, lifted = lift.lift_function(code, stage.lower())
+        lifter, lifted = lift.lift_function(code, stage.lower(), sig)
         hlsl = lifter.render()
     except lift.Unsupported as e:
         idx = [k for k, i in enumerate(ins) if i.offset == e.offset]
@@ -147,7 +147,7 @@ def lift_stream(code, stage, workdir, tag, n, lanes):
                 row.update({"status": "dxv_reject", "detail": (v.stdout + v.stderr).strip().splitlines()[0][:200]})
             else:
                 row.update({"status": "valid", "detail": (v.stdout + v.stderr).strip().splitlines()[0][:200]})
-    ok, detail = measure.equivalence(code, stage.lower(), lanes)
+    ok, detail = measure.equivalence(code, stage.lower(), lanes, sig)
     row["equivalent"] = ok
     row["equiv_detail"] = detail
     return row
@@ -264,7 +264,9 @@ def main():
         with open(os.path.join(args.workdir, "exe%02d.dxbc" % i), "wb") as fp:
             fp.write(body)
         if row["stage_err"] is None:
-            row["lift"] = [lift_stream(st["code"], row["stage"], args.workdir, "exe%02d" % i, n, args.lanes)
+            sig = {"in": rpf9_shaders.dxbc_signature(body, b"ISG1"),
+                   "out": rpf9_shaders.dxbc_signature(body, b"OSG1")}
+            row["lift"] = [lift_stream(st["code"], row["stage"], args.workdir, "exe%02d" % i, n, args.lanes, sig)
                            for n, st in enumerate(rpf9_shaders.dxil_stages(body)[1])]
         rows.append(row)
     summary = {

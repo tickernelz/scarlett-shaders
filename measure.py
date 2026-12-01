@@ -37,29 +37,34 @@ def compile_and_validate(hlsl, stage, workdir, tag):
     return "valid", (v.stdout + v.stderr).strip().splitlines()[0][:200]
 
 
-def equivalence(code, stage, lanes):
+def equivalence(code, stage, lanes, sig=None):
     if lanes <= 0:
         return None, ""
     try:
-        lifter, ins = lift.lift_function(code, stage)
+        lifter, ins = lift.lift_function(code, stage, sig)
         text = lifter.render()
     except lift.Unsupported:
         return None, ""
     bad = 0
     checked = 0
     first = ""
+    key = None if stage in ("vs", "ms") else 0
     for lane in range(lanes):
-        isa = evaluate.Isa(ins, lane).run()
+        isa = evaluate.Isa(ins, lane, key).run()
         hl = evaluate.render_env(text, lane)
         for tgt in set(isa) | set(hl):
             for k in range(4):
                 want = isa.get(tgt, [None] * 4)[k]
                 got = hl.get(tgt, [None] * 4)[k]
+                if want is None:
+                    continue
                 got_bits = evaluate.bits(got) if isinstance(got, float) else got
                 checked += 1
                 if want != got_bits and bad == 0:
                     first = "lane=%d %s.%s isa=%s hlsl=%s" % (lane, tgt, "xyzw"[k], "%08x" % (want or 0), "%08x" % (got_bits or 0))
                 bad += want != got_bits
+    if checked == 0:
+        return None, ""
     return (bad == 0), ("components=%d mismatch=%d %s" % (checked, bad, first)).strip()
 
 
@@ -71,6 +76,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--keep-hlsl", action="store_true")
     ap.add_argument("--lanes", type=int, default=8, help="CPU equivalence lanes per lifted record (0 = skip)")
+    ap.add_argument("--stage", default="", help="only records of this stage (PS, VS, MS, CS, GS)")
     args = ap.parse_args()
     os.makedirs(args.workdir, exist_ok=True)
     with open(args.rpf, "rb") as fp:
@@ -80,15 +86,20 @@ def main():
     tally = collections.Counter()
     reasons = collections.Counter()
     total_ms = 0.0
-    for i, rec in enumerate(records[:args.count]):
+    for i, rec in enumerate(records):
+        if len(rows) >= args.count:
+            break
         dxbc = rpf9_shaders.inflate_record(mm, rec[3], rec[4], rec[5])
         stage_id, stages = rpf9_shaders.dxil_stages(dxbc)
         stage = rpf9_shaders.STAGE_ID.get(stage_id, "UNK")
+        if args.stage and stage != args.stage:
+            continue
         sha = hashlib.sha256(dxbc).hexdigest()
         row = {"index": i, "name": rec[1].decode(), "stage": stage, "sha256": sha[:16], "hw_stages": len(stages)}
         t0 = time.perf_counter()
         try:
-            lifter, ins = lift.lift_function(stages[0]["code"], stage.lower())
+            sig = lift.stage_signature(dxbc)
+            lifter, ins = lift.lift_function(stages[0]["code"], stage.lower(), sig)
             hlsl = lifter.render()
             ms = (time.perf_counter() - t0) * 1000.0
             row.update({"instructions": len(ins), "lift_ms": round(ms, 3)})
@@ -98,7 +109,7 @@ def main():
                     fp.write(hlsl)
             status, detail = compile_and_validate(hlsl, stage, args.workdir, "%04d" % i)
             row.update({"status": status, "detail": detail})
-            row["equivalent"], row["equiv_detail"] = equivalence(stages[0]["code"], stage.lower(), args.lanes)
+            row["equivalent"], row["equiv_detail"] = equivalence(stages[0]["code"], stage.lower(), args.lanes, sig)
         except lift.Unsupported as e:
             ms = (time.perf_counter() - t0) * 1000.0
             total_ms += ms

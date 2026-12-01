@@ -256,7 +256,7 @@ class Interp(object):
         self.env = env
 
     def lex(self, s):
-        return re.findall(r"0x[0-9A-Fa-f]+u?|\d+\.\d+|\d+u?|[A-Za-z_]\w*|<<|>>|<=|>=|==|!=|&&|\|\||[-+*/%&|^~!<>()?:,]", s)
+        return re.findall(r"0x[0-9A-Fa-f]+u?|\d+\.\d+|\d+u?|[A-Za-z_]\w*|<<|>>|<=|>=|==|!=|&&|\|\||\.|[-+*/%&|^~!<>()?:,]", s)
 
     def parse(self, toks, pos, rbp=0):
         t = toks[pos]
@@ -311,6 +311,15 @@ class Interp(object):
             v = self.env[t]
         else:
             raise ValueError("token " + t)
+        while pos < len(toks) and toks[pos] == ".":
+            member = toks[pos + 1]
+            pos += 2
+            if member in "xyzw":
+                v = v["xyzw".index(member)]
+            elif member in "rgba":
+                v = v["rgba".index(member)]
+            else:
+                raise ValueError("member " + member)
         while pos < len(toks):
             op = toks[pos]
             if op == "?":
@@ -363,6 +372,12 @@ class Interp(object):
         return v
 
 
+def spec_args(spec):
+    return {spec[i] for i in range(len(spec)) if spec[i] in "abcd"
+            and (i + 1 == len(spec) or not (spec[i + 1].isalnum() or spec[i + 1] == "_"))
+            and (i == 0 or not (spec[i - 1].isalnum() or spec[i - 1] == "_"))}
+
+
 def truthy(v):
     return (v != 0)
 
@@ -402,6 +417,9 @@ def make_env():
         "mulhi": mulhi, "mulhi_i": mulhi_i, "mul_u24": mul_u24, "mul_i24": mul_i24, "mulhi_u24": mulhi_u24, "mulhi_i24": mulhi_i24,
         "bfe": bfe, "bfe_i": bfe_i, "bfi": bfi,
         "med3": lambda a, b, c: f32bits(max(min(a, b), min(max(a, b), c))), "rcp": rcp, "rsqrt": rsq,
+        "_ld": lambda a: mem_word(int(a)),
+        "f16_rtz_pack": lambda a, b: f16_rtz_pack(f32(a), f32(b)),
+        "_rc": lambda v, k: mix32((int(v) * 0xC2B2AE35 + int(k) * 0x27D4EB2F) & 0xFFFFFFFF),
         "f16topair": lambda v: [f16_to_f32(v & 0xFFFF), f16_to_f32(v >> 16)], "unpack_i8": unpack_i8,
         "dot2c": dot2c, "dot4c": dot4c, "f": f32,
         "funnelshift_r": funnelshift_r,
@@ -430,20 +448,56 @@ def eval_statement(env, stmt):
 EDGE = (0x100, 0x10000, 0xFFFFFFFF, 0x7F800000, 0x3F800000, 0x80000000, 0x00000001, 0x00FF00FF, 0x7F7FFFFF, 0x0000FFFF, 0x000000FF, 0xFF000000, 0x12345678, 0xDEADBEEF, 0x00000002, 0x01000000)
 
 
+def f16_rtz(x):
+    b = f32bits(x)
+    s = (b >> 16) & 0x8000
+    e = (b >> 23) & 0xFF
+    m = b & 0x7FFFFF
+    if e == 0xFF:
+        return s | 0x7C00 | (0x200 if m else 0)
+    x16 = e - 112
+    if x16 >= 0x1F:
+        return s | 0x7BFF
+    if x16 <= 0:
+        if x16 < -10:
+            return s
+        return s | ((m | 0x800000) >> (14 - x16))
+    return s | (x16 << 10) | (m >> 13)
+
+
+def f16_rtz_pack(a, b):
+    return f16_rtz(f32(a)) | (f16_rtz(f32(b)) << 16)
+
+
+INTERP_SEED = (0x3F800000, 0xBF800000, 0x00000001, 0x0000FFFF, 0x80000000, 0x7F7FFFFF, 0xFF7FFFFF,
+               0x3C000000, 0x3F000000, 0x4B000000, 0x7F800000, 0xFF800000, 0x33000000, 0x0000F000,
+               0x40000000, 0xC0000000)
+
+
+def interp_value(lane, attr, chan):
+    return INTERP_SEED[(lane * 4 + attr * 4 + chan) % len(INTERP_SEED)]
+
+
+def mem_word(addr):
+    return mix32((addr & 0xFFFFFFFC) * 0x9E3779B1)
+
+
 def mix32(x):
     x = (x ^ (x >> 16)) * 0x7FEB352D & 0xFFFFFFFF
     x = (x ^ (x >> 15)) * 0x846CA68B & 0xFFFFFFFF
     return x ^ (x >> 16)
 
 
-def lane_regs(lane):
+def lane_regs(lane, key=None):
     vid = lane if lane < len(EDGE) + 0 and lane < 8 else EDGE[lane - 8]
+    if key is None:
+        key = vid
     vgpr = {0: vid}
     for k in range(1, 104):
         vgpr[k] = mix32(lane * 0x9E3779B1 + k * 0x85EBCA6B)
     for k in range(1, 8):
         vgpr[k] = EDGE[(lane + k) % len(EDGE)]
-    sgpr = {k: mix32(lane * 0xC2B2AE35 + k * 0x27D4EB2F) for k in range(0, 106)}
+    sgpr = {k: mix32((key * 0xC2B2AE35 + k * 0x27D4EB2F) & 0xFFFFFFFF) for k in range(0, 106)}
     return vid, vgpr, sgpr, mix32(lane * 0x165667B1) & 1
 
 
@@ -453,32 +507,76 @@ def render_env(text, lane):
     env.update({"vcc_lo": vcc, "exec_lo": 0xFFFFFFFF, "scc": 0, "vid": vid})
     env.update({"v%d" % k: v for k, v in vgpr.items() if k})
     env.update({"s%d" % k: v for k, v in sgpr.items()})
-    body = text[text.index("{", text.index("VSOut main")) + 1:]
+    entry = re.search(r"^(?:VSOut|PSOut) \w+\(([^)]*)\)", text, re.M)
+    for m in re.finditer(r"\bin(\d+) :", entry.group(1)):
+        idx = int(m.group(1))
+        env["in%d" % idx] = tuple(f32(interp_value(lane, idx, c)) for c in range(4))
+    lines = []
+    for line in text[text.index("{", entry.start()) + 1:].splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        if line == "}" or line.endswith("{"):
+            lines.append(line)
+            continue
+        for part in line.split(";"):
+            part = part.strip()
+            if part:
+                lines.append(part)
     out = {}
-    for raw in body.split(";"):
-        t = raw.strip()
-        if not t:
+    run_block(env, lines, 0, out)
+    return out
+
+
+def skip_block(lines, pos):
+    depth = 1
+    while pos < len(lines):
+        if lines[pos].endswith("{"):
+            depth += 1
+        elif lines[pos] == "}":
+            depth -= 1
+            if depth == 0:
+                return pos + 1
+        pos += 1
+    return pos
+
+
+def run_block(env, lines, pos, out):
+    while pos < len(lines):
+        line = lines[pos]
+        if line == "}":
+            return pos + 1
+        if line.startswith("if (") and line.endswith("{"):
+            cond = line[line.index("(") + 1:line.rindex(")")].strip()
+            if Interp(env).run(cond):
+                pos = run_block(env, lines, pos + 1, out)
+            else:
+                pos = skip_block(lines, pos + 1)
             continue
-        m = re.match(r"^uint (\w+) = (.*)$", t)
+        m = re.match(r"^uint (\w+) = (.*)$", line)
         if m:
             eval_statement(env, (m.group(1), m.group(2)))
+            pos += 1
             continue
-        m = re.match(r"^(v\d+|s\d+|vcc_lo|scc) = (.*)$", t)
+        m = re.match(r"^(v\d+|s\d+|vcc_lo|scc) = (.*)$", line)
         if m:
             eval_statement(env, (m.group(1), m.group(2)))
+            pos += 1
             continue
-        m = re.match(r"^o\.(\w+) = float4\((.*)\)$", t)
+        m = re.match(r"^o\.(\w+) = float4\((.*)\)$", line)
         if m:
             toks = re.findall(r"[^,]+", m.group(2))
             out[m.group(1)] = [Interp(env).run(c) for c in toks]
-    return out
+        pos += 1
+    return pos
 
 
 class Isa(object):
     """Reference semantics per op (vectors.REF, from the RDNA2 ISA) driven by the decoder's operands."""
 
-    def __init__(self, ins, lane):
-        vid, self.v, self.s, self.vcc = lane_regs(lane)
+    def __init__(self, ins, lane, key=None):
+        self.lane = lane
+        vid, self.v, self.s, self.vcc = lane_regs(lane, key)
         self.v[0] = vid
         self.ins = ins
         self.out = {}
@@ -506,80 +604,163 @@ class Isa(object):
         if 128 <= raw <= 192:
             return raw - 128
         if 193 <= raw <= 208:
-            return u32(raw - 192 - 64)
+            return u32(192 - raw)
         if raw >= 240:
             return f32bits(lift.amdgcn.inline_const(raw))
         return self.s.get(raw, 0)
 
+    def interp(self, attr, chan):
+        return interp_value(self.lane, attr, chan)
+
     def run(self):
-        import vectors
         self.scc = 0
-        for i in self.ins:
-            f = i.fields
-            n = i.name
-            ref = vectors.REF.get(n)
-            if i.format in ("vop1", "vop2"):
-                if ref is None:
-                    raise lift.Unsupported("isa-" + str(n), i.offset)
-                args = [self.val(f["src0"])] + ([self.val(f["src1"])] if i.format == "vop2" else [])
-                if "f(d)" in lift.ALU2.get(n, ("",))[0] if i.format == "vop2" else False:
-                    args.append(self.v.get(f["vdst"], 0))
-                self.v[f["vdst"]] = u32(ref(*args))
-            elif i.format == "vop3":
-                if ref is None:
-                    raise lift.Unsupported("isa-" + str(n), i.offset)
-                args = [self.val(f["src0"]), self.val(f["src1"]), self.val(f["src2"])]
-                spec = lift.ALU3[n][0]
-                if "f(d)" in spec:
-                    args = args[:2] + [self.v.get(f["vdst"], 0)]
-                self.v[f["vdst"]] = u32(ref(*args))
-            elif i.format == "vopc":
-                if ref is None:
-                    raise lift.Unsupported("isa-" + str(n), i.offset)
-                self.vcc = 0xFFFFFFFF if ref(self.val(f["src0"]), self.val(f["src1"])) else 0
-            elif i.format == "sop2":
-                if ref is None:
-                    raise lift.Unsupported("isa-" + str(n), i.offset)
-                a = self.ssrc(f["ssrc0"], f["literal"] if f["ssrc0"] == 255 else None)
-                b = self.ssrc(f["ssrc1"], f["literal"] if f["ssrc1"] == 255 else None)
-                old = self.scc
-                if n in ("s_addc_u32", "s_subb_u32", "s_cselect_b32"):
-                    result = u32(ref(a, b, old))
-                else:
-                    result = u32(ref(a, b))
-                self.s[f["sdst"]] = result
-                if n in ("s_add_u32", "s_add_i32"):
-                    self.scc = 1 if a + b > 0xFFFFFFFF else 0
-                elif n == "s_addc_u32":
-                    self.scc = 1 if a + b + old > 0xFFFFFFFF else 0
-                elif n in ("s_sub_u32", "s_sub_i32"):
-                    self.scc = 1 if a < b else 0
-                elif n == "s_subb_u32":
-                    self.scc = 1 if a < b + old else 0
-                elif n in ("s_min_i32", "s_max_i32"):
-                    self.scc = 1 if i32(a) < i32(b) else 0
-                elif n in ("s_min_u32", "s_max_u32"):
-                    self.scc = 1 if a < b else 0
-                elif n in ("s_and_b32", "s_or_b32", "s_xor_b32", "s_andn2_b32", "s_orn2_b32", "s_nand_b32", "s_nor_b32", "s_xnor_b32", "s_lshl_b32", "s_lshr_b32", "s_ashr_i32"):
-                    self.scc = 1 if result != 0 else 0
-            elif i.format == "sopc":
-                if ref is None:
-                    raise lift.Unsupported("isa-" + str(n), i.offset)
-                self.scc = 1 if ref(self.ssrc(f["ssrc0"], f["literal"] if f["ssrc0"] == 255 else None), self.ssrc(f["ssrc1"], f["literal"] if f["ssrc1"] == 255 else None)) else 0
-            elif i.format == "sopk":
-                if n == "s_setreg_imm32_b32":
-                    continue
-                if n == "s_movk_i32":
-                    self.s[f["sdst"]] = u32(f["simm16_signed"])
-                    continue
-                raise lift.Unsupported("isa-" + str(n), i.offset)
-            elif i.format == "sopp":
-                continue
-            elif i.format == "exp":
-                self.out[lift.EXP_TARGETS[f["target"]]] = [(self.v.get(r, 0) if f["en"][k] else None) for k, r in enumerate(f["src"])]
+        pc = 0
+        steps = 0
+        while pc < len(self.ins):
+            steps += 1
+            if steps > len(self.ins) + 8:
+                raise lift.Unsupported("isa_branch_loop", self.ins[pc].offset)
+            target = self.step(pc)
+            if target is None:
+                pc += 1
+            elif target == "end":
+                break
             else:
-                raise lift.Unsupported("isa-" + i.format, i.offset)
+                pc = target
         return self.out
+
+    def branch_taken(self, name):
+        if name in ("s_branch", "s_cbranch_execnz"):
+            return True
+        if name == "s_cbranch_execz":
+            return False
+        if name == "s_cbranch_scc1":
+            return self.scc == 1
+        if name == "s_cbranch_scc0":
+            return self.scc == 0
+        raise lift.Unsupported("isa-" + name, 0)
+
+    def jump(self, pc, ins):
+        target = ins.offset + 4 + ins.fields["simm16_signed"] * 4
+        for n, i in enumerate(self.ins):
+            if i.offset == target:
+                return n
+        raise lift.Unsupported("isa_branch_target", ins.offset)
+
+    def desc_base(self, sbase):
+        hi = self.s.get(sbase + 1, 0) & 0xFFFF
+        return (hi << 32) | self.s.get(sbase, 0)
+
+    def step(self, pc):
+        import vectors
+        i = self.ins[pc]
+        f = i.fields
+        n = i.name
+        ref = vectors.REF.get(n)
+        if i.format in ("vop1", "vop2"):
+            if ref is None:
+                raise lift.Unsupported("isa-" + str(n), i.offset)
+            args = [self.val(f["src0"])] + ([self.val(f["src1"])] if i.format == "vop2" else [])
+            if "f(d)" in lift.ALU2.get(n, ("",))[0] if i.format == "vop2" else False:
+                args.append(self.v.get(f["vdst"], 0))
+            self.v[f["vdst"]] = u32(ref(*args))
+        elif i.format == "vop3":
+            if ref is None:
+                raise lift.Unsupported("isa-" + str(n), i.offset)
+            spec = lift.ALU3[n][0]
+            args = [self.val(f["src0"]), self.val(f["src1"])] + ([self.val(f["src2"])] if "c" in spec_args(spec) else [])
+            if "f(d)" in spec:
+                args = args + [self.v.get(f["vdst"], 0)]
+            self.v[f["vdst"]] = u32(ref(*args))
+        elif i.format == "vopc":
+            if ref is None:
+                raise lift.Unsupported("isa-" + str(n), i.offset)
+            self.vcc = 0xFFFFFFFF if ref(self.val(f["src0"]), self.val(f["src1"])) else 0
+        elif i.format == "sop2":
+            if ref is None:
+                raise lift.Unsupported("isa-" + str(n), i.offset)
+            a = self.ssrc(f["ssrc0"], f["literal"] if f["ssrc0"] == 255 else None)
+            b = self.ssrc(f["ssrc1"], f["literal"] if f["ssrc1"] == 255 else None)
+            old = self.scc
+            if n in ("s_addc_u32", "s_subb_u32", "s_cselect_b32"):
+                result = u32(ref(a, b, old))
+            else:
+                result = u32(ref(a, b))
+            self.s[f["sdst"]] = result
+            if n in ("s_add_u32", "s_add_i32"):
+                self.scc = 1 if a + b > 0xFFFFFFFF else 0
+            elif n == "s_addc_u32":
+                self.scc = 1 if a + b + old > 0xFFFFFFFF else 0
+            elif n in ("s_sub_u32", "s_sub_i32"):
+                self.scc = 1 if a < b else 0
+            elif n == "s_subb_u32":
+                self.scc = 1 if a < b + old else 0
+            elif n in ("s_min_i32", "s_max_i32"):
+                self.scc = 1 if i32(a) < i32(b) else 0
+            elif n in ("s_min_u32", "s_max_u32"):
+                self.scc = 1 if a < b else 0
+            elif n in ("s_and_b32", "s_or_b32", "s_xor_b32", "s_andn2_b32", "s_orn2_b32", "s_nand_b32", "s_nor_b32", "s_xnor_b32", "s_lshl_b32", "s_lshr_b32", "s_ashr_i32"):
+                self.scc = 1 if result != 0 else 0
+        elif i.format == "sopc":
+            if ref is None:
+                raise lift.Unsupported("isa-" + str(n), i.offset)
+            self.scc = 1 if ref(self.ssrc(f["ssrc0"], f["literal"] if f["ssrc0"] == 255 else None), self.ssrc(f["ssrc1"], f["literal"] if f["ssrc1"] == 255 else None)) else 0
+        elif i.format == "sopk":
+            if n == "s_setreg_imm32_b32":
+                return None
+            if n == "s_movk_i32":
+                self.s[f["sdst"]] = u32(f["simm16_signed"])
+                return None
+            raise lift.Unsupported("isa-" + str(n), i.offset)
+        elif i.format == "sop1":
+            if n == "s_mov_b32":
+                self.s[f["sdst"]] = self.ssrc(f["ssrc0"], f["literal"])
+            else:
+                raise lift.Unsupported("isa-" + str(n), i.offset)
+        elif i.format == "smem":
+            count = lift.SMEM_DWORD_LOADS.get(n)
+            if count is None:
+                raise lift.Unsupported("isa-" + str(n), i.offset)
+            soff = 0 if f["soffset"] == lift.SMEM_NULL_SOFFSET else self.s.get(f["soffset"] >> 1, 0)
+            addr = self.desc_base(f["sbase"]) + soff + f["offset"]
+            for k in range(count):
+                self.s[f["sdst"] + k] = mem_word(addr + 4 * k)
+        elif i.format == "mubuf":
+            count = lift.MUBUF_DWORD_LOADS.get(n)
+            if count is None:
+                raise lift.Unsupported("isa-" + str(n), i.offset)
+            if f["idxen"] or f["tfe"]:
+                raise lift.Unsupported("isa-mubuf_flags", i.offset)
+            soff = 0 if f["soffset"] == lift.MUBUF_NULL_SOFFSET else self.s.get(f["soffset"], 0)
+            addr = self.desc_base(f["srsrc"]) + self.v.get(f["vaddr"], 0) + f["offset"] + soff
+            for k in range(count):
+                self.v[f["vdst"] + k] = mem_word(addr + 4 * k)
+        elif i.format == "vintrp":
+            if n != "v_interp_mov_f32" or f["op"] != 2 or f["vaddr"] != 2:
+                raise lift.Unsupported("isa-vintrp_%d" % f["vaddr"], i.offset)
+            self.v[f["vdst"]] = self.interp(f["attr"], f["attrchan"])
+        elif i.format == "sopp":
+            if n == "s_endpgm":
+                return "end"
+            if n in lift.SCALAR_BRANCHES:
+                return self.jump(pc, i) if self.branch_taken(n) else None
+            if n in ("s_cbranch_vccz", "s_cbranch_vccnz"):
+                raise lift.Unsupported("isa-" + n, i.offset)
+            return None
+        elif i.format == "exp":
+            vals = [None] * 4
+            for k in range(4):
+                if not f["en"][k]:
+                    continue
+                if f["compr"]:
+                    w = self.v.get(f["src"][k // 2], 0)
+                    vals[k] = f16_to_f32(w & 0xFFFF if k % 2 == 0 else (w >> 16) & 0xFFFF)
+                else:
+                    vals[k] = self.v.get(f["src"][k], 0)
+            self.out[lift.EXP_TARGETS[f["target"]]] = vals
+        else:
+            raise lift.Unsupported("isa-" + i.format, i.offset)
+        return None
 
 
 def record0_cases(dxbc_bytes, lanes=(0, 1, 2)):
@@ -595,7 +776,7 @@ def record0_cases(dxbc_bytes, lanes=(0, 1, 2)):
                 want = isa.get(tgt, [None] * 4)[k]
                 got = hl.get(tgt, [None] * 4)[k]
                 got_bits = bits(got) if isinstance(got, float) else (u32(got) if got is not None else None)
-                rows.append((lane, tgt, k, want, got_bits, want == got_bits))
+                rows.append((lane, tgt, k, want, got_bits, want is None or want == got_bits))
     return rows
 
 

@@ -149,6 +149,37 @@ def dxbc_chunks(dxbc):
     return chunks
 
 
+SIG_SYSTEM = {1: "SV_Position", 2: "SV_ClipDistance", 3: "SV_CullDistance", 4: "SV_RenderTargetArrayIndex",
+              5: "SV_ViewportArrayIndex", 6: "SV_VertexID", 7: "SV_PrimitiveID", 8: "SV_InstanceID",
+              9: "SV_IsFrontFace", 10: "SV_SampleIndex", 11: "SV_FinalQuadEdgeTessfactor",
+              12: "SV_FinalQuadInsideTessfactor", 13: "SV_FinalTriEdgeTessfactor",
+              14: "SV_FinalTriInsideTessfactor", 15: "SV_FinalLineDetailTessfactor",
+              16: "SV_FinalLineDensityTessfactor", 64: "SV_Target", 65: "SV_Depth", 66: "SV_Coverage",
+              67: "SV_DepthGreaterEqual", 68: "SV_DepthLessEqual"}
+SIG_COMPONENTS = {1: "uint4", 2: "int4", 3: "float4"}
+
+
+def dxbc_signature(dxbc, fourcc):
+    """Parse an ISG1/OSG1 signature chunk: [{semantic, index, system, type, register, mask}, ...]."""
+    for name, off, size in dxbc_chunks(dxbc):
+        if name != fourcc:
+            continue
+        count, stride = struct.unpack_from("<II", dxbc, off + 8)
+        if stride != 8 or off + 16 + 32 * count > off + 8 + size:
+            raise Rpf9Error("malformed %s chunk" % fourcc.decode())
+        out = []
+        for i in range(count):
+            _, name_off, index, system, ctype, register, mask = struct.unpack_from("<7I", dxbc, off + 16 + 32 * i)
+            start = off + 8 + name_off
+            end = dxbc.index(b"\0", start)
+            kind = SIG_SYSTEM.get(system, "sv_%d" % system)
+            out.append({"semantic": kind if system else dxbc[start:end].decode("latin1"), "index": index,
+                        "system": system, "type": SIG_COMPONENTS.get(ctype, "type_%d" % ctype),
+                        "register": register, "mask": mask & 0xFF, "rw": (mask >> 8) & 0xFF})
+        return out
+    return None
+
+
 def dxil_part(dxbc):
     for fourcc, off, size in dxbc_chunks(dxbc):
         if fourcc == b"DXIL":

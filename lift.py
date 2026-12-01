@@ -36,6 +36,7 @@ ALU2 = {
     "v_mul_i32_i24": ("mul_i24(a, b)", U), "v_mul_hi_i32_i24": ("mulhi_i24(a, b)", U),
     "v_mul_u32_u24": ("mul_u24(a, b)", U), "v_mul_hi_u32_u24": ("mulhi_u24(a, b)", U),
     "v_cndmask_b32": ("(vcc_lo ? b : a)", U),
+    "v_cvt_pkrtz_f16_f32": ("f16_rtz_pack(f(a), f(b))", U),
 }
 ALU1 = {
     "v_mov_b32": ("a", U),
@@ -146,6 +147,14 @@ SCC_EXPR = {
 }
 AMBIGUOUS_TARGET = {"v_mad_f32", "v_mac_f32", "v_madak_f32", "v_madmk_f32", "v_fma_legacy_f32", "v_fmac_legacy_f32"}
 NOP_SOPP = {"s_nop", "s_waitcnt", "s_barrier", "s_inst_prefetch", "s_clause", "s_code_end"}
+SMEM_DWORD_LOADS = {"s_buffer_load_dword": 1, "s_buffer_load_dwordx2": 2, "s_buffer_load_dwordx4": 4,
+                    "s_buffer_load_dwordx8": 8, "s_buffer_load_dwordx16": 16}
+MUBUF_DWORD_LOADS = {"buffer_load_dword": 1, "buffer_load_dwordx2": 2, "buffer_load_dwordx3": 3,
+                     "buffer_load_dwordx4": 4}
+SMEM_NULL_SOFFSET = 0xFA
+MUBUF_NULL_SOFFSET = 0x80
+SCALAR_BRANCHES = {"s_cbranch_scc1": "scc != 1u", "s_cbranch_scc0": "scc != 0u", "s_branch": "1u == 0u",
+                   "s_cbranch_execnz": "1u == 0u", "s_cbranch_execz": "1u != 0u"}
 
 TESTED = {
     "s_abs_i32", "s_absdiff_i32", "s_add_i32", "s_add_u32", "s_addc_u32", "s_and_b32", "s_andn2_b32", "s_ashr_i32",
@@ -163,7 +172,7 @@ TESTED = {
     "v_cmp_ngt_f32", "v_cmp_nle_f32", "v_cmp_nlg_f32", "v_cmp_nlt_f32", "v_cmp_o_f32", "v_cmp_tru_f32",
     "v_cmp_u_f32", "v_cndmask_b32", "v_cos_f32", "v_cvt_f16_f32", "v_cvt_f32_f16", "v_cvt_f32_i32",
     "v_cvt_f32_u32", "v_cvt_f32_ubyte0", "v_cvt_f32_ubyte1", "v_cvt_f32_ubyte2", "v_cvt_f32_ubyte3",
-    "v_cvt_i32_f32", "v_cvt_u32_f32", "v_div_fmas_f32", "v_dot2c_f32_f16", "v_dot4c_i32_i8", "v_exp_f32",
+    "v_cvt_i32_f32", "v_cvt_pkrtz_f16_f32", "v_cvt_u32_f32", "v_div_fmas_f32", "v_dot2c_f32_f16", "v_dot4c_i32_i8", "v_exp_f32",
     "v_ffbh_i32", "v_ffbh_u32", "v_ffbl_b32", "v_floor_f32", "v_fma_f32", "v_fmac_f32",
     "v_fract_f32", "v_log_f32", "v_lshl_add_u32", "v_lshlrev_b32", "v_lshrrev_b32", "v_mad_i32_i24",
     "v_mad_u32_u24", "v_max3_f32", "v_max_f32", "v_max_i32", "v_max_u32", "v_med3_f32", "v_min3_f32", "v_min_f32",
@@ -177,7 +186,18 @@ TESTED = {
 
 
 
-PRELUDE = """uint mulhi(uint a, uint b) { return uint(((uint64_t(a) * uint64_t(b)) >> 32) & 0xFFFFFFFFu); }
+PRELUDE = """ByteAddressBuffer g_mem : register(t0);
+uint _ld(uint a) { return g_mem.Load(a); }
+uint _mix(uint x) { x = (x ^ (x >> 16)) * 0x7FEB352Du; x = (x ^ (x >> 15)) * 0x846CA68Bu; return x ^ (x >> 16); }
+uint _rc(uint v, uint k) { return _mix(v * 0xC2B2AE35u + k * 0x27D4EB2Fu); }
+uint f16_rtz(float x) { uint b = asuint(x); uint s = (b >> 16) & 0x8000u; uint e = (b >> 23) & 0xFFu; uint m = b & 0x7FFFFFu;
+    if (e == 0xFFu) { return s | 0x7C00u | (m != 0u ? 0x200u : 0u); }
+    int x16 = int(e) - 112;
+    if (x16 >= 0x1F) { return s | 0x7BFFu; }
+    if (x16 <= 0) { if (x16 < -10) { return s; } return s | ((m | 0x800000u) >> uint(14 - x16)); }
+    return s | (uint(x16) << 10) | (m >> 13); }
+uint f16_rtz_pack(float a, float b) { return f16_rtz(a) | (f16_rtz(b) << 16); }
+uint mulhi(uint a, uint b) { return uint(((uint64_t(a) * uint64_t(b)) >> 32) & 0xFFFFFFFFu); }
 uint mulhi_i(int a, int b) { return asuint(int((int64_t(a) * int64_t(b)) >> 32)); }
 uint mul_u24(uint a, uint b) { return (a & 0xFFFFFFu) * (b & 0xFFFFFFu); }
 int sx24(int v) { return (v & 0x800000) != 0 ? (v | 0xFF000000) : (v & 0xFFFFFF); }
@@ -200,22 +220,24 @@ float mad_legacy(float a, float b, float c) { return mul_legacy(a, b) + c; }
 uint funnelshift_r(uint lo, uint hi, uint s) { uint sh = s & 31u; return (sh == 0u) ? lo : ((hi << (32u - sh)) | (lo >> sh)); }
 """
 
-def asfloat_en(name, enabled):
-    return "asfloat(%s)" % name if enabled else "0.0"
-
-
 class Lifter(object):
-    def __init__(self, stage):
+    def __init__(self, stage, sig=None):
         self.stage = stage
+        self.sig = sig or {}
+        self.sig_in = [e for e in self.sig.get("in") or [] if not e["system"]]
+        self.sig_out = self.sig.get("out") or []
         self.body = []
         self.exports = {}
-        self.export_en = {}
         self.defined = set()
         self.inputs = []
         self.read_unwritten = []
         self.snapshots = 0
         self.scc_known = True
         self.temps = 0
+        self.branch_open = {}
+        self.branch_close = {}
+        self.interp_attrs = set()
+        self.key = "vid" if stage in ("vs", "ms") else "0u"
 
     def v(self, index):
         if index not in self.defined:
@@ -243,7 +265,7 @@ class Lifter(object):
         if 128 <= raw <= 192:
             return "%du" % (raw - 128)
         if 193 <= raw <= 208:
-            return "%du" % (raw - 192 - 64)
+            return "0x%08Xu" % ((192 - raw) & 0xFFFFFFFF)
         if raw >= 240:
             return "0x%08Xu" % struct.unpack("<I", struct.pack("<f", amdgcn.inline_const(raw)))[0]
         return self.s(raw)
@@ -304,10 +326,42 @@ class Lifter(object):
         elif name != "s_cselect_b32":
             self.scc_known = False
 
+    def plan_control_flow(self, ins):
+        offsets = {i.offset for i in ins}
+        spans = []
+        for i in ins:
+            if i.format != "sopp" or i.name not in SCALAR_BRANCHES:
+                continue
+            target = i.offset + 4 + i.fields["simm16_signed"] * 4
+            if target not in offsets or target <= i.offset:
+                raise Unsupported("branch_target", i.offset)
+            spans.append((i.offset, target))
+            self.branch_open[i.offset] = SCALAR_BRANCHES[i.name]
+        for a, (o1, c1) in enumerate(spans):
+            for o2, c2 in spans[a + 1:]:
+                if o1 < o2 < c1 < c2 or o2 < o1 < c2 < c1:
+                    raise Unsupported("branch_overlap", o1)
+            self.branch_close[c1] = self.branch_close.get(c1, 0) + 1
+        return self.branch_open
+
+    def load_words(self, targets, addr):
+        self.temps += 1
+        t = "a%d" % self.temps
+        self.body.append("uint %s = %s;" % (t, addr))
+        for k, dst in enumerate(targets):
+            self.body.append("%s = _ld(%s + %du);" % (dst, t, 4 * k))
+            if dst[0] == "v":
+                self.defined.add(int(dst[1:]))
+
     def lift(self, ins):
         name = ins.name
         f = ins.fields
         self.offset = ins.offset
+        for _ in range(self.branch_close.get(ins.offset, 0)):
+            self.body.append("}")
+        if self.branch_open.get(ins.offset):
+            self.body.append("if (%s) {" % self.branch_open[ins.offset])
+            return
         if f.get("modifier"):
             raise Unsupported(f["modifier"], ins.offset, "%s op 0x%x" % (ins.format, ins.opcode or 0))
         if name is None:
@@ -353,7 +407,8 @@ class Lifter(object):
             return
         if ins.format == "sop1":
             src = self.sop_src(f["ssrc0"], f["literal"])
-            self.body.append("    s%d = %s;" % (f["sdst"], self.subst(self.template(SOP1, name)[0], {"a": src})))
+            dst = "m0" if f["sdst"] == 124 else "s%d" % f["sdst"]
+            self.body.append("    %s = %s;" % (dst, self.subst(self.template(SOP1, name)[0], {"a": src})))
             if name == "s_mov_b64" and f["ssrc0"] < 106:
                 self.body.append("    s%d = s%d;" % (f["sdst"] + 1, f["ssrc0"] + 1))
             if name not in ("s_mov_b32", "s_mov_b64"):
@@ -378,74 +433,145 @@ class Lifter(object):
             tgt = EXP_TARGETS.get(f["target"])
             if tgt is None:
                 raise Unsupported("exp_target_%d" % f["target"], ins.offset)
+            comps = [None] * 4
             if f["compr"]:
-                raise Unsupported("exp_compr", ins.offset)
-            names = []
-            for k in range(4):
-                reg = self.v(f["src"][k])
-                if f["en"][k]:
-                    self.snapshots += 1
-                    tmp = "e%d_%d" % (self.snapshots, k)
-                    self.body.append("    uint %s = %s;" % (tmp, reg))
-                    names.append(tmp)
-                else:
-                    names.append("0u")
-            self.exports[tgt] = names
-            self.export_en[tgt] = list(f["en"])
+                picks = {}
+                for k in range(4):
+                    if not f["en"][k]:
+                        comps[k] = "0.0"
+                        continue
+                    slot = f["src"][k // 2]
+                    if slot not in picks:
+                        self.snapshots += 1
+                        tmp = "e%d" % self.snapshots
+                        self.body.append("uint %s = %s;" % (tmp, self.v(slot)))
+                        picks[slot] = tmp
+                    comps[k] = ("f16tof32(%s & 0xFFFFu)" if k % 2 == 0 else "f16tof32(%s >> 16)") % picks[slot]
+            else:
+                for k in range(4):
+                    if f["en"][k]:
+                        self.snapshots += 1
+                        tmp = "e%d" % self.snapshots
+                        self.body.append("uint %s = %s;" % (tmp, self.v(f["src"][k])))
+                        comps[k] = "asfloat(%s)" % tmp
+                    else:
+                        comps[k] = "0.0"
+            self.exports[tgt] = comps
+            return
+        if ins.format == "vintrp":
+            if name != "v_interp_mov_f32" or f["op"] != 2 or f["vaddr"] != 2:
+                raise Unsupported("vintrp_%s_%d" % (str(name), f["vaddr"]), ins.offset)
+            if self.stage != "ps":
+                raise Unsupported("vintrp_in_%s" % self.stage, ins.offset)
+            if self.sig_in:
+                if f["attr"] >= len(self.sig_in):
+                    raise Unsupported("interp_attr_%d_not_in_ISG1" % f["attr"], ins.offset)
+                if not (1 << f["attrchan"]) & self.sig_in[f["attr"]]["mask"]:
+                    raise Unsupported("interp_chan_outside_ISG1_mask", ins.offset)
+            self.interp_attrs.add(f["attr"])
+            self.body.append("v%d = asuint(in%d.%s);" % (f["vdst"], f["attr"], "xyzw"[f["attrchan"]]))
+            self.defined.add(f["vdst"])
+            return
+        if ins.format == "smem":
+            count = SMEM_DWORD_LOADS.get(name)
+            if count is None:
+                raise Unsupported(name, ins.offset)
+            soff = "s%d" % (f["soffset"] >> 1) if f["soffset"] != SMEM_NULL_SOFFSET else "0u"
+            self.load_words(["s%d" % (f["sdst"] + k) for k in range(count)],
+                            "s%d + %s + 0x%Xu" % (f["sbase"], soff, f["offset"]))
+            return
+        if ins.format == "mubuf":
+            count = MUBUF_DWORD_LOADS.get(name)
+            if count is None:
+                raise Unsupported(name, ins.offset)
+            if f["idxen"] or f["tfe"]:
+                raise Unsupported("mubuf_%s" % ("idxen" if f["idxen"] else "tfe"), ins.offset)
+            soff = "s%d" % f["soffset"] if f["soffset"] != MUBUF_NULL_SOFFSET else "0u"
+            self.load_words(["v%d" % (f["vdst"] + k) for k in range(count)],
+                            "s%d + %s + v%d + 0x%Xu" % (f["srsrc"], soff, f["vaddr"], f["offset"]))
             return
         raise Unsupported("%s_%s" % (ins.format, name), ins.offset)
-    def render(self, entry_name="main"):
+    def targets(self):
         outs = []
         for tgt in sorted(self.exports, key=lambda t: (t.startswith("param"), t)):
-            if tgt == "pos0":
+            if tgt.startswith("mrt"):
+                sem = "SV_Target%d" % int(tgt[3:])
+                if self.sig_out:
+                    slots = [e for e in self.sig_out if e["semantic"] == "SV_Target" and e["index"] == int(tgt[3:])]
+                    if not slots:
+                        raise Unsupported("exp_%s_not_in_OSG1" % tgt, 0)
+            elif tgt == "pos0":
                 sem = "SV_Position"
-            elif tgt.startswith("pos"):
-                raise Unsupported("exp_%s_needs_OSG1" % tgt, 0)
             elif tgt.startswith("param"):
                 sem = "TEXCOORD%d" % int(tgt[5:])
-            elif tgt.startswith("mrt"):
-                sem = "SV_Target%d" % int(tgt[3:])
+            elif tgt.startswith("pos"):
+                raise Unsupported("exp_%s_needs_OSG1" % tgt, 0)
             else:
                 sem = "SEM_%s" % tgt.upper()
             outs.append((tgt, sem))
-        struct = "struct VSOut { %s };" % " ".join("float4 %s : %s;" % (t, s) for t, s in outs)
+        return outs
+
+    def render(self, entry_name="main"):
+        out_struct = "PSOut" if self.stage == "ps" else "VSOut"
+        outs = self.targets()
+        struct = "struct %s { %s };" % (out_struct, " ".join("float4 %s : %s;" % (t, s) for t, s in outs))
         used_s = set()
         for line in self.body:
             for tok in line.replace("=", " = ").replace(";", " ; ").replace("(", " ( ").replace(")", " ) ").replace(",", " , ").split():
                 if tok.startswith("s") and tok[1:].isdigit() and "_" not in tok:
                     used_s.add(int(tok[1:]))
+        if self.stage == "ps":
+            if self.sig_in:
+                params = ["%s in%d : %s%d" % (e["type"], idx, e["semantic"], e["index"])
+                          for idx, e in enumerate(self.sig_in) if idx in self.interp_attrs]
+            else:
+                params = ["float4 in%d : TEXCOORD%d" % (idx, idx) for idx in sorted(self.interp_attrs)]
+        else:
+            params = ["uint vid : SV_VertexID"]
         lines = [PRELUDE, struct]
-        lines.append("VSOut %s(uint vid : SV_VertexID) {" % entry_name)
-        lines.append("    uint vcc_lo = 0u; uint exec_lo = 0xFFFFFFFFu; uint scc = 0u;")
+        lines.append("%s %s(%s) {" % (out_struct, entry_name, ", ".join(params)))
+        lines.append("    uint vcc_lo = 0u; uint exec_lo = 0xFFFFFFFFu; uint scc = 0u; uint m0 = 0u;")
         for idx in sorted(self.defined | set(self.read_unwritten)):
             lines.append("    uint v%d = 0u;" % idx)
         for idx in sorted(used_s):
-            lines.append("    uint s%d = 0u;" % idx)
-        lines.append("    v0 = vid;")
-        lines.extend(self.body)
-        lines.append("    VSOut o;")
+            lines.append("    uint s%d = _rc(%s, %du);" % (idx, self.key, idx))
+        if self.stage != "ps":
+            lines.append("    v0 = vid;")
+        depth = 0
+        for line in self.body:
+            if line == "}":
+                depth -= 1
+            lines.append("    " * max(depth, 0) + line.strip())
+            if line.rstrip().endswith("{"):
+                depth += 1
+        lines.append("    %s o;" % out_struct)
         for tgt, sem in outs:
-            names = self.exports[tgt]
-            en = self.export_en[tgt]
-            comps = [asfloat_en(n, e) for n, e in zip(names, en)]
-            lines.append("    o.%s = float4(%s);" % (tgt, ", ".join(comps)))
+            lines.append("    o.%s = float4(%s);" % (tgt, ", ".join(self.exports[tgt])))
         lines.append("    return o;")
         lines.append("}")
         return "\n".join(lines)
 
 
+def stage_signature(dxbc_bytes):
+    import rpf9_shaders
+    return {"in": rpf9_shaders.dxbc_signature(dxbc_bytes, b"ISG1"),
+            "out": rpf9_shaders.dxbc_signature(dxbc_bytes, b"OSG1")}
+
+
 def render_record(dxbc_bytes, stage="vs"):
     import rpf9_shaders
     stage_id, stages = rpf9_shaders.dxil_stages(dxbc_bytes)
-    lifter, _ = lift_function(stages[0]["code"], (stage or rpf9_shaders.STAGE_ID.get(stage_id, "vs")).lower())
+    lifter, _ = lift_function(stages[0]["code"], (stage or rpf9_shaders.STAGE_ID.get(stage_id, "vs")).lower(),
+                              stage_signature(dxbc_bytes))
     return lifter.render()
 
 
-def lift_function(code, stage="vs"):
+def lift_function(code, stage="vs", sig=None):
     body, tail = amdgcn.split_stream(code)
     body = body[amdgcn.ENTRY_HEADER_WORDS + amdgcn.ENTRY_PREFIX_WORDS:]
     ins = amdgcn.decode(struct.pack("<%dI" % len(body), *body))
-    lifter = Lifter(stage)
+    lifter = Lifter(stage, sig)
+    lifter.plan_control_flow(ins)
     for i in ins:
         lifter.lift(i)
     return lifter, ins

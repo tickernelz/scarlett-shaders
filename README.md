@@ -69,17 +69,26 @@ ends with exit 2 and one line `[rpf9_shaders] <reason>`; no traceback and no pat
     cd <repo>/kit/shaders && python3 -c "import sys; sys.path.insert(0, '.'); import lift; sys.stdout.write(lift.render_record(open('evidence/shader_record0.dxbc','rb').read()))" | sha256sum
 
     sha256 record0.dxbc  304de9024852b4c11af54ad6847afc3f4aadcaa88aa3fb2041f66ab19d165b7d
-    sha256 record0_lifted.hlsl  20371dc0c3497da2da72de765e50d66c224df681557f7f9f50821a264401e829   (== evidence/shaders_m8/record0_lifted.hlsl)
+    sha256 record0_lifted.hlsl  731f19927854793491f1fe4f0dc54e4235e81f14f7a363a53821ef2ebe9aee07   (== evidence/shaders_m8/record0_lifted.hlsl)
 
     mkdir -p $SCRATCH && <repo>/tools/dxc/bin/dxc -T vs_6_0 -E main -Fo $SCRATCH/r0.dxil evidence/shaders_m8/record0_lifted.hlsl && <repo>/tools/dxc/bin/dxv $SCRATCH/r0.dxil
     -> Validation succeeded.   (DXIL sha256 6a48256fccb2593d43fa7168deb884dbff8b94291f12ea670a6a42e14f6cb5d8)
 
     python3 measure.py <path-to-shaders.rpf> --count 100 --lanes 16 --keep-hlsl --workdir $SCRATCH/m --out $SCRATCH/ours_m100.json
     -> compiles 23/100 (53 VS, 47 MS), equivalent (CPU evaluator, 16 lanes) 23/23, 77 unsupported, 0 lifter_error, 0 dxc_error, 0 dxv_reject
-    (== evidence/shaders_m8/ours_m100.json, sha256 5e6c3aa2c583c66430eb492bf3be728434fd2bec87eafb15467cc30cdff20b0c; per record: "detail": "Validation succeeded." and "equiv_detail": "components=128 mismatch=0").
+    (counters only: the JSON also carries per-run `lift_ms`, so it is not byte-stable. evidence/shaders_m8/ours_m100.json is the
+    round-9 run, evidence/zha8542/m100b.json the ZHA-8542 re-run, both 23/100 and 23/23; per record: "detail": "Validation succeeded.",
+    "equiv_detail": "components=128 mismatch=0").
     "Equivalent (CPU evaluator)" = ISA reference vs lifted HLSL on the evaluator inputs; discriminating power and what it cannot catch: DESIGN.md section 2.
 
-    python3 vectors.py          -> decoder 53/53, scc 10752/10752, per-op vectors 4367/4367
+    python3 exe_dxbc.py <path-to-game_scarlett_master.exe> --workdir $SCRATCH/x --out $SCRATCH/x.json --lanes 16
+    -> containers 10, compiles 10, equivalent 10 (exe sha256 e95020b2fa4a721d...; per container: stage, instructions, status, stop instruction)
+    (== evidence/zha8542/exe_dxbc.json; per-round numbers and raw summary blocks: evidence/zha8542/rounds.md)
+
+    python3 measure.py <path-to-shaders.rpf> --count 100 --stage PS --lanes 16 --workdir $SCRATCH/p --out $SCRATCH/p.json
+    -> 100 PS records: compiles 1, equivalent 1/1, unsupported 99 (49 backward branches, 26 s_mov_b64)
+
+    python3 vectors.py          -> decoder 53/53, scc 10752/10752, per-op vectors 4391/4391
     python3 vectors.py census   -> opcode table census printed from the tables on disk
     python3 parity_gate.py --stride 66                              -> two offsets in one run, 404/404 and 403/403 hardware stages identical
                                                                    vs llvm-mc (name + operands), exit 0, 36 s

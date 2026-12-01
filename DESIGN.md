@@ -85,7 +85,9 @@ signature can't be translated offline" - proven again here: 47/100 MS records of
 
 ## 2. Evidence step 2 - our lifter baseline: TWO numbers
 
-`python3 measure.py shaders.rpf --count 100 --lanes 16` (heavy). Re-measured 2026-12-01 from the code on disk after round 9.
+`python3 measure.py shaders.rpf --count 100 --lanes 16` (heavy). Re-measured 2026-12-01 from the code on disk after the ZHA-8542
+rounds (buffer model, scalar branches, interpolants); the control-flow plan now runs before the per-instruction lift, so a record
+with a loop reports `branch_target`/`branch_overlap` instead of the opcode it would have failed on later.
 
 | metric | value |
 |---|---|
@@ -95,7 +97,7 @@ signature can't be translated offline" - proven again here: 47/100 MS records of
 | lifter unsupported (Unsupported, reason recorded) | 77 |
 | lifter_error | 0 |
 | rejected by DXC / rejected by dxv | 0 / 0 |
-| unsupported reasons (opcode, count) | s_mov_b64 x47 (no test vector yet), smem_s_load_dwordx4 x22, s_swappc_b64 x6, exp_pos1_needs_OSG1 x1, s_bfm_b64 x1 |
+| unsupported reasons (opcode, count) | branch_overlap x54, branch_target x14, s_swappc_b64 x6, exp_pos1_needs_OSG1 x1, s_load_dwordx4 x1, s_bfm_b64 x1 |
 
 The lift time per record is not reported as a metric: on this shared box it moved between 0.7 and 1.8 ms with the load average; the raw
 JSON summary printed by `parity_gate.py --out` holds the run that was measured.
@@ -158,7 +160,9 @@ bitcast alone neutralised -> mismatch=0 (the CPU evaluator cannot tell a float f
 
 | path | compiles | equivalent (CPU evaluator) | not measured |
 |---|---|---|---|
-| our lifter (stage 1) | 23/100 | 23/23 of the compiled ones, 16 lanes | GPU readback (stage 2); evaluator coverage see section 2 |
+| our lifter (stage 1), corpus records | 23/100 | 23/23 of the compiled ones, 16 lanes | GPU readback (stage 2); evaluator coverage see section 2 |
+| our lifter (stage 1), the 10 in-exe DXBC containers | 10/10 | 10/10, 16 lanes (`evidence/zha8542/`) | GPU readback (stage 2) |
+| our lifter, corpus PS sample (`--stage PS --count 100`) | 1/100 | 1/1 | 99 unsupported: 49 backward branches, 26 `s_mov_b64`, 16 branch_overlap |
 | TuxBox @f7afdd1 (without root sig) | 53/100 | not measured | GPU readback; MS with root sig |
 
 ## 5. Interface for M2 (`d3d12_xs`) - design it, do not hard-code it
@@ -218,16 +222,50 @@ GPU budget (module rule): one probe run <= 60 s, at most 3 runs per design. The 
 
 - One command -> `record0_lifted.hlsl` byte-identical from `evidence/shader_record0.dxbc` (sha256 304de9024852b4c1...):
   `cd <repo>/kit/shaders && python3 -c "import sys; sys.path.insert(0, '.'); import lift; sys.stdout.write(lift.render_record(open('evidence/shader_record0.dxbc','rb').read()))"`
-  -> sha256 20371dc0c3497da2da72de765e50d66c224df681557f7f9f50821a264401e829 (== `evidence/shaders_m8/record0_lifted.hlsl`, cmp identical);
+  -> sha256 731f19927854793491f1fe4f0dc54e4235e81f14f7a363a53821ef2ebe9aee07 (== `evidence/shaders_m8/record0_lifted.hlsl`, cmp identical);
   `dxc -T vs_6_0` -> DXIL 6a48256fccb2593d..., `dxv` -> Validation succeeded.
 - A bug the director found and that is fixed: `render()` once gave `pos0` the semantic `SEM_POS0` (lift.py before the patch); now `pos0 -> SV_Position` always.
-- Re-measured from the code on disk (2026-12-01, round 9): 23/100 compiles, 23/23 equivalent (CPU evaluator), 77 unsupported, 0 lifter_error,
-  0 dxc_error, 0 dxv_reject; parity gate stride 66: 404/404 identical.
+- Re-measured from the code on disk (2026-12-01, after the ZHA-8542 rounds): 23/100 compiles, 23/23 equivalent (CPU evaluator), 77 unsupported,
+  0 lifter_error, 0 dxc_error, 0 dxv_reject; parity gate stride 66: 404/404 and 403/403 identical. In-exe containers: 10/10 and 10/10.
 - Toolchain: `<repo>/tools/dxc/` (toolchain is not part of the repository) (DXC v1.9.2609; tar sha256 96faadc7f5c2..., `bin/dxc` 3dfc856b7629..., `bin/dxv` 33778294d671...,
   `libdxcompiler.so` d40e4a7b3b46..., `libdxil.so` 730b31420ea0...); `measure.py` uses it by default (`DXC_DIR` overrides).
-- Source hashes at measurement time (2026-12-01 round 11, sha256 16 digits): amdgcn.py 4a2e9df3ce2040ad, corpus_census.py 6921b391bc2bbca1, evaluate.py 103c2bc5c9e95c5e, lift.py 7b8fab97c2291ee3, measure.py fc0a756c98432e7c, parity_gate.py 76864c7f4d9041e8, rpf9_shaders.py 8ddda60d5b2cd0ac, vectors.py af2a17e519c72c5a
+- Source hashes at measurement time (2026-12-01, ZHA-8542, sha256 16 digits): amdgcn.py 8caa801b56bcaff0, corpus_census.py 6921b391bc2bbca1, evaluate.py 77e182ad0c588ac5, exe_dxbc.py b585208d0e4c51db, lift.py 26fe39af6cd0f961, measure.py 81d1a3aa0ac9ccff, parity_gate.py 76864c7f4d9041e8, rpf9_shaders.py 548c81bf637bb965, vectors.py 639bebb4e768b5d9
 
-## 9. Licence
+## 9. In-exe DXBC containers: buffer model, scalar branches, interpolants (ZHA-8542)
+
+The title executable carries 10 DXBC containers (`evidence/exe_dxbc/`): one VS and nine PS. The lifter now lifts all ten;
+`evidence/zha8542/rounds.md` holds the per-round numbers and raw summary blocks, and `python3 exe_dxbc.py <exe> --workdir <dir>
+--out <json> --lanes 16` reproduces them (10/10 compiles, 10/10 equivalent).
+
+Facts the model is built on, each measured or read from a permissive source (no code copied):
+- **Buffer descriptor** (4 dwords): base = dword0 | (dword1[15:0] << 32), stride = dword1[29:16], records = dword2, flags = dword3
+  (bits 28-29 = out-of-bounds mode). Read as a fact from VIctory `victory-shader/src/resource.rs:1486-1531` ("the stride (dword 1 bits
+  16-29) cleared, the record count times max(stride, 1)") and `emit/lower.rs:11817-11835` for the address composition.
+- **SMEM**: `s_buffer_load_dword` address = base + soffset + immediate offset (`resource.rs:1097-1120`). soffset encoding measured with
+  `llvm-mc`: 0xFA = null, otherwise the SGPR index shifted left by one (`s5` encodes 0x0A).
+- **MUBUF** with `offen` and no `idxen`: address = base + VGPR[vaddr] + soffset + immediate offset. soffset encoding measured with
+  `llvm-mc`: 0x80 = null, otherwise the raw SGPR index. `idxen` (index * stride) and `tfe` are refused, not guessed.
+- **Scalar branch offsets**: immediate = dwords from the instruction after the branch; measured with `llvm-objdump` labels
+  (1 skipped instruction -> imm 1, 3 -> imm 3). Forward regions are rendered as `if (branch not taken) { ... }`; a backward target or a
+  non-nested pair is refused (`branch_target`, `branch_overlap`).
+- **Negative inline constants** 193..208 are -1..-16 (`s_mov_b32 s2, -1` assembles to ssrc0 0xC1); the old mapping was `raw - 256`.
+- **VINTRP**: `v_interp_mov_f32 vN, p0, attrK.c` (slot p0 = VSRC 2; p10 = 0, p20 = 1 per `llvm-mc`) moves the interpolated value of
+  attribute K channel c.
+- **Compressed export**: `exp` with `compr` takes channel i from VGPR `src[i/2]`, low half first (VIctory `gfx10/fields.rs:435`
+  `slot = if compr { i / 2 } else { i }`); the low-half-first order and the f16 round-to-zero denormal handling are not GPU-verified yet.
+- **Signature chunks**: ISG1/OSG1 = size, element count, element stride (8 dwords), 32-byte elements (name offset relative to chunk+8,
+  semantic index, system value id, component type, register, mask/rw), then the name table. System ids used: 1 SV_Position, 6 SV_VertexID,
+  64 SV_Target. PS inputs are named from the record's own ISG1; `exp mrtN` must have an `SV_TargetN` element in OSG1.
+
+Model limits (deliberate, not silent):
+- The evaluator addresses a 4 GiB space (`ByteAddressBuffer` index is 32-bit) and uses only the low dword of the descriptor base. The
+  pipeline-creation path binds the real resource and computes the offset inside it (section 5).
+- `num_records`/out-of-bounds behaviour is not modelled; `stride`/`idxen`/`tfe` are refused.
+- Interpolant inputs come from a fixed 16-value table (`evaluate.INTERP_SEED`), so the test exercises the pack/export path but not a real
+  rasteriser's interpolation across a primitive.
+- The PS output type is `float4` whatever the OSG1 component type says; the model compares 32-bit words.
+
+## 10. Licence
 
 A LICENSE file for kit/shaders **must exist before stage 2**. Reviewer proposal: MIT (original code; opcode names are facts; llvm-mc is used
 through its CLI only). The final decision belongs to the project owner; the author does not choose.
