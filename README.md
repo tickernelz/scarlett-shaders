@@ -86,6 +86,11 @@ ends with exit 2 and one line `[rpf9_shaders] <reason>`; no traceback and no pat
     -> containers 10, compiles 10, equivalent 10 (exe sha256 e95020b2fa4a721d...; per container: stage, instructions, status, stop instruction)
     (== evidence/zha8542/exe_dxbc.json; per-round numbers and raw summary blocks: evidence/zha8542/rounds.md)
 
+    python3 cs_gate.py <compute dump dir> <path-to-shaders.rpf> $SCRATCH/cs $SCRATCH/cs.json
+    -> the 42 compute shaders the runtime hands to CreateComputePipelineStateX at Game Init (dump from ZHA-8624):
+       dxc+dxv valid 42/42, workgroup equivalent 42/42 (numthreads from PSV0; evidence/zha8633/cs_gate.json,
+       model and unproven assumptions in DESIGN.md section 15)
+
     python3 measure.py <path-to-shaders.rpf> --count 100 --stage PS --lanes 16 --workdir $SCRATCH/p --out $SCRATCH/p.json
     -> 100 PS records: compiles 1, equivalent 1/1, unsupported 99 (81 v_interp_p1_f32, 10 image_load, 4 v_pack_b32_f16,
        2 v_cmpx_lt_f32, 1 buffer_store_dword, 1 vop3_modifier; no control-flow, s_mov_b64, span, mask or s_load_* stop is left -
