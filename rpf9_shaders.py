@@ -81,7 +81,7 @@ def record_at(mm, nul):
     start, name = best
     if mm[start - 1] != 0:
         return None
-    if nul + HEADER_LEN > len(mm):
+    if nul + 1 + HEADER_LEN > len(mm):
         return None
     flags, dsize, magic, dsize2, usize = struct.unpack_from("<BIIII", mm, nul + 1)
     if magic != RECORD_MAGIC_U32 or dsize != dsize2 or not (0 < dsize <= usize):
