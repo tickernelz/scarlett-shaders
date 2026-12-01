@@ -222,7 +222,7 @@ GPU budget (module rule): one probe run <= 60 s, at most 3 runs per design. The 
    `s_load_dword*`, `v_readfirstlane_b32`; then the texture class (`image_sample`, `image_load`, `v_interp_p1/p2`) which is what the
    remaining PS records need before DXC sees them (section 11).
 2. Memory loads (`s_load*`, `s_buffer_load*`, `buffer_load*`, `ds_*`, `image_*`) through the binding plan from the root signature (RTS0) - this is what
-   lifts the remaining 47 MS and 22 VS records.
+   lifts the remaining 47 MS and 22 VS records. The compute plan exists (section 16, `compute_binding_plan.json`); graphics has none yet.
 3. ISG1/OSG1/PSV0 parser for semantics + `en` mask, replacing the `v0 = SV_VertexID` assumption.
 4. ISA interpreter + readback harness (stage 2, after the M2b device).
 5. Only then speed: offline parallelism, memory cache.
@@ -480,3 +480,31 @@ them `im:` records in `shaders.rpf`, sha256-identical to the dump) now lift end 
   b3d7008cb7f5c40d, cs_gate.py 930e67f2a7d7986a, evaluate.py 9ffeee55c40259c6, exe_dxbc.py b585208d0e4c51db, lift.py
   6ca8819f06455dc9, measure.py c67164fef3e331d5, parity_gate.py 816750fba5b69952, rpf9_shaders.py 7cc8b98a3406aafc,
   vectors.py f2905695b2299ba5.
+
+## 16. Compute binding plan: user SGPRs -> root signature (ZHA-8664)
+
+`python3 binding_plan.py build <compute dump dir> --names evidence/zha8633/cs_gate.json` writes `compute_binding_plan.json`
+for the 42 Game Init compute PSOs from the ZHA-8624 dump (`cs-<sha>.bin`, `rs-<sha>.bin`, `calls.tsv`); `verify` rebuilds it
+and compares byte for byte (identical for the run4, run2, prev-6, prev-7 and first dumps). `cs_gate.py` checks every shader's
+RSRC2 against the plan before lifting and reports `plan_mismatch` (`evidence/zha8664/cs_gate.json`: 42/42 valid, 42/42
+equivalent, 0 plan mismatches).
+
+- **Root signatures (RTS0 1.1, parsed from the blobs).** `6d7fd31d...` (41 shaders): one descriptor table, ranges SRV t266,
+  UAV u23, CBV b27, all space 1, one descriptor each, `DESCRIPTORS_VOLATILE`, appended; 22 static samplers. `16a31657...`
+  (CS_UIOverlayAlphaCompensation): a table with UAV u55 space 1, then 1 root constant at b502 space 0; 22 static samplers.
+- **SGPR layout.** s0..s3 belong to the driver: no shader reads one before writing it (the generator refuses otherwise).
+  Root parameters follow from s4 in parameter order: a descriptor table takes 1 SGPR, the low word of the table address (every
+  shader runs `s_mov_b32 s5, 0` before `s_load_* s[4:5]`; the generator refuses a table load before that), a constants
+  parameter takes one SGPR per 32-bit value (s5 for `16a31657`, read by the shader before it zeroes s5). 4 + 1 = 5 and
+  4 + 2 = 6 are the USER_SGPR counts of all 42 RSRC2 values. Group-id SGPRs follow the user SGPRs (section 15).
+- **Not proven, refused.** Root CBV/SRV/UAV parameters (their SGPR width), and constants wider than one value; neither occurs here.
+- **Table slots (`isa.table_slots`).** Every table load sits on a 32-byte boundary: `s_load_dwordx8` image descriptors and
+  one `s_load_dwordx4` buffer descriptor. The kind comes from the op that consumes the loaded descriptor: `image_sample*`/
+  `image_gather*` -> srv, `image_store` -> uav, `s_buffer_load*` -> cbv, `image_load` alone -> `image_read` (SRV or
+  read-only UAV; the ISA cannot tell). The mipmap shaders read slot 0 srv, slots 1..k uav (one per mip), slot k+1 cbv, up to six
+  slots; CS_CopyDepthStencil reads two image_read slots and two uav slots. So the RS ranges give the order (srv, uav, cbv) but not
+  the count: the 6d7fd31d table declares one descriptor per range while its shaders read up to six. The lifter (S4b) binds by
+  slot from this list, not from the range counts.
+- **Negative controls.** A plan whose `16a31657` loses its root constant fails `tests/test_binding_plan.py` and makes
+  `cs_gate.py` report `plan_mismatch` for that shader; with the RSRC2 count check in `layout()` removed, the unit test that
+  feeds RSRC2 one SGPR short fails.
