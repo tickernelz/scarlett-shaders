@@ -39,11 +39,22 @@ not a converter that pretends.
   in a 300-shader sample sit in the first 12 instructions (preamble that entered the program), not spread encoding.
 - After the shader stream: 4,205 zlib chunks of 64 KiB aligned to 16 B (pipeline cache, 275.5 MB decompressed),
   then 5 zero bytes and the 160 B trailer.
+- That pipeline cache is the engine's shader pack (`shader_pack.py`): magic `PS\0\x09`, header 0x80 B (driver build
+  `0x65F41EDD`, compiler `930.048.020`, six u32 counts at 0x50), then 25,471 graphics entries of 0x70 B, 2,693 compute
+  entries of 0x18 B (u64 key, u32 packet, meta, program, CS meta), a blob table and a program table of (u32 offset,
+  u32 size), blob data, program data; the counts add up to exactly the 275,540,780 inflated bytes. A compute key equals
+  the first 8 B of the 12 B tail of its shader record: 2,689/2,689 compute records and 2,550/2,550 `CS_` records join,
+  4 pack entries have no record. Packet numthreads (u16 x3 at 0x0C) = FSSM+0x13C = PSV0 in 2,689/2,689; packet RSRC2
+  (0x18) differs from FSSM+0x138 in 1,687: TIDIG_COMP_CNT, TGID_X/Y/Z_EN, TG_SIZE_EN and LDS_SIZE change; USER_SGPR never does.
 
 ## What is NOT proven yet
 
-- The meaning of the entry table, the 128-bit value before `XBCH`, `w` in the closing frame, the 12 B tail, the 8 B prologue, the
-  name hash algorithm, the pipeline cache content, the 160 B trailer content: conjecture, not proof.
+- The meaning of the entry table, the 128-bit value before `XBCH`, `w` in the closing frame, the last 4 B of the 12 B tail (the
+  first 8 B are the shader pack key), the 8 B prologue, the name hash algorithm, the shader pack graphics entries and packet/meta
+  fields other than numthreads/RSRC1/RSRC2, the 160 B trailer content: conjecture, not proof.
+- The 170,812 B between the last shader record and the first shader pack stream (108,437 non-zero bytes) are not explained.
+  `shader_pack.py` starts at the first `78 da` after the last record (the gap holds none) and accepts it only with the pack
+  magic and a header whose sizes add up to the inflated bytes. The summary reports both gap counts.
 - The blob header (record grouping) only has two observed shapes; its field offsets are not proven.
   The extractor does not need them.
 - Detection limit: a record whose 4-byte magic is removed entirely is not detected by `scan`/`verify` (the magic is the only
@@ -58,6 +69,7 @@ not a converter that pretends.
     python3 rpf9_shaders.py dump    shaders.rpf --name VS_Passthrough_36b96a91_Wrapped > out/x.dxbc
     python3 rpf9_shaders.py disasm  shaders.rpf --name VS_Passthrough_36b96a91_Wrapped --hw-stage 0 \
         | llvm-mc --disassemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030
+    python3 shader_pack.py shaders.rpf [--dump <SK_CS_DUMP dir>] [--out pack.json]
 
 `scan` (0.7 s) counts records and sizes; `verify` (8 s) parses every record and prints the census the docs quote;
 `extract` writes `cache/<sha256 dxbc>.dxbc` per variant. Every condition that cannot be proven (empty/missing file, wrong magic,
