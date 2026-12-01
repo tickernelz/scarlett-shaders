@@ -75,25 +75,37 @@ ends with exit 2 and one line `[rpf9_shaders] <reason>`; no traceback and no pat
     -> Validation succeeded.   (DXIL sha256 6a48256fccb2593d43fa7168deb884dbff8b94291f12ea670a6a42e14f6cb5d8)
 
     python3 measure.py <path-to-shaders.rpf> --count 100 --lanes 16 --keep-hlsl --workdir $SCRATCH/m --out $SCRATCH/ours_m100.json
-    -> compiles 23/100 (53 VS, 47 MS), equivalent (CPU evaluator, 16 lanes) 23/23, 77 unsupported, 0 lifter_error, 0 dxc_error, 0 dxv_reject
+    -> compiles 24/100 (53 VS, 47 MS), equivalent (CPU evaluator, 16 lanes) 24/24, 76 unsupported, 0 lifter_error, 0 dxc_error, 0 dxv_reject
     (counters only: the JSON also carries per-run `lift_ms`, so it is not byte-stable. evidence/shaders_m8/ours_m100.json is the
     round-9 run, evidence/zha8542/m100b.json the ZHA-8542 re-run, both 23/100 and 23/23; per record: "detail": "Validation succeeded.",
     "equiv_detail": "components=128 mismatch=0").
-    "Equivalent (CPU evaluator)" = ISA reference vs lifted HLSL on the evaluator inputs; discriminating power and what it cannot catch: DESIGN.md section 2.
+    "Equivalent (CPU evaluator)" = ISA reference vs lifted HLSL on the evaluator inputs, bit-identical except that two NaNs compare
+    equal (DESIGN.md section 2); discriminating power and what it cannot catch: DESIGN.md section 2.
 
     python3 exe_dxbc.py <path-to-game_scarlett_master.exe> --workdir $SCRATCH/x --out $SCRATCH/x.json --lanes 16
     -> containers 10, compiles 10, equivalent 10 (exe sha256 e95020b2fa4a721d...; per container: stage, instructions, status, stop instruction)
     (== evidence/zha8542/exe_dxbc.json; per-round numbers and raw summary blocks: evidence/zha8542/rounds.md)
 
-    python3 measure.py <path-to-shaders.rpf> --count 100 --stage PS --lanes 16 --workdir $SCRATCH/p --out $SCRATCH/p.json
-    -> 100 PS records: compiles 1, equivalent 1/1, unsupported 99 (49 backward branches, 26 s_mov_b64)
+    python3 cs_gate.py <compute dump dir> <path-to-shaders.rpf> $SCRATCH/cs $SCRATCH/cs.json
+    -> the 42 compute shaders the runtime hands to CreateComputePipelineStateX at Game Init (dump from ZHA-8624):
+       dxc+dxv valid 42/42, workgroup equivalent 42/42 (numthreads from PSV0; evidence/zha8633/cs_gate.json,
+       model and unproven assumptions in DESIGN.md section 15)
 
-    python3 vectors.py          -> decoder 53/53, scc 10752/10752, per-op vectors 4391/4391
+    python3 measure.py <path-to-shaders.rpf> --count 100 --stage PS --lanes 16 --workdir $SCRATCH/p --out $SCRATCH/p.json
+    -> 100 PS records: compiles 1, equivalent 1/1, unsupported 99 (81 v_interp_p1_f32, 10 image_load, 4 v_pack_b32_f16,
+       2 v_cmpx_lt_f32, 1 buffer_store_dword, 1 vop3_modifier; no control-flow, s_mov_b64, span, mask or s_load_* stop is left -
+       evidence/zha8560/ps2.json)
+
+    python3 vectors.py          -> decoder 53/53, scc 10752/10752, per-op vectors 4411/4411, programs 4/4, pair_ops 18/18
+                                   (loop: backward branch in blocks mode; pair/exec_pair: s_mov_b64; forward: structured mode;
+                                   pair_ops: one synthetic program per 64-bit SOP1/SOP2 register op)
     python3 vectors.py census   -> opcode table census printed from the tables on disk
     python3 parity_gate.py --stride 66                              -> two offsets in one run, 404/404 and 403/403 hardware stages identical
                                                                    vs llvm-mc (name + operands), exit 0, 36 s
-    python3 corpus_census.py --out census.json                     -> 26,503 records / 26,698 stages / 36,633,953 instructions,
-                                                                   0 stages with a wrong instruction size, exit 0, 119 s
+    python3 corpus_census.py --out census.json                     -> 26,503 records / 26,698 stages / 44,407,042 instructions,
+                                                                   0 stages with a wrong instruction size, exit 0, ~3 min under load
+                                                                   (7,029 stages hold several s_endpgm and now decode whole; see
+                                                                   DESIGN.md section 11)
 
 Hashes at measurement time (sha256, 16 digits) are recorded in DESIGN.md section 8 and must equal sha256sum kit/shaders/*.py on disk.
 
