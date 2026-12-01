@@ -101,7 +101,11 @@ ends with exit 2 and one line `[rpf9_shaders] <reason>`; no traceback and no pat
     python3 cs_gate.py <compute dump dir> <path-to-shaders.rpf> $SCRATCH/cs $SCRATCH/cs.json
     -> the 42 compute shaders the runtime hands to CreateComputePipelineStateX at Game Init (dump from ZHA-8624):
        dxc+dxv valid 42/42, workgroup equivalent 42/42 (numthreads from PSV0; evidence/zha8633/cs_gate.json,
-       model and unproven assumptions in DESIGN.md section 15)
+       model and unproven assumptions in DESIGN.md section 15; every RSRC2 is checked against compute_binding_plan.json)
+
+    python3 binding_plan.py build|verify <compute dump dir> --names evidence/zha8633/cs_gate.json
+    -> compute_binding_plan.json: per compute PSO, which user SGPR holds which root parameter (s0..s3 driver, s4 descriptor
+       table, then root constants), the parsed root signatures and the 32-byte table slots each shader loads (DESIGN.md section 16)
 
     python3 measure.py <path-to-shaders.rpf> --count 100 --stage PS --lanes 16 --workdir $SCRATCH/p --out $SCRATCH/p.json
     -> 100 PS records: compiles 1, equivalent 1/1, unsupported 99 (81 v_interp_p1_f32, 10 image_load, 4 v_pack_b32_f16,

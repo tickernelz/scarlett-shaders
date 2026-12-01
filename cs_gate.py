@@ -8,6 +8,7 @@ import struct
 import sys
 import time
 
+import binding_plan
 import exe_dxbc
 import lift
 import measure
@@ -45,6 +46,7 @@ with open(RPF, "rb") as fp:
             body = rpf9_shaders.inflate_record(mm, code_off, dsize, usize)
             im[hashlib.sha256(body).hexdigest()] = name.decode("latin1")
 
+plan = binding_plan.load()
 rows = []
 for c in calls:
     sha = c["sha256"]
@@ -64,6 +66,7 @@ for c in calls:
         numthreads = tuple(psv) if psv is not None else tuple(fssm_threads)
         rsrc2 = struct.unpack_from("<I", fssm, 0x138)[0]
         row["fssm_rsrc2"] = "0x%08x" % rsrc2
+        binding_plan.check(plan, sha, rsrc2)
         sig = {"in": rpf9_shaders.dxbc_signature(body, b"ISG1"),
                "out": rpf9_shaders.dxbc_signature(body, b"OSG1"), "numthreads": numthreads, "rsrc2": rsrc2}
         code = stages[0]["code"]
@@ -81,6 +84,8 @@ for c in calls:
             ok, why = measure.equivalence_cs(code, sig)
             row["equivalent"] = ok
             row["equiv_detail"] = why
+    except binding_plan.PlanError as e:
+        row.update({"status": "plan_mismatch", "detail": str(e)[:160], "equivalent": None})
     except lift.Unsupported as e:
         row.update({"status": "unsupported", "detail": "%s@%d" % (e.op, e.offset), "equivalent": None})
     except Exception as e:
@@ -99,6 +104,7 @@ summary = {
     "dxv_reject": tally["dxv_reject"],
     "unsupported": tally["unsupported"],
     "lifter_error": tally["lifter_error"],
+    "plan_mismatch": tally["plan_mismatch"],
     "equivalent_of_valid": sum(1 for r in rows if r.get("equivalent") is True),
     "equivalent_checked": sum(1 for r in rows if r.get("equivalent") is not None),
     "numthreads_agree": "%d/%d" % (sum(1 for r in rows if r.get("psv0_numthreads") == r.get("fssm_numthreads")), len(rows)),
