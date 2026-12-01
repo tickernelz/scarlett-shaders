@@ -502,9 +502,17 @@ equivalent, 0 plan mismatches).
   one `s_load_dwordx4` buffer descriptor. The kind comes from the op that consumes the loaded descriptor: `image_sample*`/
   `image_gather*` -> srv, `image_store` -> uav, `s_buffer_load*` -> cbv, `image_load` alone -> `image_read` (SRV or
   read-only UAV; the ISA cannot tell). The mipmap shaders read slot 0 srv, slots 1..k uav (one per mip), slot k+1 cbv, up to six
-  slots; CS_CopyDepthStencil reads two image_read slots and two uav slots. So the RS ranges give the order (srv, uav, cbv) but not
-  the count: the 6d7fd31d table declares one descriptor per range while its shaders read up to six. The lifter (S4b) binds by
-  slot from this list, not from the range counts.
+  slots; CS_CopyDepthStencil reads two image_read slots and two uav slots. The lifter (S4b) binds by slot from this list; neither
+  the root signature nor the shader's own declarations give the slot:
+  - RS registers are not the shader's: `6d7fd31d` declares t266/u23/b27, the shaders' PSV0 binds use t260/t266/t267/t278 and
+    u19..u55 (b27 matches). The RS only fixes the user SGPR layout.
+  - Slots have gaps: CS_DepthDownsample has one UAV (u53) and puts its cbv in slot 4 (slots 2 and 3 unread); u53 sits in slot 1
+    there, slot 3 in CS_DepthCopyDownsample and slot 2 in CS_DepthCopyDoubleDownsample. Within a shader the slots run srv, uav,
+    cbv, but the positions come only from the ISA.
+  - Per-kind counts agree 42/42: PSV0 SRV/UAV/CBV binds (samplers and the b502 root constant left out) equal the slot kinds
+    with `image_read` counted as SRV. The two `image_read` shaders (CS_CopyDepth: 1 SRV + 1 UAV, CS_CopyDepthStencil: 2 + 2)
+    have every declared UAV already in a uav slot, so their `image_read` slots are SRVs; S4b resolves them that way and
+    refuses a shader whose counts disagree (ZHA-8668 review, re-measured for this section).
 - **Negative controls.** A plan whose `16a31657` loses its root constant fails `tests/test_binding_plan.py` and makes
   `cs_gate.py` report `plan_mismatch` for that shader; with the RSRC2 count check in `layout()` removed, the unit test that
   feeds RSRC2 one SGPR short fails.
