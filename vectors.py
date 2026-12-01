@@ -889,8 +889,7 @@ def run():
     total_fail += model_fail
     if bad_gate or missing:
         print("TESTED gate out of sync: in-gate-but-failing=%s passing-not-in-gate=%s" % (sorted(bad_gate), sorted(missing)))
-        return 1
-    return 0
+    return 1 if (total_fail or bad_gate or missing) else 0
 
 
 def approx(a, b, tol=4):

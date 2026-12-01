@@ -20,13 +20,13 @@ jobs:
           python-version: "3.12"
       - name: No comments in added source lines
         if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
         run: |
-          base="origin/${{ github.base_ref }}"
-          git fetch --quiet origin "${{ github.base_ref }}"
-          added=$(git diff "$base"...HEAD -- '*.py' \
-            | grep -E '^\+\s*(//|#|/\*|\*)' \
-            | grep -v -E '^\+\s*#!' \
-            | grep -v -E '^\+\s*#\s*(include|if|ifdef|ifndef|else|elif|endif|define|undef|pragma|error|line)\b' || true)
+          git fetch --quiet origin "$BASE_REF"
+          added=$(git diff "origin/$BASE_REF"...HEAD -- '*.py' \
+            | grep -E '^\+\s*#' \
+            | grep -v -E '^\+\s*#!' || true)
           [ -z "$added" ] || { echo "$added"; exit 1; }
       - name: Decoder, lifter and evaluator vectors
         run: python3 vectors.py
