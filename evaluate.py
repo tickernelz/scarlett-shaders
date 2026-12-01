@@ -492,6 +492,10 @@ def make_env():
         "f16topair": lambda v: [f16_to_f32(v & 0xFFFF), f16_to_f32(v >> 16)], "unpack_i8": unpack_i8,
         "dot2c": dot2c, "dot4c": dot4c, "f": f32,
         "funnelshift_r": funnelshift_r,
+        "img_clamp": lambda x, n: img_clamp(int(x), u32(n)),
+        "img_floor": lambda x: img_floor(f32(x)),
+        "img_int": lambda x: img_int(f32(x)),
+        "img_lerp": lambda a, b, t: f32bits(img_lerp(a, b, t)),
         "img_load2": lambda b, w, h, s, t, c: img_load2(b, u32(w), u32(h), s, t, u32(c)),
         "img_sample2": lambda b, w, h, s, t, c: img_sample2(b, u32(w), u32(h), s, t, u32(c)),
         "img_gather2": lambda b, w, h, s, t, c, k: img_gather2(b, u32(w), u32(h), s, t, u32(c), u32(k)),
@@ -612,6 +616,102 @@ def img_gather2(base, w, h, s, t, c, k):
     return img_word(base, w, h, img_clamp(xi, w), img_clamp(yi, h), c)
 
 
+class Mem(object):
+    def __init__(self):
+        self.w = {}
+
+    def ld(self, a):
+        a = u32(a) & 0xFFFFFFFC
+        v = self.w.get(a)
+        return mem_word(a) if v is None else v
+
+    def st(self, a, v):
+        self.w[u32(a) & 0xFFFFFFFC] = u32(v)
+
+
+class Lds(object):
+    def __init__(self):
+        self.w = {}
+
+    def ld(self, a):
+        return self.w.get((u32(a) >> 2) & 4095, 0)
+
+    def st(self, a, v):
+        self.w[(u32(a) >> 2) & 4095] = u32(v)
+
+
+def img_word_m(mem, base, w, h, x, y, c):
+    return mem.ld(u32(base) + (((u32(y) * w + u32(x)) << 4) + (u32(c) << 2)))
+
+
+def img_load2m(mem, base, w, h, s, t, c):
+    return img_word_m(mem, base, w, h, img_clamp(img_int(f32r(s)), w), img_clamp(img_int(f32r(t)), h), c)
+
+
+def img_sample2m(mem, base, w, h, s, t, c):
+    u = f32r(f32r(f32r(s) * f32r(float(w))) - 0.5)
+    v = f32r(f32r(f32r(t) * f32r(float(h))) - 0.5)
+    fu = img_floor(u)
+    fv = img_floor(v)
+    x0 = img_clamp(img_int(fu), w)
+    y0 = img_clamp(img_int(fv), h)
+    x1 = img_clamp(img_int(f32r(fu + 1.0)), w)
+    y1 = img_clamp(img_int(f32r(fv + 1.0)), h)
+    t00 = f32(img_word_m(mem, base, w, h, x0, y0, c))
+    t10 = f32(img_word_m(mem, base, w, h, x1, y0, c))
+    t01 = f32(img_word_m(mem, base, w, h, x0, y1, c))
+    t11 = f32(img_word_m(mem, base, w, h, x1, y1, c))
+    return f32bits(img_lerp(img_lerp(t00, t10, f32r(u - fu)), img_lerp(t01, t11, f32r(u - fu)), f32r(v - fv)))
+
+
+def img_gather2m(mem, base, w, h, s, t, c, k):
+    u = f32r(f32r(f32r(s) * f32r(float(w))) - 0.5)
+    v = f32r(f32r(f32r(t) * f32r(float(h))) - 0.5)
+    xi = img_int(img_floor(u)) + (k & 1)
+    yi = img_int(img_floor(v)) + ((k >> 1) & 1)
+    return img_word_m(mem, base, w, h, img_clamp(xi, w), img_clamp(yi, h), c)
+
+
+def img_addr2(base, w, h, x, y, c):
+    return u32(base + (((u32(y) * w + u32(x)) << 4) + (u32(c) << 2)))
+
+
+def img_addr3(base, w, h, z, x, y, c):
+    return u32(base + ((((u32(z) * h + u32(y)) * w + u32(x)) << 4) + (u32(c) << 2)))
+
+
+def img_word3(mem, base, w, h, z, x, y, c):
+    return mem.ld(img_addr3(base, w, h, z, x, y, c))
+
+
+def img_load3(mem, base, w, h, z, s, t, c):
+    return img_word3(mem, base, w, h, z, img_clamp(img_int(f32r(s)), w), img_clamp(img_int(f32r(t)), h), c)
+
+
+def img_sample3(mem, base, w, h, z, s, t, c):
+    u = f32r(f32r(f32r(s) * f32r(float(w))) - 0.5)
+    v = f32r(f32r(f32r(t) * f32r(float(h))) - 0.5)
+    fu = img_floor(u)
+    fv = img_floor(v)
+    x0 = img_clamp(img_int(fu), w)
+    y0 = img_clamp(img_int(fv), h)
+    x1 = img_clamp(img_int(f32r(fu + 1.0)), w)
+    y1 = img_clamp(img_int(f32r(fv + 1.0)), h)
+    t00 = f32(img_word3(mem, base, w, h, z, x0, y0, c))
+    t10 = f32(img_word3(mem, base, w, h, z, x1, y0, c))
+    t01 = f32(img_word3(mem, base, w, h, z, x0, y1, c))
+    t11 = f32(img_word3(mem, base, w, h, z, x1, y1, c))
+    return f32bits(img_lerp(img_lerp(t00, t10, f32r(u - fu)), img_lerp(t01, t11, f32r(u - fu)), f32r(v - fv)))
+
+
+def img_gather3(mem, base, w, h, z, s, t, c, k):
+    u = f32r(f32r(f32r(s) * f32r(float(w))) - 0.5)
+    v = f32r(f32r(f32r(t) * f32r(float(h))) - 0.5)
+    xi = img_int(img_floor(u)) + (k & 1)
+    yi = img_int(img_floor(v)) + ((k >> 1) & 1)
+    return img_word3(mem, base, w, h, z, img_clamp(xi, w), img_clamp(yi, h), c)
+
+
 def lane_regs(lane, key=None):
     vid = lane if lane < len(EDGE) + 0 and lane < 8 else EDGE[lane - 8]
     if key is None:
@@ -625,6 +725,19 @@ def lane_regs(lane, key=None):
     return vid, vgpr, sgpr, mix32(lane * 0x165667B1) & 1
 
 
+def tid_of(lane, numthreads):
+    nx, ny, nz = numthreads
+    return (lane % nx, (lane // nx) % ny, lane // (nx * ny))
+
+
+def cs_regs(lane, numthreads, gid, key=0):
+    vgpr = {k: 0 for k in range(0, 104)}
+    vgpr[0], vgpr[1], vgpr[2] = tid_of(lane, numthreads)
+    sgpr = {k: mix32((key * 0xC2B2AE35 + k * 0x27D4EB2F) & 0xFFFFFFFF) for k in range(0, 106)}
+    sgpr[5], sgpr[6], sgpr[7] = gid
+    return vgpr, sgpr, 0
+
+
 def render_env(text, lane):
     env = make_env()
     vid, vgpr, sgpr, vcc = lane_regs(lane)
@@ -635,6 +748,12 @@ def render_env(text, lane):
     for m in re.finditer(r"\bin(\d+) :", entry.group(1)):
         idx = int(m.group(1))
         env["in%d" % idx] = tuple(f32(interp_value(lane, idx, c)) for c in range(4))
+    out = {}
+    exec_nodes(parse_block(entry_lines(text, entry), 0)[0], env, out)
+    return out
+
+
+def entry_lines(text, entry):
     lines = []
     for line in text[text.index("{", entry.start()) + 1:].splitlines():
         line = line.strip()
@@ -647,9 +766,57 @@ def render_env(text, lane):
             part = part.strip()
             if part:
                 lines.append(part)
-    out = {}
-    exec_nodes(parse_block(lines, 0)[0], env, out)
-    return out
+    return lines
+
+
+def cs_env(lane, numthreads, gid, key, mem, lds, swz=None):
+    env = make_env()
+    vgpr, sgpr, vcc = cs_regs(lane, numthreads, gid, key)
+    env.update({"vcc_lo": vcc, "exec_lo": 0xFFFFFFFF, "scc": 0})
+    env.update({"v%d" % k: v for k, v in vgpr.items() if k})
+    env.update({"s%d" % k: v for k, v in sgpr.items()})
+    env["tid"] = tid_of(lane, numthreads)
+    env["gid"] = tuple(gid)
+    env["_ld"] = lambda a: mem.ld(u32(a))
+    env["_st"] = lambda a, v: mem.st(u32(a), u32(v))
+    env["_lds"] = lambda a: lds.ld(u32(a))
+    env["_sts"] = lambda a, v: lds.st(u32(a), u32(v))
+    env["_bar"] = lambda: 0
+    if swz is not None:
+        env["_sput"] = lambda i, v: swz.st((u32(i) & 255) << 2, u32(v))
+        env["_sget"] = lambda i: swz.ld((u32(i) & 255) << 2)
+    env["img_addr2"] = img_addr2
+    env["img_addr3"] = img_addr3
+    env["img_word"] = lambda base, w, h, x, y, c: mem.ld(img_addr2(base, w, h, x, y, c))
+    env["img_load2"] = lambda b, w, h, st, t, c: img_load2m(mem, b, u32(w), u32(h), st, t, u32(c))
+    env["img_sample2"] = lambda b, w, h, st, t, c: img_sample2m(mem, b, u32(w), u32(h), st, t, u32(c))
+    env["img_gather2"] = lambda b, w, h, st, t, c, k: img_gather2m(mem, b, u32(w), u32(h), st, t, u32(c), u32(k))
+    env["img_word3"] = lambda base, w, h, z, x, y, c: mem.ld(img_addr3(base, u32(w), u32(h), u32(z), u32(x), u32(y), u32(c)))
+    env["img_load3"] = lambda b, w, h, z, st, t, c: img_load3(mem, b, u32(w), u32(h), u32(z), st, t, u32(c))
+    env["img_sample3"] = lambda b, w, h, z, st, t, c: img_sample3(mem, b, u32(w), u32(h), u32(z), st, t, u32(c))
+    env["img_gather3"] = lambda b, w, h, z, st, t, c, k: img_gather3(mem, b, u32(w), u32(h), u32(z), st, t, u32(c), u32(k))
+    return env
+
+
+def run_hlsl_cs(text, numthreads, gid, key, mem, lds):
+    entry = re.search(r"^\[numthreads[^\]]*\]\s*void \w+\(([^)]*)\)", text, re.M)
+    segments = [[]]
+    for line in entry_lines(text, entry):
+        if line == "_bar()":
+            segments.append([])
+            continue
+        segments[-1].append(line)
+    threads = numthreads[0] * numthreads[1] * numthreads[2]
+    swz = Lds()
+    envs = [cs_env(lane, numthreads, gid, key, mem, lds, swz) for lane in range(threads)]
+    gone = set()
+    for segment in segments:
+        nodes = parse_block(segment, 0)[0]
+        for lane, env in enumerate(envs):
+            if lane in gone:
+                continue
+            if exec_nodes(nodes, env, {}) == "return":
+                gone.add(lane)
 
 
 def parse_block(lines, pos):
@@ -700,6 +867,8 @@ def exec_nodes(nodes, env, out):
             text = node[1]
             if text == "break":
                 return "break"
+            if text == "return":
+                return "return"
             if text == "continue":
                 return "continue"
             m = re.match(r"^uint (\w+) = (.*)$", text)
@@ -709,6 +878,9 @@ def exec_nodes(nodes, env, out):
                 if steps > STEP_CAP:
                     raise lift.Unsupported("hlsl_step_cap", 0)
                 env["__steps"] = steps
+                continue
+            if re.match(r"^[A-Za-z_]\w*\(", text) and text.split("(", 1)[0] in env:
+                Interp(env).run(text)
                 continue
             m = re.match(r"^([A-Za-z_]\w*) = (.*)$", text)
             if m:
@@ -742,10 +914,15 @@ STEP_CAP = 1000000
 class Isa(object):
     """Reference semantics per op (vectors.REF, from the RDNA2 ISA) driven by the decoder's operands."""
 
-    def __init__(self, ins, lane, key=None):
+    def __init__(self, ins, lane, key=None, regs=None, mem=None, lds=None):
         self.lane = lane
-        vid, self.v, self.s, self.vcc = lane_regs(lane, key)
-        self.v[0] = vid
+        if regs is None:
+            vid, self.v, self.s, self.vcc = lane_regs(lane, key)
+            self.v[0] = vid
+        else:
+            self.v, self.s, self.vcc = regs
+        self.mem = mem
+        self.lds = lds
         self.ins = ins
         self.out = {}
         self.exec_lo = 0xFFFFFFFF
@@ -854,9 +1031,15 @@ class Isa(object):
 
     def run(self):
         self.scc = 0
-        pc = 0
+        self.run_to(0, frozenset())
+        return self.out
+
+    def run_to(self, start, stop):
+        pc = start
         steps = 0
         while pc < len(self.ins):
+            if pc in stop:
+                return ("barrier", pc)
             steps += 1
             if steps > 200000:
                 raise lift.Unsupported("isa_branch_loop", self.ins[pc].offset)
@@ -864,10 +1047,10 @@ class Isa(object):
             if target is None:
                 pc += 1
             elif target == "end":
-                break
+                return ("end", pc)
             else:
                 pc = target
-        return self.out
+        return ("end", pc)
 
     def branch_taken(self, name):
         if name in ("s_branch", "s_cbranch_execnz"):
@@ -893,10 +1076,13 @@ class Isa(object):
 
     def image(self, i):
         f = i.fields
+        if i.name == lift.IMAGE_STORE:
+            self.image_store(i)
+            return
         kind = lift.IMAGE_OPS.get(i.name)
         if kind is None:
             raise lift.Unsupported("isa-" + str(i.name), i.offset)
-        if f["dim"] != lift.IMAGE_DIM_2D or f["tfe"] or f["lwe"]:
+        if f["dim"] not in (lift.IMAGE_DIM_2D, lift.IMAGE_DIM_2D_ARRAY) or f["tfe"] or f["lwe"]:
             raise lift.Unsupported("isa-image_flags", i.offset)
         if kind == "gather":
             if bin(f["dmask"]).count("1") != 1:
@@ -908,7 +1094,10 @@ class Isa(object):
         desc = self.s.get(sbase + 2, 0)
         w = (desc & 0x3FFF) + 1
         h = ((desc >> 16) & 0x3FFF) + 1
+        slices = f["dim"] == lift.IMAGE_DIM_2D_ARRAY
         if f["a16"]:
+            if slices:
+                raise lift.Unsupported("isa-image_a16_array", i.offset)
             packed = self.v.get(f["vaddr"], 0)
             s = f16_to_f32(packed & 0xFFFF)
             t = f16_to_f32(packed >> 16)
@@ -916,16 +1105,95 @@ class Isa(object):
             second = f["vaddr_hi"][0] if f["nsa"] else f["vaddr"] + 1
             s = f32(self.v.get(f["vaddr"], 0))
             t = f32(self.v.get(second, 0))
+        if self.mem is None:
+            if slices:
+                raise lift.Unsupported("isa-image_array_no_mem", i.offset)
+            if kind == "gather":
+                chan = (f["dmask"] & -f["dmask"]).bit_length() - 1
+                for k in range(4):
+                    self.v[f["vdst"] + k] = img_gather2(base, w, h, s, t, chan, k)
+                return
+            fn = img_load2 if kind == "load" else img_sample2
+            for k in range(4):
+                if not (f["dmask"] >> k) & 1:
+                    continue
+                self.v[f["vdst"] + k] = fn(base, w, h, s, t, k)
+            return
+        if slices:
+            third = f["vaddr_hi"][1] if f["nsa"] else f["vaddr"] + 2
+            z = img_int(f32(self.v.get(third, 0)))
+            if kind == "gather":
+                chan = (f["dmask"] & -f["dmask"]).bit_length() - 1
+                for k in range(4):
+                    self.v[f["vdst"] + k] = img_gather3(self.mem, base, w, h, z, s, t, chan, k)
+                return
+            fn = img_load3 if kind == "load" else img_sample3
+            for k in range(4):
+                if not (f["dmask"] >> k) & 1:
+                    continue
+                self.v[f["vdst"] + k] = fn(self.mem, base, w, h, z, s, t, k)
+            return
         if kind == "gather":
             chan = (f["dmask"] & -f["dmask"]).bit_length() - 1
             for k in range(4):
-                self.v[f["vdst"] + k] = img_gather2(base, w, h, s, t, chan, k)
+                self.v[f["vdst"] + k] = img_gather2m(self.mem, base, w, h, s, t, chan, k)
             return
-        fn = img_load2 if kind == "load" else img_sample2
+        fn = img_load2m if kind == "load" else img_sample2m
         for k in range(4):
             if not (f["dmask"] >> k) & 1:
                 continue
-            self.v[f["vdst"] + k] = fn(base, w, h, s, t, k)
+            self.v[f["vdst"] + k] = fn(self.mem, base, w, h, s, t, k)
+
+    def image_store(self, i):
+        f = i.fields
+        if f["dim"] not in (lift.IMAGE_DIM_2D, lift.IMAGE_DIM_2D_ARRAY) or f["tfe"] or f["lwe"]:
+            raise lift.Unsupported("isa-image_store_flags", i.offset)
+        if f["dmask"] == 0:
+            raise lift.Unsupported("isa-image_dmask_0", i.offset)
+        if f["a16"]:
+            raise lift.Unsupported("isa-image_a16_array", i.offset)
+        if self.mem is None:
+            raise lift.Unsupported("isa-image_store_no_mem", i.offset)
+        sbase = f["srsrc"]
+        base = u32(self.s.get(sbase, 0))
+        desc = self.s.get(sbase + 2, 0)
+        w = (desc & 0x3FFF) + 1
+        h = ((desc >> 16) & 0x3FFF) + 1
+        second = f["vaddr_hi"][0] if f["nsa"] else f["vaddr"] + 1
+        x = u32(self.v.get(f["vaddr"], 0))
+        y = u32(self.v.get(second, 0))
+        if f["dim"] == lift.IMAGE_DIM_2D_ARRAY:
+            third = f["vaddr_hi"][1] if f["nsa"] else f["vaddr"] + 2
+            z = u32(self.v.get(third, 0))
+            for k in range(4):
+                if (f["dmask"] >> k) & 1:
+                    self.mem.st(img_addr3(base, w, h, z, x, y, k), self.v.get(f["vdst"] + k, 0))
+            return
+        for k in range(4):
+            if (f["dmask"] >> k) & 1:
+                self.mem.st(img_addr2(base, w, h, x, y, k), self.v.get(f["vdst"] + k, 0))
+
+    def ds(self, i):
+        f = i.fields
+        n = i.name
+        if f["gds"]:
+            raise lift.Unsupported("isa-ds_gds", i.offset)
+        if self.lds is None:
+            raise lift.Unsupported("isa-ds_no_lds", i.offset)
+        addr = u32(self.v.get(f["vaddr"], 0))
+        if n == "ds_write_b32":
+            self.lds.st(addr + f["offset0"], self.v.get(f["data0"], 0))
+            return
+        if n == "ds_read_b32":
+            self.v[f["vdst"]] = self.lds.ld(addr + f["offset0"])
+            return
+        if n == "ds_swizzle_b32":
+            raise lift.Unsupported("isa-ds_swizzle_side_effects", i.offset)
+        if n == "ds_read2_b32":
+            self.v[f["vdst"]] = self.lds.ld(addr + 4 * f["offset0"])
+            self.v[f["vdst"] + 1] = self.lds.ld(addr + 4 * f["offset1"])
+            return
+        raise lift.Unsupported("isa-" + str(n), i.offset)
 
     def step(self, pc):
         import vectors
@@ -933,16 +1201,23 @@ class Isa(object):
         f = i.fields
         n = i.name
         ref = vectors.REF.get(n)
+        if n == "v_nop":
+            return None
         if i.format in ("vop1", "vop2"):
             if ref is None:
                 raise lift.Unsupported("isa-" + str(n), i.offset)
             if "vdst" not in f:
                 raise lift.Unsupported("isa-" + str(n), i.offset)
             args = [self.val(f["src0"])] + ([self.val(f["src1"])] if i.format == "vop2" else [])
+            if i.format == "vop2" and "vcc_lo" in lift.ALU2.get(n, ("",))[0]:
+                args.append(self.vcc)
             if "f(d)" in lift.ALU2.get(n, ("",))[0] if i.format == "vop2" else False:
                 args.append(self.v.get(f["vdst"], 0))
             self.v[f["vdst"]] = u32(ref(*args))
         elif i.format == "vop3":
+            if n == "v_cndmask_b32":
+                self.v[f["vdst"]] = u32(self.val(f["src1"]) if (self.val(f["src2"]) & 1) else self.val(f["src0"]))
+                return None
             if ref is None:
                 raise lift.Unsupported("isa-" + str(n), i.offset)
             spec = lift.ALU3[n][0]
@@ -951,9 +1226,14 @@ class Isa(object):
                 args = args + [self.v.get(f["vdst"], 0)]
             self.v[f["vdst"]] = u32(ref(*args))
         elif i.format == "vopc":
+            if ref is None and n.startswith("v_cmpx"):
+                ref = vectors.REF.get(n.replace("v_cmpx_", "v_cmp_", 1))
             if ref is None:
                 raise lift.Unsupported("isa-" + str(n), i.offset)
-            self.vcc = 0xFFFFFFFF if ref(self.val(f["src0"]), self.val(f["src1"])) else 0
+            cond = bool(ref(self.val(f["src0"]), self.val(f["src1"])))
+            self.vcc = 0xFFFFFFFF if cond else 0
+            if n.startswith("v_cmpx") and not cond:
+                return "end"
         elif i.format == "sop2":
             if n.endswith("_b64"):
                 self.sop2_b64(n, f)
@@ -987,7 +1267,7 @@ class Isa(object):
                 raise lift.Unsupported("isa-" + str(n), i.offset)
             self.scc = 1 if ref(self.ssrc(f["ssrc0"], f["literal"] if f["ssrc0"] == 255 else None), self.ssrc(f["ssrc1"], f["literal"] if f["ssrc1"] == 255 else None)) else 0
         elif i.format == "sopk":
-            if n == "s_setreg_imm32_b32":
+            if n in ("s_setreg_imm32_b32", "s_waitcnt_vscnt"):
                 return None
             if n == "s_movk_i32":
                 self.s[f["sdst"]] = u32(f["simm16_signed"])
@@ -1047,6 +1327,8 @@ class Isa(object):
             return None
         elif i.format == "mimg":
             self.image(i)
+        elif i.format == "ds":
+            self.ds(i)
         elif i.format == "exp":
             vals = [None] * 4
             for k in range(4):
@@ -1061,6 +1343,55 @@ class Isa(object):
         else:
             raise lift.Unsupported("isa-" + i.format, i.offset)
         return None
+
+
+def swizzle_target(lane, imm):
+    and_mask = imm & 0x1F
+    or_mask = (imm >> 5) & 0x1F
+    xor_mask = (imm >> 10) & 0x1F
+    return (lane & ~0x1F) | ((((lane & 0x1F) & and_mask) | or_mask) ^ xor_mask)
+
+
+def cs_workgroup(ins, numthreads, gid, mem, lds, key=0):
+    stops = frozenset(n for n, i in enumerate(ins) if i.name in ("s_barrier", "ds_swizzle_b32", "v_readlane_b32"))
+    threads = numthreads[0] * numthreads[1] * numthreads[2]
+    states = [Isa(ins, lane, regs=cs_regs(lane, numthreads, gid, key), mem=mem, lds=lds) for lane in range(threads)]
+    for st in states:
+        st.scc = 0
+    pc = [0] * threads
+    while True:
+        live = []
+        for n, st in enumerate(states):
+            if pc[n] is None:
+                continue
+            kind, at = st.run_to(pc[n], stops)
+            if kind == "barrier":
+                pc[n] = at
+                live.append(n)
+            else:
+                pc[n] = None
+        if not live:
+            return states
+        here = ins[pc[live[0]]]
+        if here.name == "s_barrier":
+            for n in live:
+                pc[n] = pc[n] + 1
+            continue
+        f = here.fields
+        if here.name == "ds_swizzle_b32":
+            imm = f["offset0"] | (f["offset1"] << 8)
+            vals = [st.v.get(f["vaddr"], 0) for st in states]
+            for n in live:
+                target = swizzle_target(n, imm)
+                states[n].v[f["vdst"]] = vals[target] if 0 <= target < threads else 0
+                pc[n] = pc[n] + 1
+        else:
+            for n in live:
+                lane = states[n].val(f["src1"]) & 63
+                peer = (n & ~0x3F) | lane
+                states[n].s[f["vdst"]] = states[peer].val(f["src0"]) if 0 <= peer < threads else 0
+                pc[n] = pc[n] + 1
+    return states
 
 
 def record0_cases(dxbc_bytes, lanes=(0, 1, 2)):

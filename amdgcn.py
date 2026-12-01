@@ -575,8 +575,8 @@ def decode_at(words, pos):
         name = (nm.replace("flat_", "global_", 1) if (w >> 15) & 1 else nm) if nm else None
     elif fmt == "ds":
         opcode = (w >> 18) & 0xFF
-        fields = {"op": opcode, "vdst": (w >> 4) & 0xFF, "vaddr": w1 & 0xFF,
-                  "offset0": (w1 >> 8) & 0xFF, "offset1": (w1 >> 16) & 0xFF, "gds": bool((w >> 16) & 1)}
+        fields = {"op": opcode, "offset0": w & 0xFF, "offset1": (w >> 8) & 0xFF, "gds": bool((w >> 16) & 1),
+                  "vaddr": w1 & 0xFF, "data0": (w1 >> 8) & 0xFF, "data1": (w1 >> 16) & 0xFF, "vdst": (w1 >> 24) & 0xFF}
         name = DS_OPS.get(opcode)
     elif fmt == "vintrp":
         opcode = (w >> 16) & 3

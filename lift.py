@@ -159,6 +159,8 @@ MUBUF_NULL_SOFFSET = 0x80
 IMAGE_OPS = {"image_load": "load", "image_sample": "sample", "image_sample_l": "sample", "image_sample_lz": "sample",
              "image_sample_b": "sample", "image_gather4_lz": "gather"}
 IMAGE_DIM_2D = 1
+IMAGE_DIM_2D_ARRAY = 5
+IMAGE_STORE = "image_store"
 SCALAR_BRANCHES = {"s_cbranch_scc1": "scc != 1u", "s_cbranch_scc0": "scc != 0u", "s_branch": "1u == 0u",
                    "s_cbranch_execnz": "1u == 0u", "s_cbranch_execz": "1u != 0u"}
 TAKEN = {"s_cbranch_scc1": "scc == 1u", "s_cbranch_scc0": "scc == 0u", "s_branch": "1u != 0u",
@@ -256,6 +258,43 @@ uint img_gather2(uint base, uint w, uint h, float s, float t, uint c, uint k) {
 }
 """
 
+PRELUDE_CS = """RWByteAddressBuffer g_out : register(u0);
+groupshared uint g_lds[4096];
+groupshared uint g_swz[256];
+void _sput(uint i, uint v) { g_swz[i & 255u] = v; }
+uint _sget(uint i) { return g_swz[i & 255u]; }
+void _st(uint a, uint v) { g_out.Store(a & 0xFFFFFFFCu, v); }
+uint _lds(uint a) { return g_lds[(a >> 2) & 4095u]; }
+void _sts(uint a, uint v) { g_lds[(a >> 2) & 4095u] = v; }
+void _bar() { GroupMemoryBarrierWithGroupSync(); }
+uint img_addr2(uint base, uint w, uint h, uint x, uint y, uint c) { return base + (((y * w + x) << 4) + (c << 2)); }
+uint img_addr3(uint base, uint w, uint h, uint z, uint x, uint y, uint c) { return base + ((((z * h + y) * w + x) << 4) + (c << 2)); }
+uint img_word3(uint base, uint w, uint h, uint z, uint x, uint y, uint c) { return _ld(img_addr3(base, w, h, z, x, y, c)); }
+uint img_load3(uint base, uint w, uint h, uint z, float s, float t, uint c) { return img_word3(base, w, h, z, img_clamp(img_int(s), w), img_clamp(img_int(t), h), c); }
+uint img_sample3(uint base, uint w, uint h, uint z, float s, float t, uint c) {
+    float u = s * (float)w - 0.5;
+    float v = t * (float)h - 0.5;
+    float fu = img_floor(u);
+    float fv = img_floor(v);
+    uint x0 = img_clamp(img_int(fu), w);
+    uint y0 = img_clamp(img_int(fv), h);
+    uint x1 = img_clamp(img_int(fu + 1.0), w);
+    uint y1 = img_clamp(img_int(fv + 1.0), h);
+    float t00 = asfloat(img_word3(base, w, h, z, x0, y0, c));
+    float t10 = asfloat(img_word3(base, w, h, z, x1, y0, c));
+    float t01 = asfloat(img_word3(base, w, h, z, x0, y1, c));
+    float t11 = asfloat(img_word3(base, w, h, z, x1, y1, c));
+    return asuint(img_lerp(img_lerp(t00, t10, u - fu), img_lerp(t01, t11, u - fu), v - fv));
+}
+uint img_gather3(uint base, uint w, uint h, uint z, float s, float t, uint c, uint k) {
+    float u = s * (float)w - 0.5;
+    float v = t * (float)h - 0.5;
+    int xi = img_int(img_floor(u)) + (int)(k & 1u);
+    int yi = img_int(img_floor(v)) + (int)(k >> 1);
+    return img_word3(base, w, h, z, img_clamp(xi, w), img_clamp(yi, h), c);
+}
+"""
+
 class Lifter(object):
     def __init__(self, stage, sig=None):
         self.stage = stage
@@ -289,6 +328,8 @@ class Lifter(object):
         self.block_of = {}
         self.interp_attrs = set()
         self.key = "vid" if stage in ("vs", "ms") else "0u"
+        self.numthreads = tuple(self.sig.get("numthreads") or (8, 8, 1))
+        self.group_regs = (5, 6, 7) if stage == "cs" else ()
 
     def v(self, index):
         if index not in self.defined:
@@ -640,16 +681,28 @@ class Lifter(object):
             self.emit(f["vdst"], self.template(ALU1, name), {"a": self.operand(f["src0"])})
             return
         if ins.format == "vop3":
+            if name == "v_readlane_b32":
+                if self.stage != "cs":
+                    raise Unsupported(name, ins.offset)
+                self.readlane(ins)
+                return
             if f["clamp"] or f["omod"] or any(f["neg"]) or any(f["abs"]) or any(f["op_sel"]):
                 raise Unsupported("vop3_modifier", ins.offset, "clamp=%s omod=%s neg=%s abs=%s op_sel=%s" % (f["clamp"], f["omod"], f["neg"], f["abs"], f["op_sel"]))
             if name == "v_cndmask_b32":
-                self.emit(f["vdst"], ("((%c & 1u) != 0u) ? %b : %a", U), {"a": self.operand(f["src0"]), "b": self.operand(f["src1"]), "c": self.operand(f["src2"])})
+                self.emit(f["vdst"], ("((c & 1u) != 0u) ? b : a", U), {"a": self.operand(f["src0"]), "b": self.operand(f["src1"]), "c": self.operand(f["src2"])})
                 return
             self.emit(f["vdst"], self.template(ALU3, name), {"a": self.operand(f["src0"]), "b": self.operand(f["src1"]), "c": self.operand(f["src2"]), "d": "v%d" % f["vdst"]})
             return
         if ins.format == "vopc":
             if name.startswith("v_cmpx"):
-                raise Unsupported(name, ins.offset)
+                if self.stage != "cs":
+                    raise Unsupported(name, ins.offset)
+                cond = self.subst(self.template(CMP, name.replace("v_cmpx_", "v_cmp_", 1))[0], {"a": self.operand(f["src0"]), "b": self.operand(f["src1"])})
+                self.body.append("    vcc_lo = (%s) ? 0xFFFFFFFFu : 0u;" % cond)
+                self.body.append("    if (!(%s)) {" % cond)
+                self.body.append("        return;")
+                self.body.append("    }")
+                return
             cond = self.subst(self.template(CMP, name)[0], {"a": self.operand(f["src0"]), "b": self.operand(f["src1"])})
             self.body.append("    vcc_lo = (%s) ? 0xFFFFFFFFu : 0u;" % cond)
             return
@@ -690,7 +743,7 @@ class Lifter(object):
             self.scc_known = True
             return
         if ins.format == "sopk":
-            if name == "s_setreg_imm32_b32":
+            if name in ("s_setreg_imm32_b32", "s_waitcnt_vscnt"):
                 return
             if name == "s_movk_i32":
                 self.body.append("    s%d = 0x%08Xu;" % (f["sdst"], f["simm16_signed"] & 0xFFFFFFFF))
@@ -703,6 +756,8 @@ class Lifter(object):
             if name in NOP_SOPP or name == "s_endpgm":
                 if name == "s_endpgm" and self.mode == "blocks":
                     self.body.append("break;")
+                elif name == "s_barrier" and self.stage == "cs":
+                    self.body.append("    _bar();")
                 return
             raise Unsupported(name, ins.offset)
         if ins.format == "exp":
@@ -781,14 +836,33 @@ class Lifter(object):
         if ins.format == "mimg":
             self.image(ins)
             return
+        if ins.format == "ds":
+            self.ds(ins)
+            return
         raise Unsupported("%s_%s" % (ins.format, name), ins.offset)
+
+    def image_coords(self, f, count):
+        if f["nsa"]:
+            regs = [f["vaddr"]] + list(f["vaddr_hi"][:count - 1])
+        else:
+            regs = [f["vaddr"] + k for k in range(count)]
+        out = []
+        for idx in regs:
+            self.temps += 1
+            name = "k%d" % self.temps
+            self.body.append("    uint %s = %s;" % (name, self.v(idx)))
+            out.append(name)
+        return out
 
     def image(self, ins):
         f = ins.fields
+        if ins.name == IMAGE_STORE:
+            self.image_store(ins)
+            return
         kind = IMAGE_OPS.get(ins.name)
         if kind is None:
             raise Unsupported(ins.name, ins.offset)
-        if f["dim"] != IMAGE_DIM_2D:
+        if f["dim"] not in (IMAGE_DIM_2D, IMAGE_DIM_2D_ARRAY):
             raise Unsupported("image_dim_%d" % f["dim"], ins.offset)
         if f["tfe"] or f["lwe"]:
             raise Unsupported("image_%s" % ("tfe" if f["tfe"] else "lwe"), ins.offset)
@@ -801,19 +875,20 @@ class Lifter(object):
         width = "(s%d & 0x3FFFu) + 1u" % (sbase + 2)
         height = "((s%d >> 16) & 0x3FFFu) + 1u" % (sbase + 2)
         if f["a16"]:
+            if f["dim"] != IMAGE_DIM_2D:
+                raise Unsupported("image_a16_array", ins.offset)
             self.temps += 1
             packed = "k%d" % self.temps
             self.body.append("    uint %s = %s;" % (packed, self.v(f["vaddr"])))
             coords = ["f16tof32(%s & 0xFFFFu)" % packed, "f16tof32(%s >> 16)" % packed]
+            suffix = "2"
         else:
-            second = f["vaddr_hi"][0] if f["nsa"] else f["vaddr"] + 1
-            self.temps += 1
-            first_reg = "k%d" % self.temps
-            self.temps += 1
-            second_reg = "k%d" % self.temps
-            self.body.append("    uint %s = %s; uint %s = %s;" % (first_reg, self.v(f["vaddr"]), second_reg, self.v(second)))
-            coords = ["f(%s)" % first_reg, "f(%s)" % second_reg]
-        call = "img_%s2(s%d, %s, %s, %s, %s" % (kind, sbase, width, height, coords[0], coords[1])
+            regs = self.image_coords(f, 3 if f["dim"] == IMAGE_DIM_2D_ARRAY else 2)
+            coords = ["f(%s)" % regs[0], "f(%s)" % regs[1]]
+            if f["dim"] == IMAGE_DIM_2D_ARRAY:
+                coords = ["img_int(f(%s))" % regs[2]] + coords
+            suffix = "3" if f["dim"] == IMAGE_DIM_2D_ARRAY else "2"
+        call = "img_%s%s(s%d, %s, %s, %s" % (kind, suffix, sbase, width, height, ", ".join(coords))
         if kind == "gather":
             chan = (f["dmask"] & -f["dmask"]).bit_length() - 1
             for k in range(4):
@@ -825,6 +900,85 @@ class Lifter(object):
                 continue
             self.body.append("    v%d = %s, %du);" % (f["vdst"] + k, call, k))
             self.defined.add(f["vdst"] + k)
+
+    def image_store(self, ins):
+        f = ins.fields
+        if f["dim"] not in (IMAGE_DIM_2D, IMAGE_DIM_2D_ARRAY):
+            raise Unsupported("image_dim_%d" % f["dim"], ins.offset)
+        if f["tfe"] or f["lwe"]:
+            raise Unsupported("image_%s" % ("tfe" if f["tfe"] else "lwe"), ins.offset)
+        if f["dmask"] == 0:
+            raise Unsupported("image_dmask_0", ins.offset)
+        if f["a16"]:
+            raise Unsupported("image_a16_array", ins.offset)
+        sbase = f["srsrc"]
+        width = "(s%d & 0x3FFFu) + 1u" % (sbase + 2)
+        height = "((s%d >> 16) & 0x3FFFu) + 1u" % (sbase + 2)
+        regs = self.image_coords(f, 3 if f["dim"] == IMAGE_DIM_2D_ARRAY else 2)
+        if f["dim"] == IMAGE_DIM_2D_ARRAY:
+            call = "img_addr3(s%d, %s, %s, %s, %s, %s" % (sbase, width, height, regs[2], regs[0], regs[1])
+        else:
+            call = "img_addr2(s%d, %s, %s, %s, %s" % (sbase, width, height, regs[0], regs[1])
+        for k in range(4):
+            if not (f["dmask"] >> k) & 1:
+                continue
+            self.body.append("    _st(%s, %du), %s);" % (call, k, self.v(f["vdst"] + k)))
+
+    def ds(self, ins):
+        f = ins.fields
+        n = ins.name
+        if f["gds"]:
+            raise Unsupported("ds_gds", ins.offset)
+        addr = self.v(f["vaddr"])
+        if n == "ds_write_b32":
+            self.body.append("    _sts(%s + 0x%Xu, %s);" % (addr, f["offset0"], self.v(f["data0"])))
+            return
+        if n == "ds_read_b32":
+            self.body.append("    v%d = _lds(%s + 0x%Xu);" % (f["vdst"], addr, f["offset0"]))
+            self.defined.add(f["vdst"])
+            return
+        if n == "ds_swizzle_b32":
+            self.swizzle(ins)
+            return
+        if n == "ds_read2_b32":
+            self.body.append("    v%d = _lds(%s + 0x%Xu); v%d = _lds(%s + 0x%Xu);"
+                             % (f["vdst"], addr, 4 * f["offset0"], f["vdst"] + 1, addr, 4 * f["offset1"]))
+            self.defined.add(f["vdst"])
+            self.defined.add(f["vdst"] + 1)
+            return
+        raise Unsupported("%s_%s" % (ins.format, n), ins.offset)
+
+    def lane_index(self):
+        self.temps += 1
+        lin = "k%d" % self.temps
+        self.body.append("    uint %s = (tid.y * %du) + tid.x;" % (lin, self.numthreads[0]))
+        return lin
+
+    def swizzle(self, ins):
+        f = ins.fields
+        imm = f["offset0"] | (f["offset1"] << 8)
+        and_mask = imm & 0x1F
+        or_mask = (imm >> 5) & 0x1F
+        xor_mask = (imm >> 10) & 0x1F
+        lin = self.lane_index()
+        self.temps += 1
+        peer = "k%d" % self.temps
+        self.body.append("    uint %s = (%s & 0xFFFFFFE0u) | (((%s & 0x%Xu) | 0x%Xu) ^ 0x%Xu);"
+                         % (peer, lin, lin, and_mask, or_mask, xor_mask))
+        self.body.append("    _sput(%s, %s);" % (lin, self.v(f["vaddr"])))
+        self.body.append("    _bar();")
+        self.body.append("    v%d = _sget(%s);" % (f["vdst"], peer))
+        self.body.append("    _bar();")
+        self.defined.add(f["vdst"])
+
+    def readlane(self, ins):
+        f = ins.fields
+        lin = self.lane_index()
+        self.body.append("    _sput(%s, %s);" % (lin, self.operand(f["src0"])))
+        self.body.append("    _bar();")
+        self.body.append("    s%d = _sget((%s & 0xFFFFFFC0u) | (%s & 63u));" % (f["vdst"], lin, self.operand(f["src1"])))
+        self.body.append("    _bar();")
+
     def targets(self):
         outs = []
         for tgt in sorted(self.exports, key=lambda t: (t.startswith("param"), t)):
@@ -846,31 +1000,49 @@ class Lifter(object):
         return outs
 
     def render(self, entry_name="main"):
+        cs = self.stage == "cs"
         out_struct = "PSOut" if self.stage == "ps" else "VSOut"
-        outs = self.targets()
+        outs = [] if cs else self.targets()
         struct = "struct %s { %s };" % (out_struct, " ".join("float4 %s : %s;" % (t, s) for t, s in outs))
         used_s = set()
         body_lines = self.body if self.mode != "blocks" else [l for s in self.blocks for l in self.chunks.get(s, [])]
         for line in body_lines:
             used_s.update(int(k) for k in re.findall(r"\bs(\d+)\b", line))
-        if self.stage == "ps":
-            if self.sig_regs:
-                params = ["float4 in%d : %s%d" % (idx, self.sig_regs[idx]["rows"][0]["semantic"], self.sig_regs[idx]["rows"][0]["index"])
-                          for idx in sorted(self.interp_attrs)]
-            else:
-                params = ["float4 in%d : TEXCOORD%d" % (idx, idx) for idx in sorted(self.interp_attrs)]
+        if cs:
+            params = ["uint3 tid : SV_GroupThreadID", "uint3 gid : SV_GroupID"]
+            lines = [PRELUDE, PRELUDE_CS]
         else:
-            params = ["uint vid : SV_VertexID"]
-        lines = [PRELUDE, struct]
-        lines.append("%s %s(%s) {" % (out_struct, entry_name, ", ".join(params)))
+            if self.stage == "ps":
+                if self.sig_regs:
+                    params = ["float4 in%d : %s%d" % (idx, self.sig_regs[idx]["rows"][0]["semantic"], self.sig_regs[idx]["rows"][0]["index"])
+                              for idx in sorted(self.interp_attrs)]
+                else:
+                    params = ["float4 in%d : TEXCOORD%d" % (idx, idx) for idx in sorted(self.interp_attrs)]
+            else:
+                params = ["uint vid : SV_VertexID"]
+            lines = [PRELUDE, struct]
+        if cs:
+            lines.append("[numthreads(%d, %d, %d)]" % tuple(self.numthreads))
+            lines.append("void %s(%s) {" % (entry_name, ", ".join(params)))
+        else:
+            lines.append("%s %s(%s) {" % (out_struct, entry_name, ", ".join(params)))
         lines.append("    uint vcc_lo = 0u; uint exec_lo = 0xFFFFFFFFu; uint scc = 0u; uint m0 = 0u;")
         for name in sorted(self.extra):
             lines.append("    uint %s = 0u;" % name)
         for idx in sorted(self.defined | set(self.read_unwritten)):
+            if cs and idx < 3:
+                continue
             lines.append("    uint v%d = 0u;" % idx)
+        if cs:
+            for idx in (0, 1, 2):
+                if idx in self.defined or idx in self.read_unwritten:
+                    lines.append("    uint v%d = tid.%s;" % (idx, "xyz"[idx]))
         for idx in sorted(used_s):
-            lines.append("    uint s%d = _rc(%s, %du);" % (idx, self.key, idx))
-        if self.stage != "ps":
+            if cs and idx in self.group_regs:
+                lines.append("    uint s%d = gid.%s;" % (idx, "xyz"[self.group_regs.index(idx)]))
+            else:
+                lines.append("    uint s%d = _rc(%s, %du);" % (idx, self.key, idx))
+        if not cs and self.stage != "ps":
             lines.append("    v0 = vid;")
         if self.mode == "blocks":
             for tgt, names in sorted(self.exports.items()):
@@ -894,14 +1066,14 @@ class Lifter(object):
                 lines.append("    " * max(depth, 0) + line.strip())
                 if line.rstrip().endswith("{"):
                     depth += 1
-        lines.append("    %s o;" % out_struct)
-        for tgt, sem in outs:
-            comps = ["asfloat(%s)" % name for name in self.exports[tgt]] if self.mode == "blocks" else self.exports[tgt]
-            lines.append("    o.%s = float4(%s);" % (tgt, ", ".join(comps)))
-        lines.append("    return o;")
+        if not cs:
+            lines.append("    %s o;" % out_struct)
+            for tgt, sem in outs:
+                comps = ["asfloat(%s)" % name for name in self.exports[tgt]] if self.mode == "blocks" else self.exports[tgt]
+                lines.append("    o.%s = float4(%s);" % (tgt, ", ".join(comps)))
+            lines.append("    return o;")
         lines.append("}")
         return "\n".join(lines)
-
 
 def stage_signature(dxbc_bytes):
     import rpf9_shaders
