@@ -426,12 +426,13 @@ them `im:` records in `shaders.rpf`, sha256-identical to the dump) now lift end 
 - **Input layout from COMPUTE_PGM_RSRC2** (FSSM+0x138), not from the disassembly of one prologue. Measured against
   all four descriptor values in the set (`0x098a`, `0x098c`, `0x1098a`, `0x138a`) and against the registers each
   shader actually reads: user_sgpr = `(rsrc2 >> 1) & 0x1F`, TGID x/y/z enables at bits 7/8/9, TIDIG_COMP_CNT at
-  bits 11..12 (component count minus one), LDS size in 64-dword units at bits 15..23. The group id SGPRs start at
+  bits 11..12 (component count minus one); the LDS size field at bits 15..23 reads 2 for the four
+  double-downsample shaders, and the model does not use it. The group id SGPRs start at
   `user_sgpr` and take the next slots in x, y, z order for the enabled dimensions only; the thread id VGPRs are
   v0..v(TIDIG_COMP_CNT). So the 16 array shaders (`0x138a`, 5 user SGPRs, xyz, 3 components) read s5/s6/s7 and
   v0..v2, the 21 two-dimensional mipmap shaders (`0x098a`, 5 users, xy, 2 components) read s5/s6 and v0/v1, the
-  four double-downsample shaders (`0x1098a`, 5 users, xy, 2 components, LDS 512 B) read s6/s7 in their prologue
-  after copying s6 to s2, and `CS_UIOverlayAlphaCompensation` (`0x098c`, **6** users, xy, 2 components) reads s6/s7
+  four double-downsample shaders (`0x1098a`, 5 users, xy, 2 components) read s5, which their prologue copies to
+  s2, and then s6, and `CS_UIOverlayAlphaCompensation` (`0x098c`, **6** users, xy, 2 components) reads s6/s7
   with s5 a user constant. An earlier revision hardcoded s5..s7 for all 42; the negative control is that shader:
   its lift now declares `uint s5 = _rc(0u, 5u); uint s6 = gid.x; uint s7 = gid.y; uint v2 = 0u;`, which is what
   its disassembly uses, and equivalence still passes because the reference applies the same descriptor
