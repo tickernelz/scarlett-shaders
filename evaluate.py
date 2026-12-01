@@ -730,11 +730,15 @@ def tid_of(lane, numthreads):
     return (lane % nx, (lane // nx) % ny, lane // (nx * ny))
 
 
-def cs_regs(lane, numthreads, gid, key=0):
+def cs_regs(lane, numthreads, gid, key=0, layout=None):
+    user, group_regs, tidig = layout if layout is not None else lift.cs_layout(None)
     vgpr = {k: 0 for k in range(0, 104)}
-    vgpr[0], vgpr[1], vgpr[2] = tid_of(lane, numthreads)
+    tid = tid_of(lane, numthreads)
+    for k in range(min(tidig, 3)):
+        vgpr[k] = tid[k]
     sgpr = {k: mix32((key * 0xC2B2AE35 + k * 0x27D4EB2F) & 0xFFFFFFFF) for k in range(0, 106)}
-    sgpr[5], sgpr[6], sgpr[7] = gid
+    for k, reg in enumerate(group_regs):
+        sgpr[reg] = gid[k]
     return vgpr, sgpr, 0
 
 
@@ -769,9 +773,9 @@ def entry_lines(text, entry):
     return lines
 
 
-def cs_env(lane, numthreads, gid, key, mem, lds, swz=None):
+def cs_env(lane, numthreads, gid, key, mem, lds, swz=None, layout=None):
     env = make_env()
-    vgpr, sgpr, vcc = cs_regs(lane, numthreads, gid, key)
+    vgpr, sgpr, vcc = cs_regs(lane, numthreads, gid, key, layout)
     env.update({"vcc_lo": vcc, "exec_lo": 0xFFFFFFFF, "scc": 0})
     env.update({"v%d" % k: v for k, v in vgpr.items() if k})
     env.update({"s%d" % k: v for k, v in sgpr.items()})
@@ -798,17 +802,24 @@ def cs_env(lane, numthreads, gid, key, mem, lds, swz=None):
     return env
 
 
-def run_hlsl_cs(text, numthreads, gid, key, mem, lds):
+def run_hlsl_cs(text, numthreads, gid, key, mem, lds, layout=None):
     entry = re.search(r"^\[numthreads[^\]]*\]\s*void \w+\(([^)]*)\)", text, re.M)
     segments = [[]]
+    depth = 0
     for line in entry_lines(text, entry):
         if line == "_bar()":
+            if depth:
+                raise lift.Unsupported("cs_nested_barrier", 0)
             segments.append([])
             continue
+        if line.endswith("{"):
+            depth += 1
+        elif line == "}":
+            depth -= 1
         segments[-1].append(line)
     threads = numthreads[0] * numthreads[1] * numthreads[2]
     swz = Lds()
-    envs = [cs_env(lane, numthreads, gid, key, mem, lds, swz) for lane in range(threads)]
+    envs = [cs_env(lane, numthreads, gid, key, mem, lds, swz, layout) for lane in range(threads)]
     gone = set()
     for segment in segments:
         nodes = parse_block(segment, 0)[0]
@@ -1231,9 +1242,11 @@ class Isa(object):
             if ref is None:
                 raise lift.Unsupported("isa-" + str(n), i.offset)
             cond = bool(ref(self.val(f["src0"]), self.val(f["src1"])))
+            if n.startswith("v_cmpx"):
+                if not cond:
+                    return "end"
+                return None
             self.vcc = 0xFFFFFFFF if cond else 0
-            if n.startswith("v_cmpx") and not cond:
-                return "end"
         elif i.format == "sop2":
             if n.endswith("_b64"):
                 self.sop2_b64(n, f)
@@ -1346,16 +1359,18 @@ class Isa(object):
 
 
 def swizzle_target(lane, imm):
+    if imm & 0x8000:
+        raise lift.Unsupported("isa-ds_swizzle_qdmode", 0)
     and_mask = imm & 0x1F
     or_mask = (imm >> 5) & 0x1F
     xor_mask = (imm >> 10) & 0x1F
     return (lane & ~0x1F) | ((((lane & 0x1F) & and_mask) | or_mask) ^ xor_mask)
 
 
-def cs_workgroup(ins, numthreads, gid, mem, lds, key=0):
+def cs_workgroup(ins, numthreads, gid, mem, lds, key=0, layout=None):
     stops = frozenset(n for n, i in enumerate(ins) if i.name in ("s_barrier", "ds_swizzle_b32", "v_readlane_b32"))
     threads = numthreads[0] * numthreads[1] * numthreads[2]
-    states = [Isa(ins, lane, regs=cs_regs(lane, numthreads, gid, key), mem=mem, lds=lds) for lane in range(threads)]
+    states = [Isa(ins, lane, regs=cs_regs(lane, numthreads, gid, key, layout), mem=mem, lds=lds) for lane in range(threads)]
     for st in states:
         st.scc = 0
     pc = [0] * threads
@@ -1372,6 +1387,8 @@ def cs_workgroup(ins, numthreads, gid, mem, lds, key=0):
                 pc[n] = None
         if not live:
             return states
+        if len({pc[n] for n in live}) != 1:
+            raise lift.Unsupported("cs_workgroup_divergent_stop", ins[pc[live[0]]].offset)
         here = ins[pc[live[0]]]
         if here.name == "s_barrier":
             for n in live:

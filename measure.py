@@ -77,15 +77,16 @@ def equivalence_cs(code, sig):
     try:
         lifter, ins = lift.lift_function(code, "cs", sig)
         text = lifter.render()
+        layout = lift.cs_layout((sig or {}).get("rsrc2"))
     except lift.Unsupported:
         return None, ""
     checked = bad = 0
     first = ""
     for gid in ((0, 0, 0), (1, 0, 2)):
         isa_mem, isa_lds = evaluate.Mem(), evaluate.Lds()
-        evaluate.cs_workgroup(ins, numthreads, gid, isa_mem, isa_lds)
+        evaluate.cs_workgroup(ins, numthreads, gid, isa_mem, isa_lds, layout=layout)
         hl_mem, hl_lds = evaluate.Mem(), evaluate.Lds()
-        evaluate.run_hlsl_cs(text, numthreads, gid, 0, hl_mem, hl_lds)
+        evaluate.run_hlsl_cs(text, numthreads, gid, 0, hl_mem, hl_lds, layout=layout)
         for kind, want_map, got_map in (("mem", isa_mem.w, hl_mem.w), ("lds", isa_lds.w, hl_lds.w)):
             for k in sorted(set(want_map) | set(got_map)):
                 checked += 1
