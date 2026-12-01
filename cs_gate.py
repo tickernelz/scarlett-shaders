@@ -61,15 +61,17 @@ for c in calls:
         psv = psv_numthreads(body, chunks)
         row["fssm_numthreads"] = fssm_threads
         row["psv0_numthreads"] = psv
-        row["fssm_rsrc2"] = "0x%08x" % struct.unpack_from("<I", fssm, 0x138)[0]
         numthreads = tuple(psv) if psv is not None else tuple(fssm_threads)
+        rsrc2 = struct.unpack_from("<I", fssm, 0x138)[0]
+        row["fssm_rsrc2"] = "0x%08x" % rsrc2
         sig = {"in": rpf9_shaders.dxbc_signature(body, b"ISG1"),
-               "out": rpf9_shaders.dxbc_signature(body, b"OSG1"), "numthreads": numthreads}
+               "out": rpf9_shaders.dxbc_signature(body, b"OSG1"), "numthreads": numthreads, "rsrc2": rsrc2}
         code = stages[0]["code"]
         t0 = time.perf_counter()
         lifter, ins = lift.lift_function(code, "cs", sig)
         hlsl = lifter.render()
         row["instructions"] = len(ins)
+        row["layout"] = {"user_sgpr": lifter.user_sgpr, "group_regs": list(lifter.group_regs), "tidig": lifter.tidig}
         row["lift_ms"] = round((time.perf_counter() - t0) * 1000, 3)
         with open(os.path.join(WORK, "cs_%s.hlsl" % sha[:16]), "w") as fh:
             fh.write(hlsl)

@@ -30,7 +30,16 @@
    ],
    "fssm_rsrc2": "0x0000138a",
    "instructions": 33,
-   "lift_ms": 0.557,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6,
+     7
+    ],
+    "tidig": 3
+   },
+   "lift_ms": 0.547,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -53,7 +62,16 @@
    ],
    "fssm_rsrc2": "0x0000138a",
    "instructions": 47,
-   "lift_ms": 0.96,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6,
+     7
+    ],
+    "tidig": 3
+   },
+   "lift_ms": 0.577,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -76,7 +94,16 @@
    ],
    "fssm_rsrc2": "0x0000138a",
    "instructions": 64,
-   "lift_ms": 1.227,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6,
+     7
+    ],
+    "tidig": 3
+   },
+   "lift_ms": 0.74,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -99,7 +126,16 @@
    ],
    "fssm_rsrc2": "0x0000138a",
    "instructions": 79,
-   "lift_ms": 0.921,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6,
+     7
+    ],
+    "tidig": 3
+   },
+   "lift_ms": 0.919,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -122,7 +158,16 @@
    ],
    "fssm_rsrc2": "0x0000138a",
    "instructions": 32,
-   "lift_ms": 0.406,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6,
+     7
+    ],
+    "tidig": 3
+   },
+   "lift_ms": 0.454,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -145,7 +190,16 @@
    ],
    "fssm_rsrc2": "0x0000138a",
    "instructions": 52,
-   "lift_ms": 0.607,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6,
+     7
+    ],
+    "tidig": 3
+   },
+   "lift_ms": 0.634,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -168,7 +222,16 @@
    ],
    "fssm_rsrc2": "0x0000138a",
    "instructions": 78,
-   "lift_ms": 0.86,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6,
+     7
+    ],
+    "tidig": 3
+   },
+   "lift_ms": 1.372,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -191,7 +254,16 @@
    ],
    "fssm_rsrc2": "0x0000138a",
    "instructions": 101,
-   "lift_ms": 1.086,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6,
+     7
+    ],
+    "tidig": 3
+   },
+   "lift_ms": 1.154,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -214,7 +286,16 @@
    ],
    "fssm_rsrc2": "0x0000138a",
    "instructions": 31,
-   "lift_ms": 0.408,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6,
+     7
+    ],
+    "tidig": 3
+   },
+   "lift_ms": 0.431,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -237,7 +318,16 @@
    ],
    "fssm_rsrc2": "0x0000138a",
    "instructions": 57,
-   "lift_ms": 0.678,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6,
+     7
+    ],
+    "tidig": 3
+   },
+   "lift_ms": 0.708,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -260,7 +350,16 @@
    ],
    "fssm_rsrc2": "0x0000138a",
    "instructions": 89,
-   "lift_ms": 0.974,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6,
+     7
+    ],
+    "tidig": 3
+   },
+   "lift_ms": 1.414,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -283,7 +382,16 @@
    ],
    "fssm_rsrc2": "0x0000138a",
    "instructions": 122,
-   "lift_ms": 1.306,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6,
+     7
+    ],
+    "tidig": 3
+   },
+   "lift_ms": 1.821,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -306,7 +414,16 @@
    ],
    "fssm_rsrc2": "0x0000138a",
    "instructions": 29,
-   "lift_ms": 0.445,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6,
+     7
+    ],
+    "tidig": 3
+   },
+   "lift_ms": 0.464,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -329,7 +446,16 @@
    ],
    "fssm_rsrc2": "0x0000138a",
    "instructions": 62,
-   "lift_ms": 0.717,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6,
+     7
+    ],
+    "tidig": 3
+   },
+   "lift_ms": 0.729,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -352,7 +478,16 @@
    ],
    "fssm_rsrc2": "0x0000138a",
    "instructions": 104,
-   "lift_ms": 1.098,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6,
+     7
+    ],
+    "tidig": 3
+   },
+   "lift_ms": 1.345,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -375,7 +510,16 @@
    ],
    "fssm_rsrc2": "0x0000138a",
    "instructions": 141,
-   "lift_ms": 1.564,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6,
+     7
+    ],
+    "tidig": 3
+   },
+   "lift_ms": 1.961,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -398,7 +542,15 @@
    ],
    "fssm_rsrc2": "0x0000098a",
    "instructions": 31,
-   "lift_ms": 0.434,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6
+    ],
+    "tidig": 2
+   },
+   "lift_ms": 0.42,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -421,7 +573,15 @@
    ],
    "fssm_rsrc2": "0x0000098a",
    "instructions": 45,
-   "lift_ms": 0.561,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6
+    ],
+    "tidig": 2
+   },
+   "lift_ms": 0.573,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -444,7 +604,15 @@
    ],
    "fssm_rsrc2": "0x0000098a",
    "instructions": 62,
-   "lift_ms": 0.699,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6
+    ],
+    "tidig": 2
+   },
+   "lift_ms": 0.693,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -467,7 +635,15 @@
    ],
    "fssm_rsrc2": "0x0000098a",
    "instructions": 78,
-   "lift_ms": 1.483,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6
+    ],
+    "tidig": 2
+   },
+   "lift_ms": 0.89,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -490,7 +666,15 @@
    ],
    "fssm_rsrc2": "0x0000098a",
    "instructions": 30,
-   "lift_ms": 0.655,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6
+    ],
+    "tidig": 2
+   },
+   "lift_ms": 0.4,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -513,7 +697,15 @@
    ],
    "fssm_rsrc2": "0x0000098a",
    "instructions": 50,
-   "lift_ms": 14.614,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6
+    ],
+    "tidig": 2
+   },
+   "lift_ms": 0.63,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -536,7 +728,15 @@
    ],
    "fssm_rsrc2": "0x0000098a",
    "instructions": 76,
-   "lift_ms": 0.818,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6
+    ],
+    "tidig": 2
+   },
+   "lift_ms": 0.841,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -559,7 +759,15 @@
    ],
    "fssm_rsrc2": "0x0000098a",
    "instructions": 98,
-   "lift_ms": 1.075,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6
+    ],
+    "tidig": 2
+   },
+   "lift_ms": 1.073,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -582,7 +790,15 @@
    ],
    "fssm_rsrc2": "0x0000098a",
    "instructions": 29,
-   "lift_ms": 0.402,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6
+    ],
+    "tidig": 2
+   },
+   "lift_ms": 0.405,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -605,7 +821,15 @@
    ],
    "fssm_rsrc2": "0x0000098a",
    "instructions": 55,
-   "lift_ms": 0.671,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6
+    ],
+    "tidig": 2
+   },
+   "lift_ms": 0.658,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -628,7 +852,15 @@
    ],
    "fssm_rsrc2": "0x0000098a",
    "instructions": 87,
-   "lift_ms": 0.936,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6
+    ],
+    "tidig": 2
+   },
+   "lift_ms": 0.98,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -651,7 +883,15 @@
    ],
    "fssm_rsrc2": "0x0000098a",
    "instructions": 118,
-   "lift_ms": 1.272,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6
+    ],
+    "tidig": 2
+   },
+   "lift_ms": 1.268,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -674,7 +914,15 @@
    ],
    "fssm_rsrc2": "0x0000098a",
    "instructions": 27,
-   "lift_ms": 0.393,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6
+    ],
+    "tidig": 2
+   },
+   "lift_ms": 0.43,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -697,7 +945,15 @@
    ],
    "fssm_rsrc2": "0x0000098a",
    "instructions": 60,
-   "lift_ms": 0.688,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6
+    ],
+    "tidig": 2
+   },
+   "lift_ms": 0.719,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -720,7 +976,15 @@
    ],
    "fssm_rsrc2": "0x0000098a",
    "instructions": 102,
-   "lift_ms": 1.52,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6
+    ],
+    "tidig": 2
+   },
+   "lift_ms": 1.865,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -743,7 +1007,15 @@
    ],
    "fssm_rsrc2": "0x0000098a",
    "instructions": 138,
-   "lift_ms": 1.983,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6
+    ],
+    "tidig": 2
+   },
+   "lift_ms": 1.519,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -766,7 +1038,15 @@
    ],
    "fssm_rsrc2": "0x0000098a",
    "instructions": 15,
-   "lift_ms": 0.442,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6
+    ],
+    "tidig": 2
+   },
+   "lift_ms": 0.455,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -789,7 +1069,15 @@
    ],
    "fssm_rsrc2": "0x0000098a",
    "instructions": 25,
-   "lift_ms": 0.602,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6
+    ],
+    "tidig": 2
+   },
+   "lift_ms": 0.609,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -812,7 +1100,15 @@
    ],
    "fssm_rsrc2": "0x0000098a",
    "instructions": 49,
-   "lift_ms": 0.99,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6
+    ],
+    "tidig": 2
+   },
+   "lift_ms": 0.991,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -835,7 +1131,15 @@
    ],
    "fssm_rsrc2": "0x0000098a",
    "instructions": 63,
-   "lift_ms": 0.714,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6
+    ],
+    "tidig": 2
+   },
+   "lift_ms": 0.775,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -858,7 +1162,15 @@
    ],
    "fssm_rsrc2": "0x0001098a",
    "instructions": 91,
-   "lift_ms": 0.935,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6
+    ],
+    "tidig": 2
+   },
+   "lift_ms": 1.389,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -881,7 +1193,15 @@
    ],
    "fssm_rsrc2": "0x0001098a",
    "instructions": 94,
-   "lift_ms": 0.991,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6
+    ],
+    "tidig": 2
+   },
+   "lift_ms": 1.015,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -904,7 +1224,15 @@
    ],
    "fssm_rsrc2": "0x0000098a",
    "instructions": 40,
-   "lift_ms": 0.505,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6
+    ],
+    "tidig": 2
+   },
+   "lift_ms": 0.519,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -927,7 +1255,15 @@
    ],
    "fssm_rsrc2": "0x0001098a",
    "instructions": 68,
-   "lift_ms": 0.748,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6
+    ],
+    "tidig": 2
+   },
+   "lift_ms": 0.753,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -950,7 +1286,15 @@
    ],
    "fssm_rsrc2": "0x0001098a",
    "instructions": 71,
-   "lift_ms": 0.782,
+   "layout": {
+    "user_sgpr": 5,
+    "group_regs": [
+     5,
+     6
+    ],
+    "tidig": 2
+   },
+   "lift_ms": 0.788,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -973,7 +1317,15 @@
    ],
    "fssm_rsrc2": "0x0000098c",
    "instructions": 14,
-   "lift_ms": 0.336,
+   "layout": {
+    "user_sgpr": 6,
+    "group_regs": [
+     6,
+     7
+    ],
+    "tidig": 2
+   },
+   "lift_ms": 0.392,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,

@@ -414,56 +414,68 @@ can be read from the instruction stream alone.
 The 42 shaders the runtime hands to `CreateComputePipelineStateX` during Game Init (dumped by ZHA-8624, all of
 them `im:` records in `shaders.rpf`, sha256-identical to the dump) now lift end to end.
 
-- **Measured.** `python3 cs_gate.py <dump dir> <shaders.rpf> <workdir> <out.json>` over the 42 (numthreads from
-  PSV0, FSSM+0x13C agrees 42/42; 35 at [8,8,1], 7 at [16,16,1]): dxc+dxv valid 42/42, workgroup-equivalent 42/42
-  (`evidence/zha8633/cs_gate.json`, 512..11,904 words compared per shader over two group ids). The unmodified
-  ZHA-8624 driver (`artifacts/zha8624/cs_lift_driver.py`, same dump and rpf) reports the same two numbers
-  (`cs.lifter` {n 42, dxc_valid 42, equivalent_of_valid 42}); it passes no numthreads in the signature, so for the
-  seven [16,16,1] shaders that driver models an [8,8,1] group and only cs_gate covers all 256 threads.
-  Regression gates are byte-identical to before the change: `parity_gate.py --stride 66` 404/404 and 403/403,
-  `measure.py --count 100` 24/100 compiled, 24/24 equivalent, same unsupported reasons
-  (`evidence/zha8633/parity.json`, `evidence/zha8633/m100.json`).
-- **Entry model (from disassembly, not from docs).** All 42 begin with `s_mov s2, s5; s_mov s5, 0`, then compute
-  `v4 = (s2 << 3) + v0` / `v5 = (s6 << 3) + v1` (shift 4 for the 16-wide groups) and `v2 = cvt(s7)`. So
-  v0..v2 are the thread id inside the group and s5/s6/s7 are the group id; the `[numthreads]` entry binds
-  v0..v2 to `SV_GroupThreadID` and s5..s7 to `SV_GroupID`, every other sgpr keeps the `_rc(key, n)` seed of
-  section 2. The same prologue shows `s[4:5]` is a descriptor pointer whose high word the shader zeroes itself,
-  so descriptor addresses live in the low 4 GiB of the synthetic space.
+- **Measured.** `python3 cs_gate.py <compute dump dir> <shaders.rpf> <workdir> <out.json>` over the 42 (numthreads
+  from PSV0, FSSM+0x13C agrees 42/42; 35 at [8,8,1], 7 at [16,16,1]): dxc+dxv valid 42/42, workgroup-equivalent
+  42/42, 512..11,904 words compared per shader over two group ids (`evidence/zha8633/cs_gate.json`). The ZHA-8624
+  driver (`artifacts/zha8624/cs_lift_driver.py`) no longer lifts compute: it hands the lifter only ISG1/OSG1, and
+  the input layout now comes from the compute descriptor, so it reports `unsupported cs_rsrc2_missing` 42/42. That
+  is deliberate: the descriptor is the only source of truth for the layout, and guessing it for a driver that does
+  not pass it is what ZHA-8649 rejected. cs_gate.py is the gate command.
+  Regression gates unchanged: `parity_gate --stride 66` 404/404 and 403/403, `measure --count 100` 24/100 compiled
+  and 24/24 equivalent with the same unsupported reasons, `vectors.py` exit 0 (`evidence/zha8633/`).
+- **Input layout from COMPUTE_PGM_RSRC2** (FSSM+0x138), not from the disassembly of one prologue. Measured against
+  all four descriptor values in the set (`0x098a`, `0x098c`, `0x1098a`, `0x138a`) and against the registers each
+  shader actually reads: user_sgpr = `(rsrc2 >> 1) & 0x1F`, TGID x/y/z enables at bits 7/8/9, TIDIG_COMP_CNT at
+  bits 11..12 (component count minus one), LDS size in 64-dword units at bits 15..23. The group id SGPRs start at
+  `user_sgpr` and take the next slots in x, y, z order for the enabled dimensions only; the thread id VGPRs are
+  v0..v(TIDIG_COMP_CNT). So the 16 array shaders (`0x138a`, 5 user SGPRs, xyz, 3 components) read s5/s6/s7 and
+  v0..v2, the 21 two-dimensional mipmap shaders (`0x098a`, 5 users, xy, 2 components) read s5/s6 and v0/v1, the
+  four double-downsample shaders (`0x1098a`, 5 users, xy, 2 components, LDS 512 B) read s6/s7 in their prologue
+  after copying s6 to s2, and `CS_UIOverlayAlphaCompensation` (`0x098c`, **6** users, xy, 2 components) reads s6/s7
+  with s5 a user constant. An earlier revision hardcoded s5..s7 for all 42; the negative control is that shader:
+  its lift now declares `uint s5 = _rc(0u, 5u); uint s6 = gid.x; uint s7 = gid.y; uint v2 = 0u;`, which is what
+  its disassembly uses, and equivalence still passes because the reference applies the same descriptor
+  (`evidence/zha8633/nc_ui_overlay_alpha.hlsl`).
+  The same prologue shows `s[4:5]` is a descriptor pointer whose high word the shader zeroes itself, so descriptor
+  addresses live in the low 4 GiB of the synthetic space.
 - **Images.** dim 5 (`SQ_RSRC_IMG_2D_ARRAY`) takes a third address register as the slice; the address formula is
   `base + ((((slice * height + y) * width + x) << 4) + (c << 2))`. The slice is a float register in the source,
   so it goes through `img_int(f(v))` for sampling and through the raw integer for stores. `image_store` writes raw
-  dwords into a `RWByteAddressBuffer` at register(u0); every write is by full dwords, no UNORM/sRGB conversion
-  is modelled, because the model does not decode formats. Reads after a store in the same shader see the store,
+  dwords into a `RWByteAddressBuffer` at register(u0); every write is by full dwords, and no UNORM/sRGB conversion
+  is modelled because the model does not decode formats. Reads after a store in the same shader see the store,
   because `Mem` is a real word array with the section-14 `mem_word` formula as the untouched value.
 - **LDS.** `ds_write_b32`, `ds_read_b32`, `ds_read2_b32` and `s_barrier` lower to a 4 Ki dword `groupshared`
-  array; ds offsets are bytes, ds_read2 offsets are dwords (the pair 16, 17 in `CS_DepthDoubleDownsample*` is
-  only a 2x2 box in dword units, and llvm-mc accepts the non-4-aligned 17). The decoder's `ds` field layout was
-  wrong (vdst from a mid-word byte, both offsets from the second dword); the layout now matches llvm-mc
+  array; ds offsets are bytes, ds_read2 offsets are dwords (the pair 16, 17 in `CS_DepthDoubleDownsample*` is only
+  a 2x2 box in dword units, and llvm-mc accepts the non-4-aligned 17). The decoder's `ds` field layout was wrong
+  (vdst from a mid-word byte, both offsets from the second dword); the layout now matches llvm-mc
   `-show-encoding` on gfx1030 word for word (`offset0 = w0[7:0]`, `offset1 = w0[15:8]`, `gds = w0[16]`,
   `addr = w1[7:0]`, `data0 = w1[15:8]`, `data1 = w1[23:16]`, `vdst = w1[31:24]`). Parity needs no operand
   comparison for `ds` (name only), which is why the wrong layout survived until here.
 - **Cross-lane ops.** `ds_swizzle_b32` and `v_readlane_b32` are lane permutations of the value in the address
   register (LLVM's `__shfl_xor` lowering); both are lowered through a groupshared scratch round trip with two
-  barriers (`_sput`, barrier, `_sget`, barrier), so every lane reads the value each peer held before the
-  operation. The BITMASK_PERM pattern decodes as
-  `((lane & and) | or) ^ xor` with and = imm[4:0], or = imm[9:5], xor = imm[14:10], verified by assembling
-  `swizzle(BITMASK_PERM, "0pppi")` and `"1pppi"` with llvm-mc and reading the immediate back. Only the patterns
-  measured in the 42 are exercised (all of them XOR permutations: SWAP 1/2/8/16, "pippi", "ippip").
-  `v_readlane_b32` writes an SGPR and takes a literal lane; the Mipmap4 shaders read lanes 0, 4, 32 and 36,
-  which needs a 64-lane wave, so the model treats the whole [8,8,1] group as one wave64. **The wave size and the
-  s5..s7 group-id placement are not proven on hardware**: the CPU model cannot discriminate them, so the stage-2
-  GPU readback (section 6) is the arbiter for both.
-- **Exec masks.** `v_cmpx_*` in a compute shader lowers to `if (!(cond)) { return; }`, and the following
-  `s_cbranch_execz` is then never taken, which is what `branch_taken` reports. An inactive lane does not touch
-  registers or memory, so returning models it exactly; the barriers in these shaders sit before the guard.
+  barriers (`_sput`, barrier, `_sget`, barrier), so every lane reads the value each peer held before the operation.
+  The BITMASK_PERM pattern decodes as `((lane & and) | or) ^ xor` with and = imm[4:0], or = imm[9:5],
+  xor = imm[14:10], verified by assembling `swizzle(BITMASK_PERM, "0pppi")` and `"1pppi"` with llvm-mc and reading
+  the immediate back; only the XOR permutations measured in the 42 are modelled (SWAP 1/2/8/16, "pippi", "ippip"),
+  and QDMode (imm bit 15) is refused. `v_readlane_b32` writes an SGPR and takes a literal lane; the Mipmap4 shaders
+  read lanes 0, 4, 32 and 36, which needs a 64-lane wave, so the model treats a whole [8,8,1] group as one wave64.
+  **Wave size is the one input assumption the CPU model cannot test** (the reference and the lift share it), so
+  the stage-2 GPU readback (section 6) is the arbiter.
+- **Exec masks.** `v_cmpx_*` writes only EXEC on GFX10 (llvm-mc rejects an explicit vcc destination), and in a
+  compute shader it lowers to `if (!(cond)) { return; }`; the following `s_cbranch_execz` is then never taken,
+  which is what `branch_taken` reports. An inactive lane touches neither registers nor memory, so returning models
+  it exactly. A barrier, swizzle, readlane or second `v_cmpx` after such a return would be a divergent barrier, so
+  the lifter refuses those instead of emitting code the model cannot back.
 - **Workgroup equivalence.** `evaluate.cs_workgroup` runs every thread of the group in segments split at
-  `s_barrier`, `ds_swizzle_b32` and `v_readlane_b32`, then compares every written UAV word and every groupshared
-  word between the ISA reference and the lifted HLSL, with the section-2 comparison rule.
-- **Defects fixed on the way.** The lifter's vop3 `v_cndmask_b32` template carried `%a`/`%%b`/`%c` markers that
+  `s_barrier`, `ds_swizzle_b32` and `v_readlane_b32`, requires all live threads to stop at the same point, and
+  compares every written UAV word and every groupshared word between the ISA reference and the lifted HLSL, with
+  the section-2 comparison rule. `run_hlsl_cs` splits the same segments in the lifted text and refuses a barrier
+  nested inside control flow.
+- **Defects fixed on the way.** The lifter's vop3 `v_cndmask_b32` template carried `%a`/`%b`/`%c` markers that
   `subst` never consumed, so it emitted invalid HLSL whenever it was reached; the ISA reference had no vop3
   `v_cndmask_b32` and dropped the `vcc_lo` argument of the vop2 form; `v_nop` was unsupported in the ISA
   reference; `s_waitcnt_vscnt` was unsupported in both.
-- **Source hashes at measurement time (2026-12-02, sha256 16 digits):** amdgcn.py 77232ae800b29575,
-  corpus_census.py b3d7008cb7f5c40d, cs_gate.py d0dbf55568be4aa7, evaluate.py 6817b15dcb0804a4,
-  exe_dxbc.py b585208d0e4c51db, lift.py 86015e99f5e5de40, measure.py 141eb9a5912a9934,
-  parity_gate.py 816750fba5b69952, rpf9_shaders.py 7cc8b98a3406aafc, vectors.py f2905695b2299ba5.
+- **Source hashes at measurement time (2026-12-02, sha256 16 digits):** amdgcn.py 77232ae800b29575, corpus_census.py
+  b3d7008cb7f5c40d, cs_gate.py 930e67f2a7d7986a, evaluate.py 9ffeee55c40259c6, exe_dxbc.py b585208d0e4c51db, lift.py
+  6ca8819f06455dc9, measure.py c67164fef3e331d5, parity_gate.py 816750fba5b69952, rpf9_shaders.py 7cc8b98a3406aafc,
+  vectors.py f2905695b2299ba5.

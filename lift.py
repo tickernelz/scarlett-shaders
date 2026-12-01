@@ -295,6 +295,17 @@ uint img_gather3(uint base, uint w, uint h, uint z, float s, float t, uint c, ui
 }
 """
 
+def cs_layout(rsrc2):
+    if rsrc2 is None:
+        raise Unsupported("cs_rsrc2_missing", 0)
+    user = (rsrc2 >> 1) & 0x1F
+    tgid = []
+    for bit in (7, 8, 9):
+        if (rsrc2 >> bit) & 1:
+            tgid.append(user + len(tgid))
+    return user, tuple(tgid), ((rsrc2 >> 11) & 3) + 1
+
+
 class Lifter(object):
     def __init__(self, stage, sig=None):
         self.stage = stage
@@ -328,8 +339,9 @@ class Lifter(object):
         self.block_of = {}
         self.interp_attrs = set()
         self.key = "vid" if stage in ("vs", "ms") else "0u"
+        self.cs_returned = False
         self.numthreads = tuple(self.sig.get("numthreads") or (8, 8, 1))
-        self.group_regs = (5, 6, 7) if stage == "cs" else ()
+        self.user_sgpr, self.group_regs, self.tidig = cs_layout(self.sig.get("rsrc2")) if stage == "cs" else (0, (), 0)
 
     def v(self, index):
         if index not in self.defined:
@@ -697,11 +709,13 @@ class Lifter(object):
             if name.startswith("v_cmpx"):
                 if self.stage != "cs":
                     raise Unsupported(name, ins.offset)
+                if self.cs_returned:
+                    raise Unsupported("cs_cmpx_after_return", ins.offset)
                 cond = self.subst(self.template(CMP, name.replace("v_cmpx_", "v_cmp_", 1))[0], {"a": self.operand(f["src0"]), "b": self.operand(f["src1"])})
-                self.body.append("    vcc_lo = (%s) ? 0xFFFFFFFFu : 0u;" % cond)
                 self.body.append("    if (!(%s)) {" % cond)
                 self.body.append("        return;")
                 self.body.append("    }")
+                self.cs_returned = True
                 return
             cond = self.subst(self.template(CMP, name)[0], {"a": self.operand(f["src0"]), "b": self.operand(f["src1"])})
             self.body.append("    vcc_lo = (%s) ? 0xFFFFFFFFu : 0u;" % cond)
@@ -757,6 +771,8 @@ class Lifter(object):
                 if name == "s_endpgm" and self.mode == "blocks":
                     self.body.append("break;")
                 elif name == "s_barrier" and self.stage == "cs":
+                    if self.cs_returned:
+                        raise Unsupported("cs_barrier_after_return", ins.offset)
                     self.body.append("    _bar();")
                 return
             raise Unsupported(name, ins.offset)
@@ -949,6 +965,8 @@ class Lifter(object):
         raise Unsupported("%s_%s" % (ins.format, n), ins.offset)
 
     def lane_index(self):
+        if self.numthreads[2] != 1:
+            raise Unsupported("cs_lane_index_3d", self.offset)
         self.temps += 1
         lin = "k%d" % self.temps
         self.body.append("    uint %s = (tid.y * %du) + tid.x;" % (lin, self.numthreads[0]))
@@ -956,7 +974,11 @@ class Lifter(object):
 
     def swizzle(self, ins):
         f = ins.fields
+        if self.cs_returned:
+            raise Unsupported("cs_swizzle_after_return", ins.offset)
         imm = f["offset0"] | (f["offset1"] << 8)
+        if imm & 0x8000:
+            raise Unsupported("ds_swizzle_qdmode", ins.offset)
         and_mask = imm & 0x1F
         or_mask = (imm >> 5) & 0x1F
         xor_mask = (imm >> 10) & 0x1F
@@ -973,6 +995,8 @@ class Lifter(object):
 
     def readlane(self, ins):
         f = ins.fields
+        if self.cs_returned:
+            raise Unsupported("cs_readlane_after_return", ins.offset)
         lin = self.lane_index()
         self.body.append("    _sput(%s, %s);" % (lin, self.operand(f["src0"])))
         self.body.append("    _bar();")
@@ -1035,8 +1059,12 @@ class Lifter(object):
             lines.append("    uint v%d = 0u;" % idx)
         if cs:
             for idx in (0, 1, 2):
-                if idx in self.defined or idx in self.read_unwritten:
+                if idx not in self.defined and idx not in self.read_unwritten:
+                    continue
+                if idx < self.tidig:
                     lines.append("    uint v%d = tid.%s;" % (idx, "xyz"[idx]))
+                else:
+                    lines.append("    uint v%d = 0u;" % idx)
         for idx in sorted(used_s):
             if cs and idx in self.group_regs:
                 lines.append("    uint s%d = gid.%s;" % (idx, "xyz"[self.group_regs.index(idx)]))
