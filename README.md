@@ -52,6 +52,9 @@ not a converter that pretends.
 - The meaning of the entry table, the 128-bit value before `XBCH`, `w` in the closing frame, the last 4 B of the 12 B tail (the
   first 8 B are the shader pack key), the 8 B prologue, the name hash algorithm, the shader pack graphics entries and packet/meta
   fields other than numthreads/RSRC1/RSRC2, the 160 B trailer content: conjecture, not proof.
+- The 170,812 B between the last shader record and the first shader pack stream (108,437 non-zero bytes) are not explained.
+  `shader_pack.py` starts at the first `78 da` after the last record (the gap holds none) and accepts it only with the pack
+  magic and a header whose sizes add up to the inflated bytes. The summary reports both gap counts.
 - The blob header (record grouping) only has two observed shapes; its field offsets are not proven.
   The extractor does not need them.
 - Detection limit: a record whose 4-byte magic is removed entirely is not detected by `scan`/`verify` (the magic is the only

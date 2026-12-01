@@ -24,12 +24,15 @@ KEY_LEN = 8
 PACKET_NUMTHREADS = 0x0C
 PACKET_RSRC1 = 0x14
 PACKET_RSRC2 = 0x18
+PACKET_LEN = 0x1C
 FSSM_RSRC2 = 0x138
 FSSM_NUMTHREADS = 0x13C
+FSSM_MIN_LEN = FSSM_NUMTHREADS + 12
 PSV0_NUMTHREADS = 4 + 36
 PSV0_INFO_WITH_NUMTHREADS = 48
 COMPUTE_KIND = 5
 CS_NAME = re.compile(rb"(^|:)CS_")
+SHA256_HEX = re.compile(r"[0-9a-f]{64}")
 RSRC2_FIELDS = (("SCRATCH_EN", 0, 1), ("USER_SGPR", 1, 5), ("TRAP_PRESENT", 6, 1), ("TGID_X_EN", 7, 1),
                 ("TGID_Y_EN", 8, 1), ("TGID_Z_EN", 9, 1), ("TG_SIZE_EN", 10, 1), ("TIDIG_COMP_CNT", 11, 2),
                 ("EXCP_EN_MSB", 13, 2), ("LDS_SIZE", 15, 9), ("EXCP_EN", 24, 7))
@@ -54,7 +57,10 @@ def inflate_stream(mm, pos, end):
         if fed >= end:
             raise PackError("zlib stream at 0x%x runs past the end of the file" % pos)
         step = min(FEED, end - fed)
-        out.append(d.decompress(mm[fed:fed + step]))
+        try:
+            out.append(d.decompress(mm[fed:fed + step]))
+        except zlib.error as e:
+            raise PackError("zlib stream at 0x%x is corrupt: %s" % (pos, e))
         fed += step
     return b"".join(out), fed - len(d.unused_data)
 
@@ -68,9 +74,14 @@ def parse_header(data):
     if len(data) < HEADER_LEN or data[:4] != MAGIC:
         raise PackError("no shader pack magic %r at the first zlib stream" % MAGIC)
     graphics, compute, blobs, programs, blob_bytes, program_bytes = struct.unpack_from("<6I", data, 0x50)
+    try:
+        driver_build = data[0x04:0x24].split(b"\0")[0].decode("ascii")
+        compiler = data[0x24:0x48].split(b"\0")[0].decode("ascii")
+    except UnicodeDecodeError:
+        raise PackError("shader pack header strings are not ASCII")
     return {
-        "driver_build": data[0x04:0x24].split(b"\0")[0].decode("ascii"),
-        "compiler": data[0x24:0x48].split(b"\0")[0].decode("ascii"),
+        "driver_build": driver_build,
+        "compiler": compiler,
         "fingerprint": "0x%016x" % struct.unpack_from("<Q", data, 0x48)[0],
         "graphics": graphics, "compute": compute, "blobs": blobs, "programs": programs,
         "blob_bytes": blob_bytes, "program_bytes": program_bytes,
@@ -144,6 +155,8 @@ class Pack:
 
 
 def packet_fields(packet):
+    if len(packet) < PACKET_LEN:
+        raise PackError("packet blob is %d B, shorter than 0x%x" % (len(packet), PACKET_LEN))
     return {"numthreads": list(struct.unpack_from("<3H", packet, PACKET_NUMTHREADS)),
             "rsrc1": struct.unpack_from("<I", packet, PACKET_RSRC1)[0],
             "rsrc2": struct.unpack_from("<I", packet, PACKET_RSRC2)[0]}
@@ -167,7 +180,7 @@ def psv0_numthreads(body):
     for fourcc, off, size in rpf9_shaders.dxbc_chunks(body):
         if fourcc == b"PSV0":
             data = body[off + 8:off + 8 + size]
-            if struct.unpack_from("<I", data, 0)[0] >= PSV0_INFO_WITH_NUMTHREADS:
+            if len(data) >= PSV0_NUMTHREADS + 12 and struct.unpack_from("<I", data, 0)[0] >= PSV0_INFO_WITH_NUMTHREADS:
                 return list(struct.unpack_from("<3I", data, PSV0_NUMTHREADS))
     return None
 
@@ -200,6 +213,8 @@ def join(mm, records, pack):
             continue
         stats["compute_records_in_pack"] += 1
         joined.add(entry.index)
+        if not stages or len(stages[0]["fssm"]) < FSSM_MIN_LEN:
+            raise PackError("compute record %s at 0x%x has no FSSM of 0x%x B" % (name.decode("latin1"), start, FSSM_MIN_LEN))
         fssm = stages[0]["fssm"]
         rsrc2, nx, ny, nz = struct.unpack_from("<IIII", fssm, FSSM_RSRC2)
         pk = packet_fields(pack.blob(entry.packet))
@@ -233,20 +248,69 @@ def spans(values):
     return ",".join("%d" % a if a == b else "%d..%d" % (a, b) for a, b in out)
 
 
+def dump_shas(path, name):
+    out = []
+    with open(os.path.join(path, name)) as fp:
+        for n, line in enumerate(fp, 1):
+            cols = line.rstrip("\n").split("\t")
+            if len(cols) < 3 or not SHA256_HEX.fullmatch(cols[2]):
+                raise PackError("run dump %s line %d: column 3 is not a sha256" % (name, n))
+            out.append(cols[2])
+    return out
+
+
 def read_run_dump(path, pack, rows):
     by_sha = {r["dxbc_sha256"]: r for r in rows}
-    cs = [line.split("\t")[2] for line in open(os.path.join(path, "calls.tsv"))]
-    ds = [line.split("\t")[2] for line in open(os.path.join(path, "deserialize67.tsv"))]
+    cs = dump_shas(path, "calls.tsv")
+    ds = dump_shas(path, "deserialize67.tsv")
     indices = [by_sha[s]["pack_index"] if s in by_sha else None for s in cs]
-    programs = {pack.program(e.program): e.index for e in pack.compute}
+    programs = collections.defaultdict(list)
+    for e in pack.compute:
+        programs[pack.program(e.program)].append(e.index)
     ds_indices = []
+    ambiguous = 0
     for sha in ds:
         code = open(os.path.join(path, "ds67-%s.code" % sha), "rb").read()
-        ds_indices.append(programs.get(code))
+        hits = programs.get(code, [])
+        ambiguous += len(hits) > 1
+        ds_indices.append(hits[0] if len(hits) == 1 else None)
     return {"create_calls": len(cs), "create_in_pack": sum(i is not None for i in indices),
             "create_pack_indices": spans(i for i in indices if i is not None),
-            "deserialize_calls": len(ds), "deserialize_code_equal_to_pack_program": sum(i is not None for i in ds_indices),
+            "deserialize_calls": len(ds), "deserialize_code_equal_to_one_pack_program": sum(i is not None for i in ds_indices),
+            "deserialize_code_shared_by_several_entries": ambiguous,
             "deserialize_pack_indices": spans(i for i in ds_indices if i is not None)}
+
+
+def run(args):
+    with open(args.rpf, "rb") as fp:
+        if os.fstat(fp.fileno()).st_size == 0:
+            raise PackError("%s is empty" % args.rpf)
+        mm = mmap.mmap(fp.fileno(), 0, access=mmap.ACCESS_READ)
+        records = rpf9_shaders.scan(mm)
+        if not records:
+            raise PackError("no shader records, so no pack tail")
+        records_end = max(r[3] + r[4] for r in records)
+        data, where = read_pack(mm, records_end)
+        gap = mm[records_end:where["first_stream"]]
+        pack = Pack(data)
+        rows, stats, rsrc2_diff, rsrc2_changed, pack_only = join(mm, records, pack)
+    summary = {
+        "records_end": "0x%x" % records_end, "first_stream": "0x%x" % where["first_stream"],
+        "gap_before_pack_bytes": len(gap), "gap_before_pack_nonzero_bytes": len(gap) - gap.count(0),
+        "pack_end": "0x%x" % where["end"], "streams": where["streams"], "inflated_bytes": len(data),
+        "inflated_sha256": hashlib.sha256(data).hexdigest(), "header": pack.header,
+        "join": dict(stats), "rsrc2_packet_vs_fssm_differences": rsrc2_diff.most_common(),
+        "rsrc2_fields_changed": dict(rsrc2_changed),
+        "compute_entries_sharing_program_bytes": len(pack.compute) - len({pack.program(e.program) for e in pack.compute}),
+        "pack_only": [{"index": e.index, "key": e.key.hex(), "program_bytes": len(pack.program(e.program)),
+                       **hex_packet(packet_fields(pack.blob(e.packet)))} for e in pack_only],
+    }
+    if args.dump:
+        summary["run"] = read_run_dump(args.dump, pack, rows)
+    if args.out:
+        with open(args.out, "w") as fp:
+            json.dump({"summary": summary, "compute": rows}, fp, indent=1)
+    return summary
 
 
 def main():
@@ -256,32 +320,11 @@ def main():
     ap.add_argument("--out", help="write the per-record join as JSON")
     args = ap.parse_args()
     try:
-        with open(args.rpf, "rb") as fp:
-            mm = mmap.mmap(fp.fileno(), 0, access=mmap.ACCESS_READ)
-            records = rpf9_shaders.scan(mm)
-            records_end = max(r[3] + r[4] for r in records)
-            data, where = read_pack(mm, records_end)
-            pack = Pack(data)
-            rows, stats, rsrc2_diff, rsrc2_changed, pack_only = join(mm, records, pack)
-    except (OSError, rpf9_shaders.Rpf9Error, PackError) as e:
+        summary = run(args)
+    except (rpf9_shaders.Rpf9Error, PackError) as e:
         fail(str(e))
-    summary = {
-        "records_end": "0x%x" % records_end, "first_stream": "0x%x" % where["first_stream"],
-        "pack_end": "0x%x" % where["end"], "streams": where["streams"], "inflated_bytes": len(data),
-        "inflated_sha256": hashlib.sha256(data).hexdigest(), "header": pack.header,
-        "join": dict(stats), "rsrc2_packet_vs_fssm_differences": rsrc2_diff.most_common(),
-        "rsrc2_fields_changed": dict(rsrc2_changed),
-        "pack_only": [{"index": e.index, "key": e.key.hex(), "program_bytes": len(pack.program(e.program)),
-                       **hex_packet(packet_fields(pack.blob(e.packet)))} for e in pack_only],
-    }
-    if args.dump:
-        try:
-            summary["run"] = read_run_dump(args.dump, pack, rows)
-        except (OSError, IndexError) as e:
-            fail("run dump %s: %s" % (args.dump, e))
-    if args.out:
-        with open(args.out, "w") as fp:
-            json.dump({"summary": summary, "compute": rows}, fp, indent=1)
+    except (OSError, ValueError, struct.error, zlib.error) as e:
+        fail("%s: %s" % (type(e).__name__, e))
     print(json.dumps(summary, indent=1))
     return 0
 
