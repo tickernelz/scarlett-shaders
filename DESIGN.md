@@ -85,7 +85,7 @@ signature can't be translated offline" - proven again here: 47/100 MS records of
 
 ## 2. Evidence step 2 - our lifter baseline: TWO numbers
 
-`python3 measure.py shaders.rpf --count 100 --lanes 16` (heavy). Re-measured 2026-12-01 from the code on disk after the ZHA-8542
+`python3 measure.py shaders.rpf --count 100 --lanes 16` (heavy). Re-measured 2026-12-01 from the code on disk after the in-exe container
 rounds (buffer model, scalar branches, interpolants); the control-flow plan now runs before the per-instruction lift, so a record
 with a loop reports `branch_target`/`branch_overlap` instead of the opcode it would have failed on later.
 
@@ -97,7 +97,7 @@ with a loop reports `branch_target`/`branch_overlap` instead of the opcode it wo
 | lifter unsupported (Unsupported, reason recorded) | 76 |
 | lifter_error | 0 |
 | rejected by DXC / rejected by dxv | 0 / 0 |
-| unsupported reasons (opcode, count), after the ZHA-8560 scalar round | v_mbcnt_lo_u32_b32 x27, v_readfirstlane_b32 x20, mubuf_idxen x14, v_cmpx_eq_u32 x7, s_swappc_b64 x6, exp_pos1_needs_OSG1 x1, s_bfm_b64 x1, s_addk_i32 x1 |
+| unsupported reasons (opcode, count), after the scalar round | v_mbcnt_lo_u32_b32 x27, v_readfirstlane_b32 x20, mubuf_idxen x14, v_cmpx_eq_u32 x7, s_swappc_b64 x6, exp_pos1_needs_OSG1 x1, s_bfm_b64 x1, s_addk_i32 x1 |
 
 The lift time per record is not reported as a metric: on this shared box it moved between 0.7 and 1.8 ms with the load average; the raw
 JSON summary printed by `parity_gate.py --out` holds the run that was measured.
@@ -110,7 +110,7 @@ Two comparison rules, both stated because they weaken the word "identical":
   value and no hardware guarantee makes it portable (`same_bits` in `evaluate.py`). NaN against a number still fails.
 - **`mad`/`fma` round once.** HLSL `mad` may be fused or not; the evaluator and the ISA reference both compute `a * b + c` exactly
   (rational) and round once, which is what the AMD GPU does for `v_fma_f32`/`v_fmac_f32`. Evaluating them as two float roundings
-  differed from the reference by one ULP on `VS_ShadowRevealDenoising` (ZHA-8560 round 2).
+  differed from the reference by one ULP on `VS_ShadowRevealDenoising` (scalar round 2).
 
 **Input domain** (`lane_regs`): lanes 0..7 vid = lane (the original inputs); lanes 8..23 vid and v1..v7 = deterministic edge/random values
 (0x100, 0x10000, 0xFFFFFFFF, 0x7F800000, 0x3F800000, 0x80000000, 1, 0x00FF00FF, 0x7F7FFFFF, 0x0000FFFF, 0xFF, 0xFF000000, 0x12345678,
@@ -168,8 +168,8 @@ bitcast alone neutralised -> mismatch=0 (the CPU evaluator cannot tell a float f
 | path | compiles | equivalent (CPU evaluator) | not measured |
 |---|---|---|---|
 | our lifter (stage 1), corpus records | 24/100 | 24/24 of the compiled ones, 16 lanes | GPU readback (stage 2); evaluator coverage see section 2 |
-| our lifter (stage 1), the 10 in-exe DXBC containers | 10/10 | 10/10, 16 lanes (`evidence/zha8542/`) | GPU readback (stage 2) |
-| our lifter, corpus PS sample (`--stage PS --count 100`) | 1/100 | 1/1 | 99 unsupported: 81 `v_interp_p1_f32`, 10 `image_load`, 4 `v_pack_b32_f16`, 2 `v_cmpx_lt_f32`, 1 `buffer_store_dword`, 1 `vop3_modifier` (after the ZHA-8560 rounds no control-flow, `s_mov_b64`, span, mask or `s_load_*` stop is left) |
+| our lifter (stage 1), the 10 in-exe DXBC containers | 10/10 | 10/10, 16 lanes (`evidence/exe-dxbc/`) | GPU readback (stage 2) |
+| our lifter, corpus PS sample (`--stage PS --count 100`) | 1/100 | 1/1 | 99 unsupported: 81 `v_interp_p1_f32`, 10 `image_load`, 4 `v_pack_b32_f16`, 2 `v_cmpx_lt_f32`, 1 `buffer_store_dword`, 1 `vop3_modifier` (after the control-flow and scalar rounds no control-flow, `s_mov_b64`, span, mask or `s_load_*` stop is left) |
 | TuxBox @f7afdd1 (without root sig) | 53/100 | not measured | GPU readback; MS with root sig |
 
 ## 5. Interface for M2 (`d3d12_xs`) - design it, do not hard-code it
@@ -234,17 +234,17 @@ GPU budget (module rule): one probe run <= 60 s, at most 3 runs per design. The 
   -> sha256 731f19927854793491f1fe4f0dc54e4235e81f14f7a363a53821ef2ebe9aee07 (== `evidence/shaders_m8/record0_lifted.hlsl`, cmp identical);
   `dxc -T vs_6_0` -> DXIL 6a48256fccb2593d..., `dxv` -> Validation succeeded.
 - A bug the director found and that is fixed: `render()` once gave `pos0` the semantic `SEM_POS0` (lift.py before the patch); now `pos0 -> SV_Position` always.
-- Re-measured from the code on disk (2026-12-01, after the ZHA-8560 rounds): 24/100 compiles, 24/24 equivalent (CPU evaluator), 76 unsupported,
+- Re-measured from the code on disk (2026-12-01, after the control-flow and scalar rounds): 24/100 compiles, 24/24 equivalent (CPU evaluator), 76 unsupported,
   0 lifter_error, 0 dxc_error, 0 dxv_reject; parity gate stride 66: 404/404 and 403/403 identical; corpus census 26,503 records / 26,698
-  stages / 44,407,042 instructions, 0 stages whose last instruction is not `s_endpgm` (evidence/zha8560/). In-exe containers: 10/10 and 10/10.
+  stages / 44,407,042 instructions, 0 stages whose last instruction is not `s_endpgm` (evidence/ps-corpus/). In-exe containers: 10/10 and 10/10.
 - Toolchain: `<repo>/tools/dxc/` (toolchain is not part of the repository) (DXC v1.9.2609; tar sha256 96faadc7f5c2..., `bin/dxc` 3dfc856b7629..., `bin/dxv` 33778294d671...,
   `libdxcompiler.so` d40e4a7b3b46..., `libdxil.so` 730b31420ea0...); `measure.py` uses it by default (`DXC_DIR` overrides).
-- Source hashes at measurement time (2026-12-01, ZHA-8560 rounds 1-2, sha256 16 digits): amdgcn.py 2004b64f97e3a95e, corpus_census.py b3d7008cb7f5c40d, evaluate.py 3e73cfccb713d5f6, exe_dxbc.py b585208d0e4c51db, lift.py 4e0dab93bc8eeeed, measure.py 6a03b0985d3bd0a3, parity_gate.py 816750fba5b69952, rpf9_shaders.py 548c81bf637bb965, vectors.py b4a733ad79e530b6
+- Source hashes at measurement time (2026-12-01, after the control-flow and scalar rounds, sha256 16 digits): amdgcn.py 2004b64f97e3a95e, corpus_census.py b3d7008cb7f5c40d, evaluate.py 3e73cfccb713d5f6, exe_dxbc.py b585208d0e4c51db, lift.py 4e0dab93bc8eeeed, measure.py 6a03b0985d3bd0a3, parity_gate.py 816750fba5b69952, rpf9_shaders.py 548c81bf637bb965, vectors.py b4a733ad79e530b6
 
-## 9. In-exe DXBC containers: buffer model, scalar branches, interpolants (ZHA-8542)
+## 9. In-exe DXBC containers: buffer model, scalar branches, interpolants
 
 The title executable carries 10 DXBC containers (`evidence/exe_dxbc/`): one VS and nine PS. The lifter now lifts all ten;
-`evidence/zha8542/rounds.md` holds the per-round numbers and raw summary blocks, and `python3 exe_dxbc.py <exe> --workdir <dir>
+`evidence/exe-dxbc/rounds.md` holds the per-round numbers and raw summary blocks, and `python3 exe_dxbc.py <exe> --workdir <dir>
 --out <json> --lanes 16` reproduces them (10/10 compiles, 10/10 equivalent).
 
 Facts the model is built on, each measured or read from a permissive source (no code copied):
@@ -275,10 +275,10 @@ Model limits (deliberate, not silent):
   rasteriser's interpolation across a primitive.
 - The PS output type is `float4` whatever the OSG1 component type says; the model compares 32-bit words.
 
-## 11. Control flow as blocks, `s_mov_b64`, multi-exit code sections (ZHA-8560)
+## 11. Control flow as blocks, `s_mov_b64`, multi-exit code sections
 
 Three classes removed from the lifter, one measurement rule: every number below is the summary block of the command named next to it
-(raw output in `evidence/zha8560/`).
+(raw output in `evidence/ps-corpus/`).
 
 **Block model.** `plan_control_flow` now has two modes. A program whose branch spans are strictly forward and non-crossing keeps the
 previous rendering (nested `if`) and its bytes do not change (record 0 hash in section 8 still matches). A program with a backward
@@ -329,13 +329,13 @@ a texture model for the CPU reference, because "equivalent" cannot be claimed fo
 and the rendered HLSL to agree on every exported component for 4 lanes, plus the expected rendering mode: `loop` (backward branch, blocks
 mode), `pair` (`s_mov_b64` SGPR pair), `exec_pair` (`s_mov_b64` from exec), `forward` (single forward branch, stays in structured mode).
 `vectors.py` output after the round: decoder 53/53, scc 10,752/10,752, per-op 4,411/4,411, programs 4 pass. The block-model HLSL also passes
-`dxc -T ps_6_0` + `dxv` (`evidence/zha8560/loop_dxc_dxv.txt`). Negative controls, run on scratch copies: `plan_blocks` no-op'd and
+`dxc -T ps_6_0` + `dxv` (`evidence/ps-corpus/loop_dxc_dxv.txt`). Negative controls, run on scratch copies: `plan_blocks` no-op'd and
 `close_blocks` removed each make the `loop` program die on the evaluator step cap (`hlsl_loop_cap`); a `mov_b64` that writes only the low
 dword makes `pair` and `exec_pair` report `lane_mismatch=4`; the unmutated tree passes all four.
 
-## 12. Scalar 64-bit registers, mask ops and descriptor loads (ZHA-8560 round 2)
+## 12. Scalar 64-bit registers, mask ops and descriptor loads
 
-Round 1 (block model, `s_mov_b64`, multi-exit decode) is section 11; raw output for both rounds in `evidence/zha8560/`.
+Round 1 (block model, `s_mov_b64`, multi-exit decode) is section 11; raw output for both rounds in `evidence/ps-corpus/`.
 
 What was added, all of it exact 64-bit integer arithmetic on SGPR pairs, plus the SMEM loads:
 
@@ -379,7 +379,7 @@ needs a texture and sampler model in the CPU reference, otherwise "equivalent" c
 A LICENSE file for kit/shaders **must exist before stage 2**. Reviewer proposal: MIT (original code; opcode names are facts; llvm-mc is used
 through its CLI only). The final decision belongs to the project owner; the author does not choose.
 
-## 14. Texture and interpolation model (ZHA-8600)
+## 14. Texture and interpolation model
 
 `v_interp_p1_f32` / `p2_f32` and `mimg` are lifted through a documented model, because neither carries a value that
 can be read from the instruction stream alone.
@@ -409,20 +409,20 @@ can be read from the instruction stream alone.
   llvm-mc refuses to decode those words but its encoder produces exactly this shape, so the layout is verified by
   assembling and comparing bytes (`vectors.py` decoder cases pin the observed words).
 
-## 15. Compute mode: the Game Init compute shaders (ZHA-8633)
+## 15. Compute mode: the Game Init compute shaders
 
-The 42 shaders the runtime hands to `CreateComputePipelineStateX` during Game Init (dumped by ZHA-8624, all of
+The 42 shaders the runtime hands to `CreateComputePipelineStateX` during Game Init (from the runtime dump, all of
 them `im:` records in `shaders.rpf`, sha256-identical to the dump) now lift end to end.
 
 - **Measured.** `python3 cs_gate.py <compute dump dir> <shaders.rpf> <workdir> <out.json>` over the 42 (numthreads
   from PSV0, FSSM+0x13C agrees 42/42; 35 at [8,8,1], 7 at [16,16,1]): dxc+dxv valid 42/42, workgroup-equivalent
-  42/42, 512..11,904 words compared per shader over two group ids (`evidence/zha8633/cs_gate.json`). The ZHA-8624
-  driver (`artifacts/zha8624/cs_lift_driver.py`) no longer lifts compute: it hands the lifter only ISG1/OSG1, and
+  42/42, 512..11,904 words compared per shader over two group ids (`evidence/compute-lift/cs_gate.json`). The driver
+  kept with the dump (outside this repo) no longer lifts compute: it hands the lifter only ISG1/OSG1, and
   the input layout now comes from the compute descriptor, so it reports `unsupported cs_rsrc2_missing` 42/42. That
   is deliberate: the descriptor is the only source of truth for the layout, and guessing it for a driver that does
-  not pass it is what ZHA-8649 rejected. cs_gate.py is the gate command.
+  not pass it is what the earlier review rejected. cs_gate.py is the gate command.
   Regression gates unchanged: `parity_gate --stride 66` 404/404 and 403/403, `measure --count 100` 24/100 compiled
-  and 24/24 equivalent with the same unsupported reasons, `vectors.py` exit 0 (`evidence/zha8633/`).
+  and 24/24 equivalent with the same unsupported reasons, `vectors.py` exit 0 (`evidence/compute-lift/`).
 - **Input layout from COMPUTE_PGM_RSRC2** (FSSM+0x138), not from the disassembly of one prologue. Measured against
   all four descriptor values in the set (`0x098a`, `0x098c`, `0x1098a`, `0x138a`) and against the registers each
   shader actually reads: user_sgpr = `(rsrc2 >> 1) & 0x1F`, TGID x/y/z enables at bits 7/8/9, TIDIG_COMP_CNT at
@@ -436,7 +436,7 @@ them `im:` records in `shaders.rpf`, sha256-identical to the dump) now lift end 
   with s5 a user constant. An earlier revision hardcoded s5..s7 for all 42; the negative control is that shader:
   its lift now declares `uint s5 = _rc(0u, 5u); uint s6 = gid.x; uint s7 = gid.y; uint v2 = 0u;`, which is what
   its disassembly uses, and equivalence still passes because the reference applies the same descriptor
-  (`evidence/zha8633/nc_ui_overlay_alpha.hlsl`).
+  (`evidence/compute-lift/nc_ui_overlay_alpha.hlsl`).
   The same prologue shows `s[4:5]` is a descriptor pointer whose high word the shader zeroes itself, so descriptor
   addresses live in the low 4 GiB of the synthetic space.
 - **Images.** dim 5 (`SQ_RSRC_IMG_2D_ARRAY`) takes a third address register as the slice; the address formula is
@@ -481,12 +481,12 @@ them `im:` records in `shaders.rpf`, sha256-identical to the dump) now lift end 
   6ca8819f06455dc9, measure.py c67164fef3e331d5, parity_gate.py 816750fba5b69952, rpf9_shaders.py 7cc8b98a3406aafc,
   vectors.py f2905695b2299ba5.
 
-## 16. Compute binding plan: user SGPRs -> root signature (ZHA-8664)
+## 16. Compute binding plan: user SGPRs -> root signature
 
-`python3 binding_plan.py build <compute dump dir> --names evidence/zha8633/cs_gate.json` writes `compute_binding_plan.json`
-for the 42 Game Init compute PSOs from the ZHA-8624 dump (`cs-<sha>.bin`, `rs-<sha>.bin`, `calls.tsv`); `verify` rebuilds it
+`python3 binding_plan.py build <compute dump dir> --names evidence/compute-lift/cs_gate.json` writes `compute_binding_plan.json`
+for the 42 Game Init compute PSOs from the runtime dump (`cs-<sha>.bin`, `rs-<sha>.bin`, `calls.tsv`); `verify` rebuilds it
 and compares byte for byte (identical for the run4, run2, prev-6, prev-7 and first dumps). `cs_gate.py` checks every shader's
-RSRC2 against the plan before lifting and reports `plan_mismatch` (`evidence/zha8664/cs_gate.json`: 42/42 valid, 42/42
+RSRC2 against the plan before lifting and reports `plan_mismatch` (`evidence/compute-binding-plan/cs_gate.json`: 42/42 valid, 42/42
 equivalent, 0 plan mismatches).
 
 - **Root signatures (RTS0 1.1, parsed from the blobs).** `6d7fd31d...` (41 shaders): one descriptor table, ranges SRV t266,
@@ -512,12 +512,12 @@ equivalent, 0 plan mismatches).
   - Per-kind counts agree 42/42: PSV0 SRV/UAV/CBV binds (samplers and the b502 root constant left out) equal the slot kinds
     with `image_read` counted as SRV. The two `image_read` shaders (CS_CopyDepth: 1 SRV + 1 UAV, CS_CopyDepthStencil: 2 + 2)
     have every declared UAV already in a uav slot, so their `image_read` slots are SRVs; S4b resolves them that way and
-    refuses a shader whose counts disagree (ZHA-8668 review, re-measured for this section).
+    refuses a shader whose counts disagree (re-measured for this section).
 - **Negative controls.** A plan whose `16a31657` loses its root constant fails `tests/test_binding_plan.py` and makes
   `cs_gate.py` report `plan_mismatch` for that shader; with the RSRC2 count check in `layout()` removed, the unit test that
   feeds RSRC2 one SGPR short fails.
 
-## 17. GPU-path bindings: the compute lifter loads through the plan (ZHA-8665)
+## 17. GPU-path bindings: the compute lifter loads through the plan
 
 `lift.lift_function(code, "cs", sig, bindings=layout)` emits a second HLSL for each compute shader: the same body, but every
 memory access goes through a declared resource instead of the CPU reference model (`g_mem` ByteAddressBuffer, `g_out`
@@ -540,7 +540,7 @@ RWByteAddressBuffer). The CPU model stays the evaluator's subject (`cs_gate.py`,
   **one range per ISA slot, `count` 1, register = the kind's base register plus its ordinal, space = the game's, and
   `OffsetInDescriptorsFromTableStart` = the slot number**, so PC table index = ISA slot; plus the constants parameter
   `b502` where the game has one. (All-zero offsets would stack SRV, UAV and CBV on table index 0 and make the heap
-  unrepresentable; ZHA-8679 review, class A.) `binding_plan.root_signature` parses the blob back, so the emitter and the S4a
+  unrepresentable; review finding, class A.) `binding_plan.root_signature` parses the blob back, so the emitter and the S4a
   parser agree by construction.
   Two checks run on every shader:
   - `signature_matches(blob, layout)` re-parses the blob and requires one range per slot at that slot's offset, count 1,
@@ -553,7 +553,7 @@ RWByteAddressBuffer). The CPU model stays the evaluator's subject (`cs_gate.py`,
   with count 1 is split into one range per slot, and the game's own offsets beyond a range's count are not used because its
   declared ranges do not describe the per-shader slot kinds (`6d7fd31d` declares CBV at table offset 2 while the mipmap
   shaders read UAV there; section 16). `widening` names the count change for 30 of 42 shaders.
-- **Measured** (`gpu_gate.py <zha8624 dump> <shaders.rpf> <workdir> <out.json>`): 42/42 lift, declare resources only from the
+- **Measured** (`gpu_gate.py <runtime dump dir> <shaders.rpf> <workdir> <out.json>`): 42/42 lift, declare resources only from the
   plan, carry no `g_mem`/`g_out`, match their own signature (`signature_matches` empty on all 42, 0 binding mismatches), and
   pass dxc and dxv **with that shader's blob attached (`-setrootsignature`)**, so the compiler validates the resources
   against the emitted root signature, not against nothing. The CPU gate is unchanged: 42/42 valid and 42/42 equivalent.

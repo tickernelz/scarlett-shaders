@@ -77,7 +77,7 @@ class CommittedPlanTest(unittest.TestCase):
         with self.assertRaises(binding_plan.PlanError):
             binding_plan.check(self.plan, "0" * 64, 0x98A)
 
-    @unittest.skipUnless(os.environ.get("SCARLETT_CS_DUMP"), "needs the ZHA-8624 compute dump")
+    @unittest.skipUnless(os.environ.get("SCARLETT_CS_DUMP"), "needs the runtime compute dump")
     def test_committed_plan_is_what_the_generator_writes_for_the_dump(self):
         names = {r["sha256"]: r["rpf_name"] for r in self.plan["shaders"]}
         built = binding_plan.build(os.environ["SCARLETT_CS_DUMP"], names)

@@ -32,5 +32,5 @@
    }
   }
  },
- "note": "produced by the unmodified artifacts/zha8624/cs_lift_driver.py with the cs_gate-era kit; the driver passes no compute descriptor, so every cs lift stops at cs_rsrc2_missing"
+ "note": "produced by the unmodified driver that ships with the runtime dump, with the cs_gate-era kit; the driver passes no compute descriptor, so every cs lift stops at cs_rsrc2_missing"
 }
