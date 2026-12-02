@@ -18,7 +18,7 @@ def spec_args(spec):
 
 
 PRELUDE_EVAL = {"mul_legacy", "mad_legacy", "ftz_bits", "mul_legacy_bits", "rcp_iflag",
-                "_ldb", "mtb_sx", "mtb_uscale", "mtb_sscale"}
+                "_ldb", "mtb_sx", "mtb_uscale", "mtb_sscale", "f16_rne"}
 
 
 def prelude_functions():
@@ -41,14 +41,14 @@ def make_env():
         "max": lambda a, b: (f32bits(hlsl_max(f32(a), f32(b))) if isinstance(a, float) or isinstance(b, float) else u32(max(int(a), int(b)))),
         "abs": lambda x: (f32bits(abs(f32(x))) if isinstance(x, float) else u32(abs(i32(x)))),
         "sqrt": lambda x: f32bits(math.sqrt(x)) if x >= 0.0 else 0x7FC00000,
-        "floor": F(lambda v: v if not math.isfinite(v) else float(math.floor(v))), "ceil": F(lambda v: v if not math.isfinite(v) else float(math.ceil(v))),
-        "trunc": F(lambda v: v if not math.isfinite(v) else float(math.trunc(v))),
-        "round": F(lambda v: v if not math.isfinite(v) else float(math.floor(v + 0.5) if v >= 0 else math.ceil(v - 0.5))),
+        "floor": F(lambda v: v if not math.isfinite(v) else float(math.copysign(math.floor(v), v))), "ceil": F(lambda v: v if not math.isfinite(v) else float(math.copysign(math.ceil(v), v))),
+        "trunc": F(lambda v: v if not math.isfinite(v) else float(math.copysign(math.trunc(v), v))),
+        "round": F(lambda v: v if not math.isfinite(v) else float(math.copysign(math.floor(v + 0.5) if v >= 0 else math.ceil(v - 0.5), v))),
         "frac": F(lambda v: math.nan if not math.isfinite(v) else v - float(math.floor(v))),
         "exp2": F(lambda v: math.nan if math.isnan(v) else (2.0 ** v if -150 < v < 128 else (0.0 if v < 0 else math.inf))), "log2": F(lambda v: math.log2(v) if v > 0 else (-math.inf if v == 0 else math.nan)),
         "sin": F(lambda v: math.sin(v) if math.isfinite(v) else math.nan), "cos": F(lambda v: math.cos(v) if math.isfinite(v) else math.nan), "saturate": sat, "reversebits": reversebits,
         "firstbithigh": firstbithigh, "firstbitlow": firstbitlow,
-        "f32tof16": f16_round, "f16tof32": f16_to_f32, "countbits": lambda x: bin(u32(x)).count("1"),
+        "f16_rne": f16_round, "f16tof32": f16_to_f32, "countbits": lambda x: bin(u32(x)).count("1"),
         "isnan": lambda x: 1 if math.isnan(f32(x)) else 0,
         "mulhi": mulhi, "mulhi_i": mulhi_i, "mul_u24": mul_u24, "mul_i24": mul_i24, "mulhi_u24": mulhi_u24, "mulhi_i24": mulhi_i24,
         "bfe": bfe, "bfe_i": bfe_i, "bfi": bfi,
