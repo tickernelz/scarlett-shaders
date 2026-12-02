@@ -558,9 +558,10 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
         t = "a%d" % self.temps
         self.body.append("uint %s = %s;" % (t, addr))
         for k, dst in enumerate(targets):
-            self.body.append("%s = _ld(%s + %du);" % (dst, t, 4 * k))
             if dst[0] == "v":
-                self.defined.add(int(dst[1:]))
+                self.vw(int(dst[1:]), "_ld(%s + %du)" % (t, 4 * k))
+            else:
+                self.body.append("%s = _ld(%s + %du);" % (dst, t, 4 * k))
 
     def mtbuf(self, ins):
         f = ins.fields
@@ -821,11 +822,14 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
             count = MUBUF_DWORD_LOADS.get(name)
             if count is None:
                 raise Unsupported(name, ins.offset)
-            if f["idxen"] or f["tfe"]:
-                raise Unsupported("mubuf_%s" % ("idxen" if f["idxen"] else "tfe"), ins.offset)
+            if f["tfe"]:
+                raise Unsupported("mubuf_tfe", ins.offset)
             soff = "s%d" % f["soffset"] if f["soffset"] != MUBUF_NULL_SOFFSET else "0u"
+            vhi = self.v(f["vaddr"] + 1) if f["idxen"] and f["offen"] else "0u"
             self.load_words(["v%d" % (f["vdst"] + k) for k in range(count)],
-                            "s%d + %s + v%d + 0x%Xu" % (f["srsrc"], soff, f["vaddr"], f["offset"]))
+                            amdgcn.buffer_addr_expr("s%d" % f["srsrc"], "(s%d & 0x3FFFu)" % (f["srsrc"] + 1),
+                                                    self.v(f["vaddr"]), soff, f["offset"],
+                                                    f["idxen"], f["offen"], vhi))
             return
         if ins.format == "mtbuf":
             self.mtbuf(ins)

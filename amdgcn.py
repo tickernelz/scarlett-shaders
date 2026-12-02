@@ -346,6 +346,27 @@ def mtbuf_supported(name, widths, numfmt):
     return widths in MTBUF_LAYOUTS and numfmt in MTBUF_NUM_FMTS
 
 
+BUFFER_STRIDE_MASK = 0x3FFF
+
+
+def buffer_addr(base, stride, vaddr, soffset, offset, idxen, offen, vaddr_hi=0):
+    off = soffset + offset
+    if idxen:
+        off += vaddr * (stride & BUFFER_STRIDE_MASK)
+    if offen:
+        off += vaddr_hi if idxen else vaddr
+    return base + off
+
+
+def buffer_addr_expr(base, stride, vaddr, soffset, offset, idxen, offen, vaddr_hi="0u"):
+    terms = [base, soffset, "0x%Xu" % (offset & 0xFFFFFFFF)]
+    if idxen:
+        terms.append("((%s) * (%s))" % (stride, vaddr))
+    if offen:
+        terms.append(vaddr_hi if idxen else vaddr)
+    return "(" + " + ".join(terms) + ")"
+
+
 MIMG_OPS = {
             0x00: "image_load", 0x01: "image_load_mip", 0x02: "image_load_pck", 0x03: "image_load_pck_sgn", 0x04: "image_load_mip_pck",
             0x05: "image_load_mip_pck_sgn", 0x08: "image_store", 0x09: "image_store_mip", 0x0A: "image_store_pck", 0x0B: "image_store_mip_pck",
