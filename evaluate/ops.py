@@ -392,9 +392,9 @@ class Interp(object):
             elif cast == "short":
                 v = u32(i32(u32(inner) << 16) >> 16)
             elif cast == "int":
-                v = i32(f2i(f32bits(inner))) if isinstance(inner, float) else i32(inner)
+                v = i32(f2i(f32bits(inner), self.ftz)) if isinstance(inner, float) else i32(inner)
             else:
-                v = f2u(f32bits(inner)) if isinstance(inner, float) else u32(inner)
+                v = f2u(f32bits(inner), self.ftz) if isinstance(inner, float) else u32(inner)
         elif t == "(":
             v, pos = self.parse(toks, pos, 0)
             assert toks[pos] == ")"
@@ -486,7 +486,7 @@ class Interp(object):
             fa, fb = flushed(f32(a), self.ftz), flushed(f32(b), self.ftz)
             if op == "/":
                 if fb == 0.0:
-                    r = math.nan if fa == 0.0 else math.copysign(math.inf, fa) * math.copysign(1.0, fb)
+                    r = math.nan if fa == 0.0 or math.isnan(fa) else math.copysign(math.inf, fa) * math.copysign(1.0, fb)
                 else:
                     r = fa / fb
                 return 0x7FC00000 if math.isnan(r) else flush_denormal_bits(f32bits(r), self.ftz)

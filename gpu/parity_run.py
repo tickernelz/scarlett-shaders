@@ -243,17 +243,21 @@ def run_record(dirname):
         return json.load(f)
 
 
-def mode_guard(dirname, mode):
+def mode_guard(dirname, mode, allow_unrecorded=False):
     recorded = run_record(dirname).get("denorm")
-    return recorded, (2 if recorded and recorded != mode else 0)
+    if recorded is None:
+        return recorded, (0 if allow_unrecorded else 2)
+    return recorded, (0 if recorded == mode else 2)
 
 
 def compare(args):
     evaluate.set_flush(args.denorm == "flush")
-    recorded, refused = mode_guard(args.dir, args.denorm)
+    recorded, refused = mode_guard(args.dir, args.denorm, args.unrecorded_ok)
     if refused:
-        print(json.dumps({"error": "denorm mode mismatch", "recorded": recorded, "run": args.denorm,
-                          "hint": "re-run prepare and the device jobs in this mode"}, indent=1))
+        error = "denorm mode mismatch" if recorded else "no recorded denorm mode"
+        print(json.dumps({"error": error, "recorded": recorded, "run": args.denorm,
+                          "hint": "run prepare in this mode, or pass --unrecorded-ok for a directory made before run.json"},
+                         indent=1))
         return refused
     if args.mem_offset:
         mem_word_orig = evaluate.mem_word
@@ -878,6 +882,8 @@ def main():
     c.add_argument("--force-budget", type=int, default=0, help="override the per-word budget: comparator control on real readback")
     c.add_argument("--denorm", choices=("flush", "preserve"), default="flush",
                    help="denormal mode of the ISA oracle; compare refuses a dir prepared in another mode")
+    c.add_argument("--unrecorded-ok", action="store_true",
+                   help="accept a directory without run.json (prepared before ZHA-8869)")
     c.set_defaults(fn=compare)
     args = ap.parse_args()
     return args.fn(args)

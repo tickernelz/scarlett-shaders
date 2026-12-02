@@ -89,8 +89,11 @@ class RecordedModeTest(unittest.TestCase):
         self.write_run("preserve")
         self.assertEqual(parity_run.mode_guard(self.root, "flush"), ("preserve", 2))
 
-    def test_a_directory_without_a_recorded_mode_is_allowed(self):
-        self.assertEqual(parity_run.mode_guard(self.root, "preserve"), (None, 0))
+    def test_a_directory_without_a_recorded_mode_is_refused(self):
+        self.assertEqual(parity_run.mode_guard(self.root, "preserve"), (None, 2))
+
+    def test_an_unrecorded_directory_needs_the_explicit_flag(self):
+        self.assertEqual(parity_run.mode_guard(self.root, "preserve", True), (None, 0))
 
 
 if __name__ == "__main__":
