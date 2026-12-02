@@ -32,6 +32,10 @@ jobs:
         run: |
           hits=$(git grep -inE 'zha[-_]?[0-9]{3,}' || true)
           [ -z "$hits" ] || { echo "$hits"; exit 1; }
+      - name: No bloated comments or docstrings
+        run: |
+          python3 tools/check-comments.py
+          python3 tools/test_check_comments.py
       - name: File size cap (2,000 lines)
         run: |
           bad=$(git ls-files -z '*.py' '*.md' '*.yml' '*.yaml' '*.hlsl' \
