@@ -1,0 +1,489 @@
+"""Expression interpreter over the lifted HLSL and the CPU models behind the equivalence gates."""
+
+import math
+import re
+
+import lift
+
+from .ops import (Interp, bfe, bfe_i, bfi, bits, dot2c, dot4c, f16_round, f16_to_f32, f32, f32bits,
+                  firstbithigh, firstbitlow, fma_float, funnelshift_r, hlsl_max, hlsl_min, i32,
+                  mul_i24, mul_u24, mulhi, mulhi_i, mulhi_i24, mulhi_u24, rcp, reversebits, rsq, sat,
+                  u32, unpack_i8)
+
+
+def spec_args(spec):
+    return {spec[i] for i in range(len(spec)) if spec[i] in "abcd"
+            and (i + 1 == len(spec) or not (spec[i + 1].isalnum() or spec[i + 1] == "_"))
+            and (i == 0 or not (spec[i - 1].isalnum() or spec[i - 1] == "_"))}
+
+
+PRELUDE_EVAL = {"mul_legacy", "mad_legacy"}
+
+
+def prelude_functions():
+    out = {}
+    for m in re.finditer(r"^(?:float|uint|int) (\w+)\(([^)]*)\) \{ return ([^;]+); \}", lift.PRELUDE, re.M):
+        name, params, expr = m.groups()
+        decl = [(p.strip().split()[0], p.strip().split()[-1]) for p in params.split(",") if p.strip()]
+        out[name] = (decl, expr)
+    return out
+
+
+def make_env():
+    def F(fn):
+        return lambda *a: fn(*[f32(x) for x in a])
+    env = {
+        "asuint": lambda x: bits(x) if isinstance(x, float) else u32(x),
+        "scc": 0,
+        "asfloat": f32, "asint": lambda x: i32(x),
+        "min": lambda a, b: (f32bits(hlsl_min(f32(a), f32(b))) if isinstance(a, float) or isinstance(b, float) else u32(min(int(a), int(b)))),
+        "max": lambda a, b: (f32bits(hlsl_max(f32(a), f32(b))) if isinstance(a, float) or isinstance(b, float) else u32(max(int(a), int(b)))),
+        "abs": lambda x: (f32bits(abs(f32(x))) if isinstance(x, float) else u32(abs(i32(x)))),
+        "sqrt": lambda x: f32bits(math.sqrt(x)) if x >= 0.0 else 0x7FC00000,
+        "floor": F(lambda v: v if not math.isfinite(v) else float(math.floor(v))), "ceil": F(lambda v: v if not math.isfinite(v) else float(math.ceil(v))),
+        "trunc": F(lambda v: v if not math.isfinite(v) else float(math.trunc(v))),
+        "round": F(lambda v: v if not math.isfinite(v) else float(math.floor(v + 0.5) if v >= 0 else math.ceil(v - 0.5))),
+        "frac": F(lambda v: math.nan if not math.isfinite(v) else v - float(math.floor(v))),
+        "exp2": F(lambda v: math.nan if math.isnan(v) else (2.0 ** v if -150 < v < 128 else (0.0 if v < 0 else math.inf))), "log2": F(lambda v: math.log2(v) if v > 0 else (-math.inf if v == 0 else math.nan)),
+        "sin": F(lambda v: math.sin(v) if math.isfinite(v) else math.nan), "cos": F(lambda v: math.cos(v) if math.isfinite(v) else math.nan), "saturate": sat, "reversebits": reversebits,
+        "firstbithigh": firstbithigh, "firstbitlow": firstbitlow,
+        "f32tof16": f16_round, "f16tof32": f16_to_f32, "countbits": lambda x: bin(u32(x)).count("1"),
+        "isnan": lambda x: 1 if math.isnan(f32(x)) else 0,
+        "mulhi": mulhi, "mulhi_i": mulhi_i, "mul_u24": mul_u24, "mul_i24": mul_i24, "mulhi_u24": mulhi_u24, "mulhi_i24": mulhi_i24,
+        "bfe": bfe, "bfe_i": bfe_i, "bfi": bfi,
+        "med3": lambda a, b, c: f32bits(max(min(a, b), min(max(a, b), c))), "rcp": rcp, "rsqrt": rsq,
+        "_ld": lambda a: mem_word(int(a)),
+        "f16_rtz_pack": lambda a, b: f16_rtz_pack(f32(a), f32(b)),
+        "_rc": lambda v, k: mix32((int(v) * 0xC2B2AE35 + int(k) * 0x27D4EB2F) & 0xFFFFFFFF),
+        "f16topair": lambda v: [f16_to_f32(v & 0xFFFF), f16_to_f32(v >> 16)], "unpack_i8": unpack_i8,
+        "dot2c": dot2c, "dot4c": dot4c, "f": f32,
+        "funnelshift_r": funnelshift_r,
+        "img_clamp": lambda x, n: img_clamp(int(x), u32(n)),
+        "img_floor": lambda x: img_floor(f32(x)),
+        "img_int": lambda x: img_int(f32(x)),
+        "img_lerp": lambda a, b, t: f32bits(img_lerp(a, b, t)),
+        "img_load2": lambda b, w, h, s, t, c: img_load2(b, u32(w), u32(h), s, t, u32(c)),
+        "img_sample2": lambda b, w, h, s, t, c: img_sample2(b, u32(w), u32(h), s, t, u32(c)),
+        "img_gather2": lambda b, w, h, s, t, c, k: img_gather2(b, u32(w), u32(h), s, t, u32(c), u32(k)),
+        "mad": fma_float,
+        "fma": fma_float,
+        "dot": lambda a, b: f32bits(sum(f32(x) * f32(y) for x, y in zip(a, b))) if isinstance(a[0], int) is False else u32(sum(int(x) * int(y) for x, y in zip(a, b))),
+    }
+    for name, (decl, expr) in prelude_functions().items():
+        if name not in PRELUDE_EVAL:
+            continue
+        def call(*values, env=env, decl=decl, expr=expr):
+            scope = dict(env)
+            for (kind, arg), value in zip(decl, values):
+                scope[arg] = f32(value) if kind == "float" else u32(value)
+            value = Interp(scope).run(expr)
+            return bits(value) if isinstance(value, float) else value
+        env[name] = call
+    return env
+
+
+def eval_statement(env, stmt):
+    name, expr = stmt
+    env[name] = Interp(env).run(expr)
+
+
+EDGE = (0x100, 0x10000, 0xFFFFFFFF, 0x7F800000, 0x3F800000, 0x80000000, 0x00000001, 0x00FF00FF, 0x7F7FFFFF, 0x0000FFFF, 0x000000FF, 0xFF000000, 0x12345678, 0xDEADBEEF, 0x00000002, 0x01000000)
+
+
+def f16_rtz(x):
+    b = f32bits(x)
+    s = (b >> 16) & 0x8000
+    e = (b >> 23) & 0xFF
+    m = b & 0x7FFFFF
+    if e == 0xFF:
+        return s | 0x7C00 | (0x200 if m else 0)
+    x16 = e - 112
+    if x16 >= 0x1F:
+        return s | 0x7BFF
+    if x16 <= 0:
+        if x16 < -10:
+            return s
+        return s | ((m | 0x800000) >> (14 - x16))
+    return s | (x16 << 10) | (m >> 13)
+
+
+def f16_rtz_pack(a, b):
+    return f16_rtz(f32(a)) | (f16_rtz(f32(b)) << 16)
+
+
+INTERP_SEED = (0x3F800000, 0xBF800000, 0x00000001, 0x0000FFFF, 0x80000000, 0x7F7FFFFF, 0xFF7FFFFF,
+               0x3C000000, 0x3F000000, 0x4B000000, 0x7F800000, 0xFF800000, 0x33000000, 0x0000F000,
+               0x40000000, 0xC0000000)
+
+
+def interp_value(lane, attr, chan):
+    return INTERP_SEED[(lane * 4 + attr * 4 + chan) % len(INTERP_SEED)]
+
+
+def mem_word(addr):
+    return mix32((addr & 0xFFFFFFFC) * 0x9E3779B1)
+
+
+def mix32(x):
+    x = (x ^ (x >> 16)) * 0x7FEB352D & 0xFFFFFFFF
+    x = (x ^ (x >> 15)) * 0x846CA68B & 0xFFFFFFFF
+    return x ^ (x >> 16)
+
+
+def f32r(x):
+    return f32(f32bits(x))
+
+
+def img_clamp(x, n):
+    return 0 if x < 0 else (n - 1 if x >= n else x)
+
+
+def img_floor(x):
+    return 0.0 if (x != x or x > 1e9 or x < -1e9) else float(math.floor(x))
+
+
+def img_int(x):
+    return 0 if (x != x or x > 1e9 or x < -1e9) else int(x)
+
+
+def img_word(base, w, h, x, y, c):
+    return mem_word(u32(base) + (((y * w + x) << 4) + (c << 2)))
+
+
+def img_lerp(a, b, t):
+    return f32r(f32r(a) + f32r(f32r(f32r(b) - f32r(a)) * f32r(t)))
+
+
+def img_load2(base, w, h, s, t, c):
+    return img_word(base, w, h, img_clamp(img_int(f32r(s)), w), img_clamp(img_int(f32r(t)), h), c)
+
+
+def img_sample2(base, w, h, s, t, c):
+    u = f32r(f32r(f32r(s) * f32r(float(w))) - 0.5)
+    v = f32r(f32r(f32r(t) * f32r(float(h))) - 0.5)
+    fu = img_floor(u)
+    fv = img_floor(v)
+    x0 = img_clamp(img_int(fu), w)
+    y0 = img_clamp(img_int(fv), h)
+    x1 = img_clamp(img_int(f32r(fu + 1.0)), w)
+    y1 = img_clamp(img_int(f32r(fv + 1.0)), h)
+    t00 = f32(img_word(base, w, h, x0, y0, c))
+    t10 = f32(img_word(base, w, h, x1, y0, c))
+    t01 = f32(img_word(base, w, h, x0, y1, c))
+    t11 = f32(img_word(base, w, h, x1, y1, c))
+    return f32bits(img_lerp(img_lerp(t00, t10, f32r(u - fu)), img_lerp(t01, t11, f32r(u - fu)), f32r(v - fv)))
+
+
+def img_gather2(base, w, h, s, t, c, k):
+    u = f32r(f32r(f32r(s) * f32r(float(w))) - 0.5)
+    v = f32r(f32r(f32r(t) * f32r(float(h))) - 0.5)
+    xi = img_int(img_floor(u)) + (k & 1)
+    yi = img_int(img_floor(v)) + ((k >> 1) & 1)
+    return img_word(base, w, h, img_clamp(xi, w), img_clamp(yi, h), c)
+
+
+class Mem(object):
+    def __init__(self):
+        self.w = {}
+
+    def ld(self, a):
+        a = u32(a) & 0xFFFFFFFC
+        v = self.w.get(a)
+        return mem_word(a) if v is None else v
+
+    def st(self, a, v):
+        self.w[u32(a) & 0xFFFFFFFC] = u32(v)
+
+
+class Lds(object):
+    def __init__(self):
+        self.w = {}
+
+    def ld(self, a):
+        return self.w.get((u32(a) >> 2) & 4095, 0)
+
+    def st(self, a, v):
+        self.w[(u32(a) >> 2) & 4095] = u32(v)
+
+
+def img_word_m(mem, base, w, h, x, y, c):
+    return mem.ld(u32(base) + (((u32(y) * w + u32(x)) << 4) + (u32(c) << 2)))
+
+
+def img_load2m(mem, base, w, h, s, t, c):
+    return img_word_m(mem, base, w, h, img_clamp(img_int(f32r(s)), w), img_clamp(img_int(f32r(t)), h), c)
+
+
+def img_sample2m(mem, base, w, h, s, t, c):
+    u = f32r(f32r(f32r(s) * f32r(float(w))) - 0.5)
+    v = f32r(f32r(f32r(t) * f32r(float(h))) - 0.5)
+    fu = img_floor(u)
+    fv = img_floor(v)
+    x0 = img_clamp(img_int(fu), w)
+    y0 = img_clamp(img_int(fv), h)
+    x1 = img_clamp(img_int(f32r(fu + 1.0)), w)
+    y1 = img_clamp(img_int(f32r(fv + 1.0)), h)
+    t00 = f32(img_word_m(mem, base, w, h, x0, y0, c))
+    t10 = f32(img_word_m(mem, base, w, h, x1, y0, c))
+    t01 = f32(img_word_m(mem, base, w, h, x0, y1, c))
+    t11 = f32(img_word_m(mem, base, w, h, x1, y1, c))
+    return f32bits(img_lerp(img_lerp(t00, t10, f32r(u - fu)), img_lerp(t01, t11, f32r(u - fu)), f32r(v - fv)))
+
+
+def img_gather2m(mem, base, w, h, s, t, c, k):
+    u = f32r(f32r(f32r(s) * f32r(float(w))) - 0.5)
+    v = f32r(f32r(f32r(t) * f32r(float(h))) - 0.5)
+    xi = img_int(img_floor(u)) + (k & 1)
+    yi = img_int(img_floor(v)) + ((k >> 1) & 1)
+    return img_word_m(mem, base, w, h, img_clamp(xi, w), img_clamp(yi, h), c)
+
+
+def img_addr2(base, w, h, x, y, c):
+    return u32(base + (((u32(y) * w + u32(x)) << 4) + (u32(c) << 2)))
+
+
+def img_addr3(base, w, h, z, x, y, c):
+    return u32(base + ((((u32(z) * h + u32(y)) * w + u32(x)) << 4) + (u32(c) << 2)))
+
+
+def img_word3(mem, base, w, h, z, x, y, c):
+    return mem.ld(img_addr3(base, w, h, z, x, y, c))
+
+
+def img_load3(mem, base, w, h, z, s, t, c):
+    return img_word3(mem, base, w, h, z, img_clamp(img_int(f32r(s)), w), img_clamp(img_int(f32r(t)), h), c)
+
+
+def img_sample3(mem, base, w, h, z, s, t, c):
+    u = f32r(f32r(f32r(s) * f32r(float(w))) - 0.5)
+    v = f32r(f32r(f32r(t) * f32r(float(h))) - 0.5)
+    fu = img_floor(u)
+    fv = img_floor(v)
+    x0 = img_clamp(img_int(fu), w)
+    y0 = img_clamp(img_int(fv), h)
+    x1 = img_clamp(img_int(f32r(fu + 1.0)), w)
+    y1 = img_clamp(img_int(f32r(fv + 1.0)), h)
+    t00 = f32(img_word3(mem, base, w, h, z, x0, y0, c))
+    t10 = f32(img_word3(mem, base, w, h, z, x1, y0, c))
+    t01 = f32(img_word3(mem, base, w, h, z, x0, y1, c))
+    t11 = f32(img_word3(mem, base, w, h, z, x1, y1, c))
+    return f32bits(img_lerp(img_lerp(t00, t10, f32r(u - fu)), img_lerp(t01, t11, f32r(u - fu)), f32r(v - fv)))
+
+
+def img_gather3(mem, base, w, h, z, s, t, c, k):
+    u = f32r(f32r(f32r(s) * f32r(float(w))) - 0.5)
+    v = f32r(f32r(f32r(t) * f32r(float(h))) - 0.5)
+    xi = img_int(img_floor(u)) + (k & 1)
+    yi = img_int(img_floor(v)) + ((k >> 1) & 1)
+    return img_word3(mem, base, w, h, z, img_clamp(xi, w), img_clamp(yi, h), c)
+
+
+def lane_regs(lane, key=None):
+    vid = lane if lane < len(EDGE) + 0 and lane < 8 else EDGE[lane - 8]
+    if key is None:
+        key = vid
+    vgpr = {0: vid}
+    for k in range(1, 104):
+        vgpr[k] = mix32(lane * 0x9E3779B1 + k * 0x85EBCA6B)
+    for k in range(1, 8):
+        vgpr[k] = EDGE[(lane + k) % len(EDGE)]
+    sgpr = {k: mix32((key * 0xC2B2AE35 + k * 0x27D4EB2F) & 0xFFFFFFFF) for k in range(0, 106)}
+    return vid, vgpr, sgpr, mix32(lane * 0x165667B1) & 1
+
+
+def tid_of(lane, numthreads):
+    nx, ny, nz = numthreads
+    return (lane % nx, (lane // nx) % ny, lane // (nx * ny))
+
+
+def cs_regs(lane, numthreads, gid, key=0, layout=None):
+    user, group_regs, tidig = layout if layout is not None else lift.cs_layout(None)
+    vgpr = {k: 0 for k in range(0, 104)}
+    tid = tid_of(lane, numthreads)
+    for k in range(min(tidig, 3)):
+        vgpr[k] = tid[k]
+    sgpr = {k: mix32((key * 0xC2B2AE35 + k * 0x27D4EB2F) & 0xFFFFFFFF) for k in range(0, 106)}
+    for k, reg in enumerate(group_regs):
+        sgpr[reg] = gid[k]
+    return vgpr, sgpr, 0
+
+
+def render_env(text, lane):
+    env = make_env()
+    vid, vgpr, sgpr, vcc = lane_regs(lane)
+    env.update({"vcc_lo": vcc, "exec_lo": 0xFFFFFFFF, "scc": 0, "vid": vid})
+    env.update({"v%d" % k: v for k, v in vgpr.items() if k})
+    env.update({"s%d" % k: v for k, v in sgpr.items()})
+    entry = re.search(r"^(?:VSOut|PSOut) \w+\(([^)]*)\)", text, re.M)
+    for m in re.finditer(r"\bin(\d+) :", entry.group(1)):
+        idx = int(m.group(1))
+        env["in%d" % idx] = tuple(f32(interp_value(lane, idx, c)) for c in range(4))
+    out = {}
+    exec_nodes(parse_block(entry_lines(text, entry), 0)[0], env, out)
+    return out
+
+
+def entry_lines(text, entry):
+    lines = []
+    for line in text[text.index("{", entry.start()) + 1:].splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        if line == "}" or line.endswith("{"):
+            lines.append(line)
+            continue
+        for part in line.split(";"):
+            part = part.strip()
+            if part:
+                lines.append(part)
+    return lines
+
+
+def cs_env(lane, numthreads, gid, key, mem, lds, swz=None, layout=None):
+    env = make_env()
+    vgpr, sgpr, vcc = cs_regs(lane, numthreads, gid, key, layout)
+    env.update({"vcc_lo": vcc, "exec_lo": 0xFFFFFFFF, "scc": 0})
+    env.update({"v%d" % k: v for k, v in vgpr.items() if k})
+    env.update({"s%d" % k: v for k, v in sgpr.items()})
+    env["tid"] = tid_of(lane, numthreads)
+    env["gid"] = tuple(gid)
+    env["_ld"] = lambda a: mem.ld(u32(a))
+    env["_st"] = lambda a, v: mem.st(u32(a), u32(v))
+    env["_lds"] = lambda a: lds.ld(u32(a))
+    env["_sts"] = lambda a, v: lds.st(u32(a), u32(v))
+    env["_bar"] = lambda: 0
+    if swz is not None:
+        env["_sput"] = lambda i, v: swz.st((u32(i) & 255) << 2, u32(v))
+        env["_sget"] = lambda i: swz.ld((u32(i) & 255) << 2)
+    env["img_addr2"] = img_addr2
+    env["img_addr3"] = img_addr3
+    env["img_word"] = lambda base, w, h, x, y, c: mem.ld(img_addr2(base, w, h, x, y, c))
+    env["img_load2"] = lambda b, w, h, st, t, c: img_load2m(mem, b, u32(w), u32(h), st, t, u32(c))
+    env["img_sample2"] = lambda b, w, h, st, t, c: img_sample2m(mem, b, u32(w), u32(h), st, t, u32(c))
+    env["img_gather2"] = lambda b, w, h, st, t, c, k: img_gather2m(mem, b, u32(w), u32(h), st, t, u32(c), u32(k))
+    env["img_word3"] = lambda base, w, h, z, x, y, c: mem.ld(img_addr3(base, u32(w), u32(h), u32(z), u32(x), u32(y), u32(c)))
+    env["img_load3"] = lambda b, w, h, z, st, t, c: img_load3(mem, b, u32(w), u32(h), u32(z), st, t, u32(c))
+    env["img_sample3"] = lambda b, w, h, z, st, t, c: img_sample3(mem, b, u32(w), u32(h), u32(z), st, t, u32(c))
+    env["img_gather3"] = lambda b, w, h, z, st, t, c, k: img_gather3(mem, b, u32(w), u32(h), u32(z), st, t, u32(c), u32(k))
+    return env
+
+
+def run_hlsl_cs(text, numthreads, gid, key, mem, lds, layout=None):
+    entry = re.search(r"^\[numthreads[^\]]*\]\s*void \w+\(([^)]*)\)", text, re.M)
+    segments = [[]]
+    depth = 0
+    for line in entry_lines(text, entry):
+        if line == "_bar()":
+            if depth:
+                raise lift.Unsupported("cs_nested_barrier", 0)
+            segments.append([])
+            continue
+        if line.endswith("{"):
+            depth += 1
+        elif line == "}":
+            depth -= 1
+        segments[-1].append(line)
+    threads = numthreads[0] * numthreads[1] * numthreads[2]
+    swz = Lds()
+    envs = [cs_env(lane, numthreads, gid, key, mem, lds, swz, layout) for lane in range(threads)]
+    gone = set()
+    for segment in segments:
+        nodes = parse_block(segment, 0)[0]
+        for lane, env in enumerate(envs):
+            if lane in gone:
+                continue
+            if exec_nodes(nodes, env, {}) == "return":
+                gone.add(lane)
+
+
+def parse_block(lines, pos):
+    nodes = []
+    while pos < len(lines):
+        line = lines[pos]
+        if line == "}":
+            return nodes, pos + 1
+        if line.startswith("} else"):
+            return nodes, pos
+        if line.startswith("while (") and line.endswith("{"):
+            cond = line[line.index("(") + 1:line.rindex(")")].strip()
+            body, pos = parse_block(lines, pos + 1)
+            nodes.append(("while", cond, body))
+            continue
+        if line.startswith("if (") and line.endswith("{"):
+            cond = line[line.index("(") + 1:line.rindex(")")].strip()
+            body, pos = parse_block(lines, pos + 1)
+            node = ("if", cond, body, [])
+            head = node
+            while pos < len(lines) and lines[pos].startswith("} else"):
+                tail = lines[pos]
+                if tail == "} else {":
+                    other, pos = parse_block(lines, pos + 1)
+                    head[3].extend(other)
+                    break
+                rest = tail[tail.index("else") + 4:].strip()
+                body, pos = parse_block(lines, pos + 1)
+                nxt = ("if", rest[rest.index("(") + 1:rest.rindex(")")].strip(), body, [])
+                head[3].append(nxt)
+                head = nxt
+            nodes.append(node)
+            continue
+        nodes.append(("stmt", line))
+        pos += 1
+    return nodes, pos
+
+
+def cond_value(env, cond):
+    if cond in ("true", "1u", "1"):
+        return True
+    return bool(Interp(env).run(cond))
+
+
+def exec_nodes(nodes, env, out):
+    for node in nodes:
+        if node[0] == "stmt":
+            text = node[1]
+            if text == "break":
+                return "break"
+            if text == "return":
+                return "return"
+            if text == "continue":
+                return "continue"
+            m = re.match(r"^uint (\w+) = (.*)$", text)
+            if m:
+                eval_statement(env, (m.group(1), m.group(2)))
+                steps = env.get("__steps", 0) + 1
+                if steps > STEP_CAP:
+                    raise lift.Unsupported("hlsl_step_cap", 0)
+                env["__steps"] = steps
+                continue
+            if re.match(r"^[A-Za-z_]\w*\(", text) and text.split("(", 1)[0] in env:
+                Interp(env).run(text)
+                continue
+            m = re.match(r"^([A-Za-z_]\w*) = (.*)$", text)
+            if m:
+                eval_statement(env, (m.group(1), m.group(2)))
+                continue
+            m = re.match(r"^o\.(\w+) = float4\((.*)\)$", text)
+            if m:
+                out[m.group(1)] = [Interp(env).run(c) for c in re.findall(r"[^,]+", m.group(2))]
+            continue
+        if node[0] == "if":
+            branch = node[2] if cond_value(env, node[1]) else node[3]
+            if branch:
+                signal = exec_nodes(branch, env, out)
+                if signal:
+                    return signal
+            continue
+        rounds = 0
+        while cond_value(env, node[1]):
+            signal = exec_nodes(node[2], env, out)
+            if signal == "break":
+                break
+            rounds += 1
+            if rounds > STEP_CAP:
+                raise lift.Unsupported("hlsl_loop_cap", 0)
+    return None
+
+
+STEP_CAP = 1000000
+

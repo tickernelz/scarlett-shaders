@@ -103,11 +103,11 @@ The lift time per record is not reported as a metric: on this shared box it move
 JSON summary printed by `parity_gate.py --out` holds the run that was measured.
 
 "Equivalent (CPU evaluator)" = ISA reference per op (`kit/shaders/vectors.py`, REF) vs the HLSL the lifter renders, evaluated on the CPU
-(`kit/shaders/evaluate.py`). The evaluator's HLSL built-ins `mul_legacy` and `mad_legacy` are evaluated from `lift.PRELUDE` itself, so the
+(`kit/shaders/evaluate/`). The evaluator's HLSL built-ins `mul_legacy` and `mad_legacy` are evaluated from `lift.PRELUDE` itself, so the
 template and the evaluator cannot drift apart for the DX9 legacy rule.
 Two comparison rules, both stated because they weaken the word "identical":
 - **NaN payloads.** Two words that are both NaN (exponent all ones, non-zero mantissa) compare equal; the payload is not part of the
-  value and no hardware guarantee makes it portable (`same_bits` in `evaluate.py`). NaN against a number still fails.
+  value and no hardware guarantee makes it portable (`same_bits` in `evaluate/ops.py`). NaN against a number still fails.
 - **`mad`/`fma` round once.** HLSL `mad` may be fused or not; the evaluator and the ISA reference both compute `a * b + c` exactly
   (rational) and round once, which is what the AMD GPU does for `v_fma_f32`/`v_fmac_f32`. Evaluating them as two float roundings
   differed from the reference by one ULP on `VS_ShadowRevealDenoising` (scalar round 2).
@@ -152,7 +152,7 @@ Every real mutant dies in at least one layer. What the evaluator cannot catch, w
 Coverage of the 23 lifted records: 9 opcodes (v_and_b32, v_mov_b32, v_cvt_f32_ubyte0, v_fma_f32, exp, s_inst_prefetch, v_lshlrev_b32, s_endpgm,
 s_waitcnt; 302 instructions). Every REF in `vectors.py` is our own Python implementation (no function object shared with the evaluator); FMA is
 computed with exact rational arithmetic (Fraction, one rounding).
-Record 0 (`VS_AlphaTransmissionFullScreenTri_4f16bf6c`) -> `python3 evaluate.py evidence/shader_record0.dxbc`:
+Record 0 (`VS_AlphaTransmissionFullScreenTri_4f16bf6c`) -> `python3 -m evaluate evidence/shader_record0.dxbc`:
 components=24 mismatch=0; pos0 vid 0/1/2 = (-1,1), (-1,-3), (3,1). Negative controls: snapshot alone neutralised -> mismatch=3 (pos0.x in 3 lanes);
 bitcast alone neutralised -> mismatch=0 (the CPU evaluator cannot tell a float from a bitcast; class 1 is proven from the `emit()` code, not from the evaluator).
 
@@ -293,7 +293,7 @@ the branch targets and the instruction after every branch, every block body is l
     }
 
 `exp` snapshots each enabled channel into `o_<target>_<k>` at the export site, because an export inside a loop must not be re-evaluated at
-the end. `s_endpgm` becomes `break`. Evaluation: `evaluate.py` parses the rendered text into if/while/break/continue nodes.
+the end. `s_endpgm` becomes `break`. Evaluation: `evaluate/` parses the rendered text into if/while/break/continue nodes.
 
 **`s_mov_b64`.** Pair semantics in both the lifter and the ISA reference: SGPR pair (copy low and high through a temp against overlap),
 `exec` (0xFFFFFFFF/0, the 32-lane wave this model assumes), `vcc` (vcc_lo/vcc_hi), and a 64-bit literal. The decoder now sizes a SOP1
