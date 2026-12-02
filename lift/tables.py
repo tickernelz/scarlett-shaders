@@ -12,6 +12,7 @@ class Unsupported(Exception):
         Exception.__init__(self, "%s at byte %d %s" % (op, offset, detail))
         self.op = op
         self.offset = offset
+        self.detail = detail
 
 
 F = "f"

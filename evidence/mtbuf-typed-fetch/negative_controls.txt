@@ -1,0 +1,17 @@
+control 1: swap ids 24 and 25 in amdgcn.MTBUF_FORMATS, run the unit tests
+  FAILED (failures=1, skipped=1)
+  -> the golden-table test fails: the table is pinned, not self-checked
+
+control 2: the same mutation through vectors.py and the device probe
+  (run 2026-12-02 on the mutated copy of the same tree)
+  vectors.py    -> exit 0, all gates pass (the emitted text and the model share the table)
+  typed-compare -> 38 formats, 275,456 words, 8,183 mismatch, 36/38 formats pass:
+    2_10_10_10_UINT   element=0 channel=0 gpu=00000004 model=00000000
+    2_10_10_10_UNORM  element=0 channel=0 gpu=3b802008 model=00000000
+  -> only the packed formats fail, which is the claim the device gate pins
+
+control 3: the integer normalisation against the exact rational model (the whole range)
+  unorm8  0
+  unorm16 0
+  snorm8  0
+  snorm16 0
