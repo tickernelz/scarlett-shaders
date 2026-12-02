@@ -13,7 +13,7 @@ python3 vectors.py
 python3 -m unittest discover -s tests
 ```
 
-`vectors.py` must report `fail=0` and the unit tests must be OK. The gates that need game data take its path as an argument; the README lists them.
+A repository that builds DLLs must produce the same sha256 twice. Every command must pass, and the README lists the expected numbers.
 
 ## Checks every change must pass
 
