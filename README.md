@@ -57,7 +57,7 @@ Expected numbers on current `main`, for a quick sanity check:
 | Command | Expected |
 | --- | --- |
 | `vectors.py` | decoder 60/60, scc 10,752/10,752, per-op 4,411/4,411, programs, pair_ops, exec_ops and texture models all `fail=0` |
-| `python3 -m unittest discover -s tests` | 67 tests OK, 1 skipped (needs the runtime dump) |
+| `python3 -m unittest discover -s tests` | 73 tests OK, 1 skipped (needs the runtime dump) |
 | `rpf9_shaders.py verify` | 26,503 records, 26,698 hardware stages, exit 0 |
 | `measure.py --count 100 --lanes 16` | compiles 30/100, equivalent 30/30, unsupported 70, 0 errors |
 | `evidence/mtbuf-typed-fetch/mtbuf_sample.py <rpf> 100` | 178 typed loads in 78 records, 178 modelled, 0 refused |

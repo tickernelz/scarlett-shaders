@@ -807,7 +807,7 @@ Removing the `discard` from `lift/render.py` fails the export-after-kill row
 null-only row (`mismatch=4` on lanes 0, 2, 4, 6), and dropping the ISA's valid clear fails
 the valid-mask row (`mismatch=4`). All layers stay green: decoder 60/60 (with the mrtz and
 null words pinned), scc 10,752/10,752, per-op 4,411/4,411, programs, pair_ops, texture and
-mtbuf models fail=0, 67 unit tests OK.
+mtbuf models fail=0, 73 unit tests OK (1 skipped).
 
 **Not covered.** Stencil through mrtz component y (`SV_StencilRef`), a compressed depth
 export, and a null export with components are refused. A target that did
