@@ -38,6 +38,8 @@ uint bfi(uint src0, uint src1, uint src2) { return (src0 & src2) | (src1 & ~src2
 float med3(float a, float b, float c) { return max(min(a, b), min(max(a, b), c)); }
 float rcp(float a) { return 1.0 / a; }
 float rsqrt(float a) { return 1.0 / sqrt(a); }
+uint mbcnt_lo(uint mask, uint base, uint lane) { uint m = (lane >= 32u) ? 0xFFFFFFFFu : ((1u << (lane & 31u)) - 1u); return base + countbits(mask & m); }
+uint mbcnt_hi(uint mask, uint base, uint lane) { uint m = (lane < 32u) ? 0u : ((1u << (lane & 31u)) - 1u); return base + countbits(mask & m); }
 float2 f16topair(uint v) { return float2(f16tof32(v & 0xFFFFu), f16tof32(v >> 16)); }
 int4 unpack_i8(int v) { int4 r; r.x = (v << 24) >> 24; r.y = (v << 16) >> 24; r.z = (v << 8) >> 24; r.w = v >> 24; return r; }
 uint dot2c(uint a, uint b) { return asuint(dot(f16topair(a), f16topair(b))); }

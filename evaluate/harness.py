@@ -17,7 +17,7 @@ def spec_args(spec):
             and (i == 0 or not (spec[i - 1].isalnum() or spec[i - 1] == "_"))}
 
 
-PRELUDE_EVAL = {"mul_legacy", "mad_legacy", "_ldb", "mtb_sx", "mtb_uscale", "mtb_sscale", "f16_rne"}
+PRELUDE_EVAL = {"mul_legacy", "mad_legacy", "_ldb", "mtb_sx", "mtb_uscale", "mtb_sscale", "f16_rne", "mbcnt_lo", "mbcnt_hi"}
 
 
 def prelude_functions():
@@ -56,7 +56,7 @@ def make_env():
         "exp2": F(lambda v: math.nan if math.isnan(v) else (2.0 ** v if -150 < v < 128 else (0.0 if v < 0 else math.inf))), "log2": F(lambda v: math.log2(v) if v > 0 else (-math.inf if v == 0 else math.nan)),
         "sin": F(lambda v: math.sin(v) if math.isfinite(v) else math.nan), "cos": F(lambda v: math.cos(v) if math.isfinite(v) else math.nan), "saturate": sat, "reversebits": reversebits,
         "firstbithigh": firstbithigh, "firstbitlow": firstbitlow,
-        "f16_rne": f16_round, "f16tof32": f16_to_f32, "countbits": lambda x: bin(u32(x)).count("1"),
+        "f32tof16": f16_round, "f16_rne": f16_round, "f16tof32": f16_to_f32, "countbits": lambda x: bin(u32(x)).count("1"),
         "isnan": lambda x: 1 if math.isnan(f32(x)) else 0,
         "mulhi": mulhi, "mulhi_i": mulhi_i, "mul_u24": mul_u24, "mul_i24": mul_i24, "mulhi_u24": mulhi_u24, "mulhi_i24": mulhi_i24,
         "bfe": bfe, "bfe_i": bfe_i, "bfi": bfi,

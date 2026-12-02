@@ -374,6 +374,17 @@ class Isa(object):
         ref = vectors.REF.get(n)
         if n == "v_nop":
             return None
+        if i.format == "vop1" and n == "v_readfirstlane_b32":
+            self.wr_s(f["sdst"], self.val(f["src0"]))
+            return None
+        if i.format == "vop3" and n in ("v_mbcnt_lo_u32_b32", "v_mbcnt_hi_u32_b32"):
+            mask, base = self.val(f["src0"]), self.val(f["src1"])
+            if n.endswith("_lo_u32_b32"):
+                m = 0xFFFFFFFF if self.lid >= 32 else ((1 << self.lid) - 1)
+            else:
+                m = 0 if self.lid < 32 else ((1 << (self.lid - 32)) - 1)
+            self.wr(f["vdst"], base + bin(mask & m).count("1"))
+            return None
         if i.format in ("vop1", "vop2"):
             if ref is None:
                 raise lift.Unsupported("isa-" + str(n), i.offset)
