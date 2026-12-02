@@ -222,6 +222,43 @@ def exec_ops():
                 bits_got = bits(value) if isinstance(value, float) else value
                 if not ev.same_bits(want, bits_got):
                     bad5 += 1
+    code6 = [
+        ins(0, "sop1", "s_mov_b32", 0x03, 4, {"sdst": 4, "ssrc0": 126}),
+        ins(4, "vintrp", "v_interp_p2_f32", 1, 4, {"vdst": 1, "vaddr": 2, "attr": 0, "attrchan": 0}),
+        ins(8, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 2, "src0": amdgcn.Operand("fconst", 0.5)}),
+        ins(12, "vopc", "v_cmpx_lt_f32", 0x11, 4, {"src0": amdgcn.Operand("vgpr", 1), "src1": amdgcn.Operand("vgpr", 2), "sdst": 106}),
+        ins(16, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 3, "src0": amdgcn.Operand("fconst", 2.0)}),
+        ins(20, "sop1", "s_mov_b32", 0x03, 4, {"sdst": 126, "ssrc0": 4}),
+        ins(24, "exp", "exp", 0, 8, {"target": 0, "en": (True, True, False, False), "done": True,
+                                     "compr": False, "vm": True, "src": [3, 3, 0, 0]}),
+        ins(32, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0}),
+    ]
+    lifter6, decoded6 = lift.lift_function(None, "ps", {"ps_input_ena": 0}, ins=code6)
+    text6 = lifter6.render()
+    bad6 = 0
+    live6 = 0
+    for lane in range(8):
+        isa = ev.Isa(decoded6, lane, 0, ps_ena=0, stage="ps")
+        isa.run()
+        hl = ev.render_env(text6, lane)
+        got = pixel_out(hl)
+        live6 += 1 if isa.valid else 0
+        if set(got) != set(isa.out):
+            bad6 += 1
+            continue
+        for tgt in isa.out:
+            for k in range(4):
+                want = isa.out[tgt][k]
+                if want is None:
+                    continue
+                value = got[tgt][k]
+                bits_got = bits(value) if isinstance(value, float) else value
+                if not ev.same_bits(want, bits_got):
+                    bad6 += 1
+    rows.append(("exec restored by a 32-bit mov reaches the export",
+                 "ok" if bad6 == 0 and live6 == 8
+                 else "mismatch=%d live=%d/%d" % (bad6, live6, 8)))
+
     rows.append(("exec restored by s_or_b64 reaches the export",
                  "ok" if bad5 == 0 and live5 == 8
                  else "mismatch=%d live=%d/%d text=%s" % (bad5, live5, 8, "s_or_b64" in text5)))
