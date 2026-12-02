@@ -279,6 +279,72 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
             raise Unsupported("mbcnt_lane_unknown", ins.offset)
         self.vw(f["vdst"], "%s(%s, %s, %s)" % (fn, self.operand(f["src0"]), self.operand(f["src1"]), self.lane_expr()))
 
+    def vopc_sdwa(self, ins):
+        f = ins.fields
+        name = ins.name
+        for k in ("src0_sext", "src0_neg", "src0_abs", "src1_sext", "src1_neg", "src1_abs"):
+            if f.get(k):
+                raise Unsupported("sdwa_mod_%s" % k[5:], ins.offset, name)
+        if name is None:
+            raise Unsupported("sdwa_op_0x%x" % f["op"], ins.offset)
+        a = "sdwa_src(%s, %du)" % (self.operand(f["src0"]), f["src0_sel"])
+        b = "sdwa_src(%s, %du)" % (self.operand(f["src1"]), f["src1_sel"])
+        if name.startswith("v_cmpx"):
+            cond = self.subst(self.template(CMP, name.replace("v_cmpx_", "v_cmp_", 1))[0], {"a": a, "b": b})
+            if self.stage == "cs":
+                if self.cs_returned:
+                    raise Unsupported("cs_cmpx_after_return", ins.offset)
+                self.body.append("    if (!(%s)) {" % cond)
+                self.body.append("        return;")
+                self.body.append("    }")
+                self.cs_returned = True
+                return
+            lane = self.lane_expr()
+            self.need("exec_hi")
+            self.body.append("    if (!(%s)) {" % cond)
+            self.body.append("        if ((%s) < 32u) {" % lane)
+            self.body.append("            exec_lo = exec_lo & ~(1u << ((%s) & 31u));" % lane)
+            self.body.append("        } else {")
+            self.body.append("            exec_hi = exec_hi & ~(1u << ((%s) & 31u));" % lane)
+            self.body.append("        }")
+            self.body.append("    }")
+            return
+        if f["sdst"] > 104:
+            raise Unsupported("sdwa_cmp_sdst_%d" % f["sdst"], ins.offset)
+        cond = self.subst(self.template(CMP, name)[0], {"a": a, "b": b})
+        self.temps += 1
+        mask = "p%d" % self.temps
+        self.body.append("    uint %s = (%s) ? 0xFFFFFFFFu : 0u;" % (mask, cond))
+        self.store_pair(f["sdst"], mask, "0u")
+
+    def sdwa(self, ins):
+        f = ins.fields
+        name = ins.name
+        if ins.format == "vopc":
+            self.vopc_sdwa(ins)
+            return
+        if name is None:
+            raise Unsupported("sdwa_op_0x%x" % f["op"], ins.offset)
+        if ins.format == "vop1":
+            spec = self.template(ALU1, name)
+            values = {"a": "sdwa_src(%s, %du)" % (self.operand(f["src0"]), f["src0_sel"])}
+        elif ins.format == "vop2":
+            spec = self.template(ALU2, name)
+            values = {"a": "sdwa_src(%s, %du)" % (self.operand(f["src0"]), f["src0_sel"]),
+                      "b": "sdwa_src(%s, %du)" % (self.operand(f["src1"]), f["src1_sel"])}
+        else:
+            raise Unsupported("sdwa_%s" % ins.format, ins.offset)
+        try:
+            expr = self.subst(spec[0], values)
+        except KeyError:
+            raise Unsupported("sdwa_" + name, ins.offset)
+        if spec[1] == F:
+            expr = "asuint(%s)" % expr
+        self.temps += 1
+        tmp = "t%d" % self.temps
+        self.body.append("    uint %s = %s;" % (tmp, expr))
+        self.vw(f["vdst"], "sdwa_dst(%s, %s, %du, %du)" % (self.dst_read(f["vdst"]), tmp, f["dst_sel"], f["dst_unused"]))
+
     @staticmethod
     def subst(template, values):
         out = []
@@ -393,6 +459,9 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
     def pair_dst(self, dst):
         if dst == 124:
             raise Unsupported("sop_dst_m0", self.offset)
+        if dst == 106:
+            self.need("vcc_hi")
+            return "vcc_lo", "vcc_hi"
         if dst == 126:
             self.need("exec_hi")
             return "exec_lo", "exec_hi"
@@ -601,6 +670,9 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
                 self.body.append("if (%s) {" % self.branch_open[ins.offset])
                 return
         if f.get("modifier"):
+            if f["modifier"] == "sdwa":
+                self.sdwa(ins)
+                return
             raise Unsupported(f["modifier"], ins.offset, "%s op 0x%x" % (ins.format, ins.opcode or 0))
         if name is None:
             raise Unsupported("%s_op_0x%x" % (ins.format, ins.opcode or 0), ins.offset)

@@ -10,6 +10,15 @@ PRELUDE_MATH = """uint _mix(uint x) { x = (x ^ (x >> 16)) * 0x7FEB352Du; x = (x 
 uint _rc(uint v, uint k) { return _mix(v * 0xC2B2AE35u + k * 0x27D4EB2Fu); }
 uint mbcnt_lo(uint mask, uint base, uint lane) { uint m = (lane >= 32u) ? 0xFFFFFFFFu : ((1u << (lane & 31u)) - 1u); return base + countbits(mask & m); }
 uint mbcnt_hi(uint mask, uint base, uint lane) { uint m = (lane < 32u) ? 0u : ((1u << (lane & 31u)) - 1u); return base + countbits(mask & m); }
+uint sdwa_src(uint v, uint sel) { return (sel == 6u) ? v : ((sel >= 4u) ? ((v >> ((sel - 4u) * 16u)) & 0xFFFFu) : ((v >> (sel * 8u)) & 0xFFu)); }
+uint sdwa_dst(uint old, uint res, uint sel, uint unused) {
+    uint shift = (sel == 6u) ? 0u : ((sel >= 4u) ? ((sel - 4u) * 16u) : (sel * 8u));
+    uint mask = (sel == 6u) ? 0xFFFFFFFFu : ((sel >= 4u) ? 0xFFFFu : 0xFFu);
+    uint part = (res & mask) << shift;
+    if (unused == 2u) { return (old & ~(mask << shift)) | part; }
+    if (unused == 1u) { uint sign = (sel == 6u) ? 0u : ((res >> ((sel >= 4u) ? 15u : 7u)) & 1u); return (sign != 0u ? ~(mask << shift) : 0u) | part; }
+    return part;
+}
 uint f16_rtz(float x) { uint b = asuint(x); uint s = (b >> 16) & 0x8000u; uint e = (b >> 23) & 0xFFu; uint m = b & 0x7FFFFFu;
     if (e == 0xFFu) { return s | 0x7C00u | (m != 0u ? 0x200u : 0u); }
     int x16 = int(e) - 112;
