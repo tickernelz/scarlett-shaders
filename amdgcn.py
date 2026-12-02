@@ -558,6 +558,9 @@ def decode_at(words, pos):
                   "src0": src9(w1 & 0x1FF, w2 if n == 3 else None),
                   "src1": src9((w1 >> 9) & 0x1FF, w2 if n == 3 else None),
                   "src2": src9((w1 >> 18) & 0x1FF, w2 if n == 3 else None)}
+        if fmt == "vop3p":
+            fields["hi"] = (bool((w1 >> 27) & 1), bool((w1 >> 28) & 1), bool((w >> 14) & 1))
+            fields["omod"] = 0
         if fmt == "vop3" and opcode in VOP3_INTRP:
             field = w1 & 0xFF
             fields["attr"] = field & 0x3F

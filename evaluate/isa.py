@@ -164,6 +164,12 @@ class Isa(object):
         else:
             raise lift.Unsupported("isa-" + str(n), 0)
 
+    def mix_val(self, op, high_half, is16):
+        bits = self.val(op)
+        if not is16:
+            return bits
+        return f16_to_f32((bits >> 16) if high_half else (bits & 0xFFFF))
+
     def interp(self, attr, chan):
         return interp_value(self.lane, attr, chan)
 
@@ -399,6 +405,11 @@ class Isa(object):
             if "f(d)" in spec:
                 args = args + [self.v.get(f["vdst"], 0)]
             self.wr(f["vdst"], ref(*args))
+        elif i.format == "vop3p":
+            if n != "v_fma_mix_f32":
+                raise lift.Unsupported("isa-" + str(n), i.offset)
+            self.wr(f["vdst"], vectors.REF["v_fma_f32"](
+                *[self.mix_val(f["src%d" % k], f["op_sel"][k], f["hi"][k]) for k in range(3)]))
         elif i.format == "vopc":
             if ref is None and n.startswith("v_cmpx"):
                 ref = vectors.REF.get(n.replace("v_cmpx_", "v_cmp_", 1))
