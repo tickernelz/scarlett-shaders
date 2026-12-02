@@ -53,7 +53,7 @@ ALU1 = {
     "v_fract_f32": ("frac(f(a))", F), "v_exp_f32": ("exp2(f(a))", F),
     "v_log_f32": ("log2(f(a))", F), "v_sin_f32": ("sin(f(a) * 6.283185307179586)", F),
     "v_cos_f32": ("cos(f(a) * 6.283185307179586)", F), "v_not_b32": ("~a", U),
-    "v_cvt_f16_f32": ("f32tof16(f(a))", U), "v_cvt_f32_f16": ("f16tof32(a & 0xFFFFu)", F),
+    "v_cvt_f16_f32": ("f16_rne(f(a))", U), "v_cvt_f32_f16": ("f16tof32(a & 0xFFFFu)", F),
     "v_bfrev_b32": ("reversebits(a)", U), "v_ffbh_u32": ("firstbithigh(a)", U),
     "v_ffbl_b32": ("firstbitlow(a)", U), "v_ffbh_i32": ("firstbithigh(asint(a))", U),
 }

@@ -168,20 +168,27 @@ def _mx(a, b):
     return b if a != a else (a if b != b else max(a, b))
 
 
+def _round_keep_sign(fn, v):
+    if not math.isfinite(v):
+        return v
+    r = fn(v)
+    return float(math.copysign(r, v)) if r == 0 else float(r)
+
+
 def _fl(v):
-    return v if not math.isfinite(v) else float(math.floor(v))
+    return _round_keep_sign(math.floor, v)
 
 
 def _ce(v):
-    return v if not math.isfinite(v) else float(math.ceil(v))
+    return _round_keep_sign(math.ceil, v)
 
 
 def _tr(v):
-    return v if not math.isfinite(v) else float(math.trunc(v))
+    return _round_keep_sign(math.trunc, v)
 
 
 def _rn(v):
-    return v if not math.isfinite(v) else float(math.floor(v + 0.5) if v >= 0 else math.ceil(v - 0.5))
+    return _round_keep_sign((lambda x: math.floor(x + 0.5) if x >= 0 else math.ceil(x - 0.5)), v)
 
 
 def _fr(v):
