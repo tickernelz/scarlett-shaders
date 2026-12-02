@@ -28,19 +28,31 @@ jobs:
             | grep -E '^\+\s*#' \
             | grep -v -E '^\+\s*#!' || true)
           [ -z "$added" ] || { echo "$added"; exit 1; }
-      - name: No internal task ids
-        run: |
-          hits=$(git grep -inE 'zha[-_]?[0-9]{3,}' || true)
-          [ -z "$hits" ] || { echo "$hits"; exit 1; }
       - name: No bloated comments or docstrings
         run: |
           python3 tools/check-comments.py
           python3 tools/test_check_comments.py
-      - name: File size cap (2,000 lines)
+      - name: No internal task ids
         run: |
-          bad=$(git ls-files -z '*.py' '*.md' '*.yml' '*.yaml' '*.hlsl' \
-            | xargs -0 wc -l | awk '$1 > 2000 && $2 != "total"')
-          [ -z "$bad" ] || { echo "$bad"; exit 1; }
+          bash tools/check-task-ids.sh .
+          tmp=$(mktemp -d)
+          git -C "$tmp" init -q
+          printf 'see Z%sA-999\n' H > "$tmp/planted.md"
+          git -C "$tmp" add planted.md
+          if bash tools/check-task-ids.sh "$tmp" >/dev/null; then echo 'negative control: a planted task id must fail the check'; exit 1; fi
+      - name: File size budget
+        run: bash tools/check-file-size.sh
+      - name: File size budget negative control
+        run: |
+          tmp=$(mktemp -d)
+          seq 1 2100 > "$tmp/big.py"
+          if bash tools/check-file-size.sh --allow "$tmp/missing" "$tmp/big.py" >/dev/null; then echo 'negative control: a 2100-line file must fail'; exit 1; fi
+          seq 1 1100 > "$tmp/warn.py"
+          out=$(bash tools/check-file-size.sh --allow "$tmp/missing" "$tmp/warn.py") || { echo 'a 1100-line file must only warn'; exit 1; }
+          printf '%s\n' "$out" | grep -q '^WARN' || { echo 'the 1100-line file produced no warning'; exit 1; }
+          cp "$tmp/big.py" "$tmp/ok.py"
+          printf '%s\n' "$tmp/ok.py" > "$tmp/allow"
+          bash tools/check-file-size.sh --allow "$tmp/allow" "$tmp/ok.py" >/dev/null || { echo 'an allow-listed 2100-line file must pass'; exit 1; }
       - name: Decoder, lifter and evaluator vectors
         run: python3 vectors.py
       - name: Unit tests

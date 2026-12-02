@@ -1,0 +1,57 @@
+name: Bug report
+description: A decoder, lifter or gate produces a wrong number
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for measuring. A report with the command and its numbers can be reproduced; one without cannot.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened
+      description: One or two sentences, in plain words.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected instead
+      description: The number or output you expected, and the record or instruction that should produce it.
+    validations:
+      required: true
+  - type: textarea
+    id: hashes
+    attributes:
+      label: Revision and input hashes
+      description: Output of these two commands.
+      value: |
+        git rev-parse HEAD
+        sha256sum shaders.rpf
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output lines
+      description: The command, its full output and the exit code, unedited. Trim path prefixes if you must and say so.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Python, DXC and dxv versions, LLVM version, kernel.
+      placeholder: Python 3.12.x, DXC v1.9.x, LLVM 20.x, Fedora 44, kernel 7.x
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: How you ran it
+      description: The exact command and any environment variables you set (RPF_PATH, DXC_DIR).
+      render: sh
+    validations:
+      required: true

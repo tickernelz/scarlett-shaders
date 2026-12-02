@@ -1,14 +1,23 @@
-# scarlett-shaders
+<p align="center">
+  <strong>scarlett-shaders</strong><br>
+  <sub>The offline reader and lifter for the console build's <code>shaders.rpf</code>.</sub>
+</p>
 
-Offline reader and lifter for the console build's `shaders.rpf`. It parses the archive, decodes the AMD GFX10 (RDNA2)
-machine code inside each record, and lifts that code to HLSL which DXC compiles to DXIL. Part of scarlett-kit.
+<p align="center">
+  <a href="#01--how-it-works">How it works</a> ·
+  <a href="#02--status">Status</a> ·
+  <a href="#03--try-it">Try it</a> ·
+  <a href="#04--documentation">Documentation</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
 
-The repository ships code and measured evidence, not game data. `shaders.rpf`, the title executable and the runtime
-compute dump are external inputs; every gate that needs one takes its path as an argument.
+Offline reader and lifter for the console build's `shaders.rpf`. It parses the archive, decodes the AMD GFX10 (RDNA2) machine code inside each record, and lifts that code to HLSL which DXC compiles to DXIL. Part of [scarlett-kit](https://github.com/tickernelz/scarlett-kit).
 
-## What the pieces do
+The repository ships code and measured evidence, not game data. `shaders.rpf`, the title executable and the runtime compute dump are external inputs; every gate that needs one takes its path as an argument.
 
-| file | role |
+## `01 / how it works`
+
+| File | Role |
 | --- | --- |
 | `rpf9_shaders.py` | RPF9 archive reader: records, names, DEFLATE payload, DXBC/FSSM parse, cache |
 | `shader_pack.py` | reads the engine pipeline cache in the archive tail and joins its compute entries to the records |
@@ -26,44 +35,9 @@ compute dump are external inputs; every gate that needs one takes its path as an
 | `corpus_census.py` | decode-only census of every hardware stage in the archive |
 | `DESIGN.md` | the model and every measured number, section by section |
 
-## Prerequisites
+## `02 / status`
 
-- **Python 3.12**, standard library only. No packages to install.
-- **DXC v1.9** with `dxc` and `dxv` in one directory. Set `DXC_DIR` to it; the default is `<repo>/../../tools/dxc`,
-  which is where a scarlett-kit checkout puts it. The toolchain is not part of this repository.
-- **LLVM** `llvm-mc` with `gfx1030` support, for `parity_gate.py`. Any recent LLVM works.
-- **Game data**, for the gates that decode real shaders: `shaders.rpf` and the title executable.
-- **A runtime compute dump**, for `cs_gate.py`, `binding_plan.py` and `gpu_gate.py`: a directory holding
-  `calls.tsv`, `cs-<sha256>.bin` and `rs-<sha256>.bin`, captured from the running game.
-
-## Run from a fresh clone
-
-No game data needed:
-
-    python3 vectors.py
-    python3 -m unittest discover -s tests
-
-With game data:
-
-    export RPF_PATH=/path/to/shaders.rpf
-    python3 rpf9_shaders.py scan   "$RPF_PATH"
-    python3 rpf9_shaders.py verify "$RPF_PATH"
-    python3 rpf9_shaders.py stages "$RPF_PATH" --name VS_VoxelizeGeneric_b300ca2e_Wrapped
-    python3 rpf9_shaders.py extract "$RPF_PATH" --name MSNC_VS_TransformSkin_eaa4dac2_Wrapped --cache out/cache
-    python3 measure.py "$RPF_PATH" --count 100 --lanes 16 --workdir out/m --out out/m100.json
-    python3 exe_dxbc.py /path/to/title.exe --workdir out/x --out out/x.json --lanes 16
-    python3 parity_gate.py "$RPF_PATH" --stride 66
-    python3 corpus_census.py "$RPF_PATH" --out out/census.json
-
-With game data and the runtime compute dump:
-
-    python3 cs_gate.py /path/to/dump "$RPF_PATH" out/cs out/cs.json
-    python3 binding_plan.py verify /path/to/dump --names evidence/compute-lift/cs_gate.json
-    python3 gpu_gate.py /path/to/dump "$RPF_PATH" out/gpu out/gpu.json
-
-## What the numbers mean
-
-| number | meaning |
+| Number | Meaning |
 | --- | --- |
 | `compiles` / `dxc_valid` | DXC turned the lifted HLSL into DXIL and `dxv` accepted it |
 | `equivalent` | the ISA reference and the lifted HLSL agree on the CPU evaluator, bit-identical over the tested lanes except that two NaNs compare equal |
@@ -72,12 +46,11 @@ With game data and the runtime compute dump:
 | `plan_mismatch` | a shader's RSRC2 disagrees with its entry in `compute_binding_plan.json` |
 | `binding_mismatch` | the emitted root signature does not match the plan slot by slot |
 
-Equivalence is measured on the CPU. It is necessary, not sufficient: a GPU readback comparison is still the missing
-stage, so a passing number here is not proof that the GPU computes the same words.
+Equivalence is measured on the CPU. It is necessary, not sufficient: a GPU readback comparison is still the missing stage, so a passing number here is not proof that the GPU computes the same words.
 
 Expected numbers on current `main`, for a quick sanity check:
 
-| command | expected |
+| Command | Expected |
 | --- | --- |
 | `vectors.py` | decoder 58/58, scc 10,752/10,752, per-op 4,411/4,411, programs, pair_ops and texture models all `fail=0` |
 | `python3 -m unittest discover -s tests` | 25 tests OK, 1 skipped (needs the runtime dump) |
@@ -90,10 +63,52 @@ Expected numbers on current `main`, for a quick sanity check:
 | `binding_plan.py verify` | prints `matches ...: True`, exit 0 |
 | `gpu_gate.py` | 42/42 valid, 0 binding mismatches |
 
-## Evidence layout
+## `03 / try it`
 
-| path | what it proves |
+Prerequisites:
+
+- **Python 3.12**, standard library only. No packages to install.
+- **DXC v1.9** with `dxc` and `dxv` in one directory. Set `DXC_DIR` to it; the default is `<repo>/../../tools/dxc`, which is where a scarlett-kit checkout puts it. The toolchain is not part of this repository.
+- **LLVM** `llvm-mc` with `gfx1030` support, for `parity_gate.py`. Any recent LLVM works.
+- **Game data**, for the gates that decode real shaders: `shaders.rpf` and the title executable.
+- **A runtime compute dump**, for `cs_gate.py`, `binding_plan.py` and `gpu_gate.py`: a directory holding `calls.tsv`, `cs-<sha256>.bin` and `rs-<sha256>.bin`, captured from the running game.
+
+From a fresh clone, no game data needed:
+
+```sh
+git clone https://github.com/tickernelz/scarlett-shaders.git
+cd scarlett-shaders
+python3 vectors.py
+python3 -m unittest discover -s tests
+```
+
+With game data:
+
+```sh
+export RPF_PATH=/path/to/shaders.rpf
+python3 rpf9_shaders.py scan   "$RPF_PATH"
+python3 rpf9_shaders.py verify "$RPF_PATH"
+python3 rpf9_shaders.py stages "$RPF_PATH" --name VS_VoxelizeGeneric_b300ca2e_Wrapped
+python3 rpf9_shaders.py extract "$RPF_PATH" --name MSNC_VS_TransformSkin_eaa4dac2_Wrapped --cache out/cache
+python3 measure.py "$RPF_PATH" --count 100 --lanes 16 --workdir out/m --out out/m100.json
+python3 exe_dxbc.py /path/to/title.exe --workdir out/x --out out/x.json --lanes 16
+python3 parity_gate.py "$RPF_PATH" --stride 66
+python3 corpus_census.py "$RPF_PATH" --out out/census.json
+```
+
+With game data and the runtime compute dump:
+
+```sh
+python3 cs_gate.py /path/to/dump "$RPF_PATH" out/cs out/cs.json
+python3 binding_plan.py verify /path/to/dump --names evidence/compute-lift/cs_gate.json
+python3 gpu_gate.py /path/to/dump "$RPF_PATH" out/gpu out/gpu.json
+```
+
+## `04 / documentation`
+
+| Path | What it proves |
 | --- | --- |
+| `DESIGN.md` | the model and every measured number, section by section |
 | `evidence/rpf9_layout.md`, `evidence/shader_first_bytes.txt` | archive layout and per-record bytes |
 | `evidence/shader_record0.dxbc`, `evidence/shaders_m8/` | the reference record and its lifted HLSL |
 | `evidence/sample100-baseline/` | baseline of the first 100 records |
@@ -104,20 +119,17 @@ Expected numbers on current `main`, for a quick sanity check:
 
 Every JSON in `evidence/` is written by the command named next to it in `DESIGN.md`. Numbers are never hand-edited.
 
-## Continuously checked
+## `05 / contributing`
 
-On every push and pull request, CI runs: no commented-out source lines in a pull request diff, no internal task ids
-anywhere in the tree, no hand-written file above 2,000 lines, `vectors.py`, and the unit tests. See `.github/workflows/ci.yml`.
+Read [CONTRIBUTING.md](CONTRIBUTING.md); pull requests use [.github/pull_request_template.md](.github/pull_request_template.md). On every push and pull request, CI runs: no commented-out source lines in a pull request diff, no internal task ids anywhere in the tree, the bloated-comment check, the file-size check, `vectors.py`, and the unit tests. See `.github/workflows/ci.yml`.
 
-## Contributing
+Where help is wanted:
 
-Read `CONTRIBUTING.md`. Pull requests use `.github/pull_request_template.md`.
-
-## Where help is wanted
-
-- Lift the remaining pixel-shader ops: `v_interp_p1_f32` needs a real interpolation model, `image_load` needs the
-  resource type read from its descriptor.
+- Lift the remaining pixel-shader ops: `v_interp_p1_f32` needs a real interpolation model, `image_load` needs the resource type read from its descriptor.
 - Build the GPU readback stage on Windows D3D12 and on vkd3d-proton, so equivalence becomes a hardware result.
 - Capture root signatures for graphics pipelines, so graphics shaders can be lifted with their real bindings.
-- Explain the fields the decoder still guesses: the FSSM closing frame, the record entry table, the shader pack
-  graphics entries.
+- Explain the fields the decoder still guesses: the FSSM closing frame, the record entry table, the shader pack graphics entries.
+
+## `06 / license`
+
+MIT, see [LICENSE](LICENSE). The repository ships code and measured evidence, not game data.
