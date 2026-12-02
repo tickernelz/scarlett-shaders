@@ -1,6 +1,5 @@
 """AMD GFX10 (RDNA2) instruction decoder for the FSSM code sections of shaders.rpf.
-Opcode name tables were generated from LLVM (llvm-mc --disassemble/--assemble, gfx1030 union gfx1010); opcode names are facts, not copied code.
-"""
+Opcode name tables were generated from LLVM (llvm-mc --disassemble/--assemble, gfx1030 union gfx1010); opcode names are facts, not copied code."""
 import struct
 
 S_ENDPGM = 0xBF810000
