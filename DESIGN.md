@@ -206,11 +206,32 @@ Recorded risks:
   as Unsupported until the GPU readback proves which semantics the Scarlett target uses.
 - **DX9 legacy multiply** (`v_mul_legacy_f32`, `mad_legacy`): per the RDNA ISA `0.0 * x = 0.0` even for x = inf/NaN. The template, the reference
   and the evaluator all carry the rule `(a == 0.0 || b == 0.0) ? 0.0 : a * b`; `pow = exp(log(x) * y)` with x = 0 depends on it.
-- **Denormal mode** (measured 2026-12-02, ZHA-8801): MODE.FP_DENORM defaults to 0 and no MS record writes MODE (only hwreg 12/13 are set).
-  The PC stack flushes denormal results for add/sub/mad in the default DXC variant (probe: `mad(0x00000001,0x00000002,0x00000010)=0`,
-  `sub(0x00800000,0x00800001)=0x80000000`) but the `-Gis` variant preserves them, so a single reference model cannot satisfy both: flushing the
-  reference flips the `-Gis` words and leaves the plain words (21/29 vs 21/24 in the two runs). Only `rcp`/`rsq`/`sqrt` flush in the
-  reference (record 48), because the prelude's `1.0 /` form is lowered with FTZ by the device compiler in both variants.
+- **Denormal mode** (measured 2026-12-02/03, ZHA-8801/ZHA-8869): MODE.FP_DENORM defaults to 0 and no MS record writes MODE (only hwreg
+  12/13 are set), so the console default is FLUSH_IN_FLUSH_OUT (still unverified on console hardware). On the RX 6800 XT through
+  vkd3d-proton `asfloat(0x00000001)` round-trips, `* 2.0` gives 0 and `0x007fffff * 2.0` gives 0 (probe in `evidence/ms-gate`).
+  The mode is an explicit parameter now, not hardcoded: `flushed`, `flush_denormal_bits`, `fma_float`, `sat`, `med3` and the
+  `Interp` arithmetic take `ftz` (`None` reads the run switch `evaluate.set_flush`, default flush); `make_env`/`render_env`/
+  `cs_env` build the environment in that mode; `vectors.py` `_call` and `fma_ref` take the same flag, and
+  `python3 vectors.py --denorm preserve` runs every reference op with the flush off.
+  Three paths stay flushed in both modes because the compiled DXIL forces it, not MODE: `rcp`, `rsq`, `sqrt`, `rcp_iflag` (the
+  prelude's `1.0 /` form is lowered with FTZ in both DXC variants) and `v_mul_legacy_f32` (its denormal-input rule is the legacy one).
+  The gate records the mode: `gpu/parity_run.py prepare --denorm M` writes `<dir>/run.json`, `compare --denorm M` exits 2 when the
+  directory was prepared in another mode, and `parity.json` carries `{"denorm": M, "denorm_recorded": M, "results": [...]}`.
+  Measured on `evidence/ms-gate`: one complete prepare+run+compare per mode (21 MS records, 42 jobs, "pgpu: done jobs=42
+  failed=0" each) gives flush 21/21 plain and 21/21 Gis with 0 of 11,151 words, and preserve 18/21 and 18/21 with 3 words in the
+  three TransformSkinEntityMask records, record 46 still passing; the ZHA-8862 readback reproduces all four counts. Preserve is an
+  oracle control, not a device target: the device flushes.
+  Paths that had neither a flush nor a vector are closed and each one has a vector: saturate (operand and result), the exp2 and
+  log2 results, the f16 operand (`f16_rne`), `abs`; and `Interp` `0/0` now returns NaN instead of +inf (`1/0` stays ±inf),
+  reachable once a denormal/denormal pair flushes to 0/0. `vectors.py` prints `denorm ... flush=... noflush=...` and
+  `denorm fail=0`; `evidence/ms-gate/README.txt` holds the measured HEAD-vs-branch table (sat, abs, the exp2 result, 0/0 and
+  float-to-integer change word; log2 and `f16_rne` cannot produce a different word and their vectors say so).
+- **Float to integer** (ZHA-8869): the RDNA 2 ISA reference (AMD, 30-November-2020, VOP1 opcode 7 and 8) states for V_CVT_U32_F32 and
+  V_CVT_I32_F32: "out-of-range floating point values (including infinity) saturate. NaN is converted to 0." The reference used
+  0xFFFFFFFF/0x80000000 for NaN and 0xFFFFFFFF for negative unsigned; it now follows the manual (NaN → 0, -1.0 → 0 unsigned,
+  ±infinity saturates to the destination bounds), which is also what the RX 6800 XT returns through vkd3d-proton (measured:
+  `(uint)asfloat(0x7FC00000) = 0`, `(uint)(-1.0) = 0` = 0). MS records do not exercise that case, so it is no longer skipped in the
+  vectors instead of being gated away.
 - **f16 conversion** (measured 2026-12-02, ZHA-8801): DXIL `f32tof16` rounds toward zero and saturates to max-finite (20/20 probe values),
   while `V_CVT_F16_F32` follows the MODE rounding (RNE by default) and `V_CVT_PKRTZ_F16_F32` is fixed RTZ. The lift emits `f16_rne`
   (RNE + saturate) for the plain variant and `f16_rtz_pack` for the packed one; the reference clamps both at 0x7BFF.
