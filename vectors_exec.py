@@ -354,6 +354,39 @@ def exec_ops():
                  "ok" if bad9 == 0 and live9 == 0
                  else "mismatch=%d live=%d/0" % (bad9, live9)))
 
+    code10 = [
+        ins(0, "sop1", "s_mov_b64", 0x04, 8, {"sdst": 126, "ssrc0": 255, "literal": 0x0000000F, "literal_hi": 0}),
+        ins(8, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 3, "src0": amdgcn.Operand("fconst", 2.0)}),
+        ins(12, "exp", "exp", 0, 8, {"target": 0, "en": (True, True, False, False), "done": True,
+                                     "compr": False, "vm": True, "src": [3, 3, 0, 0]}),
+        ins(20, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0}),
+    ]
+    lifter10, decoded10 = lift.lift_function(None, "ps", {"ps_input_ena": 0}, ins=code10)
+    text10 = lifter10.render()
+    bad10 = 0
+    live10 = 0
+    for lane in range(8):
+        isa = ev.Isa(decoded10, lane, 0, ps_ena=0, stage="ps")
+        isa.run()
+        hl = ev.render_env(text10, lane)
+        got = pixel_out(hl)
+        live10 += 1 if isa.valid else 0
+        if set(got) != set(isa.out):
+            bad10 += 1
+            continue
+        for tgt in isa.out:
+            for k in range(4):
+                want = isa.out[tgt][k]
+                if want is None:
+                    continue
+                value = got[tgt][k]
+                bits_got = bits(value) if isinstance(value, float) else value
+                if not ev.same_bits(want, bits_got):
+                    bad10 += 1
+    rows.append(("exec restored by a 64-bit mov reaches the export on every lane",
+                 "ok" if bad10 == 0 and live10 == 8
+                 else "mismatch=%d live=%d/%d" % (bad10, live10, 8)))
+
     rows.append(("exec masked by a scalar mov predicates the export",
                  "ok" if bad7 == 0 and live7 == 0
                  else "mismatch=%d live=%d/0" % (bad7, live7)))
