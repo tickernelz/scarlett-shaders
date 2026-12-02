@@ -1,11 +1,12 @@
 """Reference semantics per op, driven by the decoder operands."""
 
+import amdgcn
 import lift
 
 from .ops import f16_to_f32, f32, f32bits, i32, u32
 from .harness import (img_addr2, img_addr3, img_gather2, img_gather2m, img_gather3, img_int,
                       img_load2, img_load2m, img_load3, img_sample2, img_sample2m, img_sample3,
-                      interp_value, lane_regs, mem_word, spec_args)
+                      interp_value, lane_regs, mem_word, mtb_conv, mtb_field, mtb_pad, spec_args)
 
 
 class Isa(object):
@@ -166,6 +167,25 @@ class Isa(object):
             if i.offset == target:
                 return n
         raise lift.Unsupported("isa_branch_target", ins.offset)
+
+    def mtbuf(self, i):
+        f = i.fields
+        name, widths, numfmt = amdgcn.mtbuf_spec(f["fmt"])
+        if name is None:
+            raise lift.Unsupported("isa-mtbuf_format_%d" % f["fmt"], i.offset)
+        if not amdgcn.mtbuf_supported(name, widths, numfmt):
+            raise lift.Unsupported("isa-mtbuf_layout_%s" % name, i.offset)
+        if i.opcode not in (0, 1, 2, 3) or f["idxen"] or f["tfe"] or not f["offen"]:
+            raise lift.Unsupported("isa-mtbuf_flags", i.offset)
+        soff = 0 if f["soffset"] == lift.MUBUF_NULL_SOFFSET else self.s.get(f["soffset"], 0)
+        addr = self.desc_base(f["srsrc"]) + self.v.get(f["vaddr"], 0) + f["offset"] + soff
+        count = i.opcode + 1
+        bit = 0
+        for k, width in enumerate(widths[:count]):
+            self.v[f["vdst"] + k] = mtb_conv(numfmt, mtb_field(addr, bit, width), width)
+            bit += width
+        for k in range(len(widths), count):
+            self.v[f["vdst"] + k] = mtb_pad(k, numfmt)
 
     def desc_base(self, sbase):
         hi = self.s.get(sbase + 1, 0) & 0xFFFF
@@ -405,6 +425,8 @@ class Isa(object):
             addr = self.desc_base(f["srsrc"]) + self.v.get(f["vaddr"], 0) + f["offset"] + soff
             for k in range(count):
                 self.v[f["vdst"] + k] = mem_word(addr + 4 * k)
+        elif i.format == "mtbuf":
+            self.mtbuf(i)
         elif i.format == "vintrp":
             if n == "v_interp_mov_f32":
                 if f["op"] != 2 or f["vaddr"] != 2:

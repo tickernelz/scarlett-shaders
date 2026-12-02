@@ -1,0 +1,12 @@
+records scanned: 100 (stage MS), records carrying a MTBUF load: 78
+MTBUF loads: 178
+
+by instruction and format:
+  tbuffer_load_format_xyzw   8_8_8_8_UNORM      79
+  tbuffer_load_format_xy     16_16_SNORM        49
+  tbuffer_load_format_xyzw   8_8_8_8_UINT       37
+  tbuffer_load_format_xyz    2_10_10_10_UNORM   10
+  tbuffer_load_format_xy     8_8_8_8_UNORM      3
+
+lift verdict per instruction:
+  modelled                 178

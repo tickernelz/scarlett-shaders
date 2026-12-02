@@ -7,7 +7,7 @@ from .driver import lift_function, render_record, stage_signature
 from .lifter import Lifter
 from .prelude import (PRELUDE, PRELUDE_CS, PRELUDE_CS_ADDR, PRELUDE_CS_OUT, PRELUDE_CS_SHARED,
                       PRELUDE_GPU, PRELUDE_GPU_IMAGE, PRELUDE_HEAD, PRELUDE_IMAGE, PRELUDE_IMAGE_MEM,
-                      PRELUDE_LERP, PRELUDE_MATH, cs_layout)
+                      PRELUDE_LERP, PRELUDE_MATH, PRELUDE_TYPED, cs_layout)
 from .tables import (ALU1, ALU2, ALU3, AMBIGUOUS_TARGET, CMP, EXP_TARGETS, F, IMAGE_DIM_2D,
                      IMAGE_DIM_2D_ARRAY, IMAGE_OPS, IMAGE_STORE, MUBUF_DWORD_LOADS,
                      MUBUF_NULL_SOFFSET, NOP_SOPP, SCALAR_BRANCHES, SCC_EXPR, SMEM_DWORD_LOADS,
@@ -17,7 +17,8 @@ __all__ = ["ALU1", "ALU2", "ALU3", "AMBIGUOUS_TARGET", "CMP", "EXP_TARGETS", "F"
            "IMAGE_DIM_2D_ARRAY", "IMAGE_OPS", "IMAGE_STORE", "Lifter", "MUBUF_DWORD_LOADS",
            "MUBUF_NULL_SOFFSET", "NOP_SOPP", "Operand", "PRELUDE", "PRELUDE_CS", "PRELUDE_CS_ADDR",
            "PRELUDE_CS_OUT", "PRELUDE_CS_SHARED", "PRELUDE_GPU", "PRELUDE_GPU_IMAGE", "PRELUDE_HEAD",
-           "PRELUDE_IMAGE", "PRELUDE_IMAGE_MEM", "PRELUDE_LERP", "PRELUDE_MATH", "SCALAR_BRANCHES",
+           "PRELUDE_IMAGE", "PRELUDE_IMAGE_MEM", "PRELUDE_LERP", "PRELUDE_MATH", "PRELUDE_TYPED",
+           "SCALAR_BRANCHES",
            "SCC_EXPR", "SMEM_DWORD_LOADS", "SMEM_NULL_SOFFSET", "SOP1", "SOP2", "SOPC", "S_ENDPGM",
            "TAKEN", "TESTED", "U", "Unsupported", "amdgcn", "cs_layout", "lift_function",
            "render_record", "stage_signature"]

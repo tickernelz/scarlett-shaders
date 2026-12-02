@@ -313,6 +313,35 @@ FLAT_OPS = {
 MTBUF_OPS = {
             0x00: "tbuffer_load_format_x", 0x01: "tbuffer_load_format_xy", 0x02: "tbuffer_load_format_xyz", 0x03: "tbuffer_load_format_xyzw",
             0x04: "tbuffer_store_format_x", 0x05: "tbuffer_store_format_xy", 0x06: "tbuffer_store_format_xyz", 0x07: "tbuffer_store_format_xyzw",}
+MTBUF_FORMATS = dict(enumerate((
+            "8_UNORM 8_SNORM 8_USCALED 8_SSCALED 8_UINT 8_SINT 16_UNORM 16_SNORM 16_USCALED 16_SSCALED 16_UINT 16_SINT 16_FLOAT "
+            "8_8_UNORM 8_8_SNORM 8_8_USCALED 8_8_SSCALED 8_8_UINT 8_8_SINT 32_UINT 32_SINT 32_FLOAT 16_16_UNORM 16_16_SNORM "
+            "16_16_USCALED 16_16_SSCALED 16_16_UINT 16_16_SINT 16_16_FLOAT 10_11_11_UNORM 10_11_11_SNORM 10_11_11_USCALED "
+            "10_11_11_SSCALED 10_11_11_UINT 10_11_11_SINT 10_11_11_FLOAT 11_11_10_UNORM 11_11_10_SNORM 11_11_10_USCALED "
+            "11_11_10_SSCALED 11_11_10_UINT 11_11_10_SINT 11_11_10_FLOAT 10_10_10_2_UNORM 10_10_10_2_SNORM 10_10_10_2_USCALED "
+            "10_10_10_2_SSCALED 10_10_10_2_UINT 10_10_10_2_SINT 2_10_10_10_UNORM 2_10_10_10_SNORM 2_10_10_10_USCALED "
+            "2_10_10_10_SSCALED 2_10_10_10_UINT 2_10_10_10_SINT 8_8_8_8_UNORM 8_8_8_8_SNORM 8_8_8_8_USCALED 8_8_8_8_SSCALED "
+            "8_8_8_8_UINT 8_8_8_8_SINT 32_32_UINT 32_32_SINT 32_32_FLOAT 16_16_16_16_UNORM 16_16_16_16_SNORM 16_16_16_16_USCALED "
+            "16_16_16_16_SSCALED 16_16_16_16_UINT 16_16_16_16_SINT 16_16_16_16_FLOAT 32_32_32_UINT 32_32_32_SINT 32_32_32_FLOAT "
+            "32_32_32_32_UINT 32_32_32_32_SINT 32_32_32_32_FLOAT").split(), 1))
+MTBUF_NUM_FMTS = ("UNORM", "SNORM", "USCALED", "SSCALED", "UINT", "SINT", "FLOAT")
+MTBUF_LAYOUTS = {(8,), (16,), (32,), (8, 8), (16, 16), (32, 32), (10, 10, 10, 2), (2, 10, 10, 10),
+                 (8, 8, 8, 8), (16, 16, 16, 16), (32, 32, 32, 32)}
+
+
+def mtbuf_spec(fmt):
+    """Name, channel widths from the lowest bits, and number format of an MTBUF data format id."""
+    name = MTBUF_FORMATS.get(fmt)
+    if name is None:
+        return None, None, None
+    parts = name.split("_")
+    return name, tuple(int(x) for x in reversed(parts[:-1])), parts[-1]
+
+
+def mtbuf_supported(name, widths, numfmt):
+    return widths in MTBUF_LAYOUTS and numfmt in MTBUF_NUM_FMTS
+
+
 MIMG_OPS = {
             0x00: "image_load", 0x01: "image_load_mip", 0x02: "image_load_pck", 0x03: "image_load_pck_sgn", 0x04: "image_load_mip_pck",
             0x05: "image_load_mip_pck_sgn", 0x08: "image_store", 0x09: "image_store_mip", 0x0A: "image_store_pck", 0x0B: "image_store_mip_pck",
@@ -548,11 +577,12 @@ def decode_at(words, pos):
         name = MUBUF_OPS.get(opcode)
     elif fmt == "mtbuf":
         opcode = (w >> 16) & 0x7
-        fields = {"op": opcode, "vdst": (w >> 4) & 0xFF, "vaddr": w1 & 0xFF,
-                  "srsrc": ((w >> 16) & 0x1F) * 4, "soffset": (w1 >> 24) & 0xFF,
+        fields = {"op": opcode, "vdst": (w1 >> 8) & 0xFF, "vaddr": w1 & 0xFF,
+                  "srsrc": ((w1 >> 16) & 0x1F) * 4, "soffset": (w1 >> 24) & 0xFF,
                   "idxen": bool((w >> 13) & 1), "offen": bool((w >> 12) & 1),
-                  "offset": (w1 >> 0) & 0xFFF,
-                  "glc": bool((w1 >> 14) & 1), "slc": bool((w1 >> 13) & 1), "tfe": bool((w1 >> 23) & 1)}
+                  "offset": w & 0xFFF, "fmt": (w >> 19) & 0x7F,
+                  "glc": bool((w >> 14) & 1), "dlc": bool((w >> 15) & 1),
+                  "slc": bool((w1 >> 22) & 1), "tfe": bool((w1 >> 23) & 1)}
         name = MTBUF_OPS.get(opcode)
     elif fmt == "mimg":
         opcode = (((w >> 16) & 0xFC) >> 2) | (((w >> 24) & 7) << 6)

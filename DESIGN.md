@@ -568,3 +568,47 @@ RWByteAddressBuffer). The CPU model stays the evaluator's subject (`cs_gate.py`,
   consumed; the path assumes 16-byte texels and the reference bilinear filter. Real output still needs the GPU readback gate
   of section 6; S5 wraps these DXIL modules into PC compute PSOs with the signature above.
 
+## 18. Typed buffer fetch: the format is in the instruction, not in a descriptor
+
+A typed fetch (`tbuffer_load_format_*`) reads one element from the buffer the resource descriptor names and converts it to
+the four 32-bit values a shader consumes. `buffer_load_format_*` (MUBUF) takes its format from the resource descriptor, and
+dword 3 of that descriptor is only known at pipeline creation: 60 of the first 100 MS records carry such a load and 90 of 90
+loads read dword 3 through a pointer in user SGPRs, so no offline translation can be honest and the class stays
+`needs_descriptor`. MTBUF is the other case: **the format is a field of the instruction** (word0 bits 25:19), so a record
+that carries a `tbuffer_load_format_*` states its own conversion and the lifter can model it.
+
+**The table.** `amdgcn.MTBUF_FORMATS` holds the 77 names AMD assigns to that field, in the order llvm-mc 22.1.8 emits them
+(`0xE8081000 + (id-1)*0x80000` for ids 1..77). `mtbuf_spec(id)` splits a name into its channel widths and its number
+format. The widths are taken **from the name's last token to its first**, because AMD names the channels from the highest
+bits: `R11G11B10_FLOAT` is `10_11_11`, and `10_10_10_2` has its 2-bit channel in the lowest bits (so `2_10_10_10_UNORM` is
+DXGI's `R10G10B10A2_UNORM` bit for bit). Modelled: 1, 2 and 4 channels of 8, 16 and 32 bits, `10_10_10_2`, `2_10_10_10`.
+Refused, never guessed: the 3-channel packed layouts (`10_11_11`, `11_11_10`) and `32_32_32` as `mtbuf_layout_<name>`, a
+store as `tbuffer_store_format_<name>`, `idxen`/`tfe`/`offen=0`, and an id outside the table as `mtbuf_format_<id>`.
+
+**One description, three renderings.** The number formats convert as: UNORM `x/(2^n-1)`, SNORM `max(s/(2^(n-1)-1), -1)`,
+USCALED/SSCALED `float(x)` with a sign-extended `x` when signed, UINT/SINT the bits themselves, FLOAT `f16tof32` for 16 bits.
+`evaluate/harness.py` holds that rule as the ISA reference (`mem_byte`, `mtb_bytes`, `mtb_conv`, `mtb_pad`);
+`lift/lifter.py` emits the same rule as HLSL from the same table with `lift/prelude.py` (`PRELUDE_TYPED`: `_ldb`, `mtb_sx`, `mtb_unorm`, `mtb_snorm`, `mtb_uscale`, `mtb_sscale`,
+plus a Python twin of every one of them in `PRELUDE_EVAL`, so `make_env` executes the *emitted text* rather than a copy of
+the rule); and the address is the one the record computes, `base(srsrc) + soffset + vaddr + offset`, read byte by byte from
+the same `g_mem` window the untyped path already uses. Components the format does not have read as 0 for x/y/z and 1 for w.
+
+**Measured** (`evidence/mtbuf-typed-fetch`): of the first 100 MS records, 78 carry 178 MTBUF loads (8_8_8_8_UNORM 82,
+16_16_SNORM 49, 8_8_8_8_UINT 37, 2_10_10_10_UNORM 10) and all 178 now lift with a modelled conversion, 0 refused. Whole-record
+lift on that sample stays 0 of 100 because the sample's records stop earlier (`v_mbcnt_lo_u32_b32` 61,
+`v_readfirstlane_b32` 39), which is measured, not assumed. `vectors.py` checks 9,684 codes over every (number format, width)
+pair against exact rational references (exhaustive for 8, 10 and 2 bits, 4096 of 65536 plus the edges for 16 bits) and runs a
+lifted load through the ISA reference and the emitted HLSL on four lanes for all 60 modelled formats.
+
+**The device gate** (`gpu/parity_gpu.cpp --typed`): the same element bytes are bound as the typed SRV of the matching DXGI
+format, read as `float4`/`uint4` by a compute shader, stored dword for dword and compared with the model recomputed from
+those bytes. 38 formats (every modelled format that has a DXGI counterpart), 275,456 converted words, **0 mismatch**, whole
+run 0.83 s on the RX 6800 XT. The read-back also covers the padding rule and the packed `R10G10B10A2` layout, so a model with
+the 2-bit channel at the wrong end fails every 1024-element sweep of `2_10_10_10_UNORM`. USCALED, SSCALED and `10_10_10_2`
+have no DXGI counterpart and stay model-only until a shader asks for them and a console readback exists; they are labelled as
+such wherever they are reported.
+
+**Not covered.** USCALED/SSCALED/`10_10_10_2` on the device (above); the resource descriptor's own `NUM_FORMAT`/`DST_SEL`
+fields are not read (the instruction states the format, so they cannot change this conversion); the address is dword aligned
+by the `_ldb` helper, so a sub-dword element address is read from its enclosing dword exactly as the untyped path already
+does.

@@ -67,7 +67,14 @@ uint img_gather2(uint base, uint w, uint h, float s, float t, uint c, uint k) {
     return img_word(base, w, h, img_clamp(xi, w), img_clamp(yi, h), c);
 }
 """
-PRELUDE = "\n".join([PRELUDE_HEAD, PRELUDE_MATH, PRELUDE_IMAGE, PRELUDE_LERP, PRELUDE_IMAGE_MEM])
+PRELUDE_TYPED = """uint _ldb(uint a) { return (_ld(a & 0xFFFFFFFCu) >> ((a & 3u) * 8u)) & 0xFFu; }
+uint mtb_sx(uint x, uint n) { return n >= 32u ? x : asuint(asint(x << (32u - n)) >> (32u - n)); }
+uint mtb_unorm(uint x, uint d) { return asuint((float)x / (float)d); }
+uint mtb_snorm(uint s, uint d) { return asint(s) <= -asint(d) ? 0xBF800000u : asuint((float)asint(s) / (float)d); }
+uint mtb_uscale(uint x) { return asuint((float)x); }
+uint mtb_sscale(uint s) { return asuint((float)asint(s)); }
+"""
+PRELUDE = "\n".join([PRELUDE_HEAD, PRELUDE_MATH, PRELUDE_IMAGE, PRELUDE_LERP, PRELUDE_IMAGE_MEM, PRELUDE_TYPED])
 
 PRELUDE_GPU_IMAGE = """
 uint _pick(uint4 v, uint c) { return c == 0u ? v.x : (c == 1u ? v.y : (c == 2u ? v.z : v.w)); }

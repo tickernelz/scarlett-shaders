@@ -17,7 +17,7 @@ def spec_args(spec):
             and (i == 0 or not (spec[i - 1].isalnum() or spec[i - 1] == "_"))}
 
 
-PRELUDE_EVAL = {"mul_legacy", "mad_legacy"}
+PRELUDE_EVAL = {"mul_legacy", "mad_legacy", "_ldb", "mtb_sx", "mtb_unorm", "mtb_snorm", "mtb_uscale", "mtb_sscale"}
 
 
 def prelude_functions():
@@ -122,6 +122,48 @@ def interp_value(lane, attr, chan):
 
 def mem_word(addr):
     return mix32((addr & 0xFFFFFFFC) * 0x9E3779B1)
+
+
+def mem_byte(addr):
+    a = u32(addr)
+    return (mem_word(a) >> ((a & 3) * 8)) & 0xFF
+
+
+def mtb_bytes(reader, base, bit, n):
+    first, count = bit >> 3, ((bit & 7) + n + 7) >> 3
+    acc = 0
+    for k in range(count):
+        acc |= reader(u32(base) + first + k) << (8 * k)
+    return (acc >> (bit & 7)) & ((1 << n) - 1 if n < 32 else 0xFFFFFFFF)
+
+
+def mtb_field(addr, bit, n):
+    return mtb_bytes(mem_byte, addr, bit, n)
+
+
+def mtb_conv(numfmt, bits, n):
+    signed = bits - (1 << n) if bits >> (n - 1) else bits
+    if numfmt == "UNORM":
+        return f32bits(bits / ((1 << n) - 1))
+    if numfmt == "SNORM":
+        return f32bits(max(-1.0, signed / ((1 << (n - 1)) - 1)))
+    if numfmt == "USCALED":
+        return f32bits(float(bits))
+    if numfmt == "SSCALED":
+        return f32bits(float(signed))
+    if numfmt == "UINT":
+        return bits & 0xFFFFFFFF
+    if numfmt == "SINT":
+        return u32(signed)
+    if numfmt == "FLOAT":
+        return bits if n == 32 else f16_to_f32(bits)
+    raise lift.Unsupported("isa-mtbuf_numfmt_" + numfmt, 0)
+
+
+def mtb_pad(k, numfmt):
+    if k != 3:
+        return 0
+    return 1 if numfmt in ("UINT", "SINT") else 0x3F800000
 
 
 def mix32(x):
