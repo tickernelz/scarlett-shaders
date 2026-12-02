@@ -53,9 +53,10 @@ def equivalence(code, stage, lanes, sig=None):
     checked = 0
     first = ""
     key = None if stage in ("vs", "ms") else 0
+    ps_ena = (sig or {}).get("ps_input_ena") if stage == "ps" else None
     for lane in range(lanes):
-        isa = evaluate.Isa(ins, lane, key).run()
-        hl = evaluate.render_env(text, lane)
+        isa = evaluate.Isa(ins, lane, key, ps_ena=ps_ena).run()
+        hl = evaluate.render_env(text, lane, ps_ena=ps_ena)
         for tgt in set(isa) | set(hl):
             for k in range(4):
                 want = isa.get(tgt, [None] * 4)[k]
@@ -133,7 +134,7 @@ def main():
         row = {"index": i, "name": rec[1].decode(), "stage": stage, "sha256": sha[:16], "hw_stages": len(stages)}
         t0 = time.perf_counter()
         try:
-            sig = lift.stage_signature(dxbc)
+            sig = lift.record_signature(dxbc, stage, stages[0]["fssm"])
             lifter, ins = lift.lift_function(stages[0]["code"], stage.lower(), sig)
             hlsl = lifter.render()
             ms = (time.perf_counter() - t0) * 1000.0

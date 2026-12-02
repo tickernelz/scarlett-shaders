@@ -148,3 +148,25 @@ def cs_layout(rsrc2):
         if (rsrc2 >> bit) & 1:
             tgid.append(user + len(tgid))
     return user, tuple(tgid), ((rsrc2 >> 11) & 3) + 1
+
+
+PS_INPUT_FIELDS = (("persp_sample", 2), ("persp_center", 2), ("persp_centroid", 2), ("persp_pull_model", 3),
+                   ("linear_sample", 2), ("linear_center", 2), ("linear_centroid", 2), ("line_stipple_tex", 1),
+                   ("pos_x_float", 1), ("pos_y_float", 1), ("pos_z_float", 1), ("pos_w_float", 1),
+                   ("front_face", 1), ("ancillary", 1), ("sample_coverage", 1), ("pos_fixed_pt", 1))
+PS_INPUT_HLSL = {"pos_x_float": "asuint(svpos.x)", "pos_y_float": "asuint(svpos.y)", "pos_z_float": "asuint(svpos.z)",
+                 "front_face": "(isfront ? 1u : 0u)"}
+
+
+def ps_input_vgprs(ena):
+    """VGPR index -> SPI_PS_INPUT_ENA field name for the VGPRs the hardware preloads in a pixel shader."""
+    if ena is None:
+        raise Unsupported("ps_input_ena_missing", 0)
+    out = {}
+    reg = 0
+    for bit, (name, width) in enumerate(PS_INPUT_FIELDS):
+        if (ena >> bit) & 1:
+            for k in range(width):
+                out[reg + k] = name if width == 1 else "%s_%d" % (name, k)
+            reg += width
+    return out

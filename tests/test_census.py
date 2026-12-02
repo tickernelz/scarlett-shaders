@@ -40,6 +40,14 @@ class BlockerCollectionTest(unittest.TestCase):
         found, _ = blocker_census.blockers(decode(UNKNOWN_SOPP_A, UNKNOWN_SOPP_A, S_ENDPGM), "vs", None)
         self.assertEqual(found, ["sopp_op_0xf0"])
 
+    def test_read_of_a_refused_instruction_result_is_not_an_input_read(self):
+        v_pack_v6_s0_s1 = (0xD7110006, 0x00000200)
+        v_mov_v7_v6 = 0x7E0E0306
+        exp_mrt0_v7 = (0xF800180F, 0x07070707)
+        ins = decode(*v_pack_v6_s0_s1, v_mov_v7_v6, *exp_mrt0_v7, S_ENDPGM)
+        found, _ = blocker_census.blockers(ins, "ps", {"in": [], "out": [], "ps_input_ena": 0x2})
+        self.assertEqual(found, ["v_pack_b32_f16"])
+
     def test_clean_program_renders_hlsl(self):
         found, hlsl = blocker_census.blockers(decode(S_ENDPGM), "vs", None)
         self.assertEqual(found, [])

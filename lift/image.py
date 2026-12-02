@@ -63,11 +63,9 @@ class ImageOps(object):
                 self.body.append("    v%d = %s, %du, %du);" % (f["vdst"] + k, call, chan, k))
                 self.defined.add(f["vdst"] + k)
             return
-        for k in range(4):
-            if not (f["dmask"] >> k) & 1:
-                continue
-            self.body.append("    v%d = %s, %du);" % (f["vdst"] + k, call, k))
-            self.defined.add(f["vdst"] + k)
+        for slot, k in enumerate([c for c in range(4) if (f["dmask"] >> c) & 1]):
+            self.body.append("    v%d = %s, %du);" % (f["vdst"] + slot, call, k))
+            self.defined.add(f["vdst"] + slot)
 
     def image_store(self, ins):
         f = ins.fields
@@ -90,10 +88,8 @@ class ImageOps(object):
             call = "img_addr3(s%d, %s, %s, %s, %s, %s" % (sbase, width, height, regs[2], regs[0], regs[1])
         else:
             call = "img_addr2(s%d, %s, %s, %s, %s" % (sbase, width, height, regs[0], regs[1])
-        for k in range(4):
-            if not (f["dmask"] >> k) & 1:
-                continue
-            self.body.append("    _st(%s, %du), %s);" % (call, k, self.v(f["vdst"] + k)))
+        for slot, k in enumerate([c for c in range(4) if (f["dmask"] >> c) & 1]):
+            self.body.append("    _st(%s, %du), %s);" % (call, k, self.v(f["vdst"] + slot)))
 
     def gpu_require(self, reg, ins):
         slot = self.table.get(reg)
@@ -200,19 +196,15 @@ class ImageOps(object):
                     ("11", "img_clamp(img_int(gfu%d + 1.0), %s)" % (n, w), "img_clamp(img_int(gfv%d + 1.0), %s)" % (n, h)))
             for tag, xe, ye in taps:
                 self.body.append("    uint4 t%s%d = %s;" % (tag, n, load(xe, ye)))
-            for k in range(4):
-                if not (f["dmask"] >> k) & 1:
-                    continue
+            for slot, k in enumerate([c for c in range(4) if (f["dmask"] >> c) & 1]):
                 self.body.append("    v%d = img_sample4(t00%d, t10%d, t01%d, t11%d, gu%d - gfu%d, gv%d - gfv%d, %du);"
-                                 % (f["vdst"] + k, n, n, n, n, n, n, n, n, k))
-                self.defined.add(f["vdst"] + k)
+                                 % (f["vdst"] + slot, n, n, n, n, n, n, n, n, k))
+                self.defined.add(f["vdst"] + slot)
             return
         self.body.append("    uint4 l%d = %s;" % (n, load("img_clamp(img_int(%s), %s)" % (s, w), "img_clamp(img_int(%s), %s)" % (t, h))))
-        for k in range(4):
-            if not (f["dmask"] >> k) & 1:
-                continue
-            self.body.append("    v%d = _pick(l%d, %du);" % (f["vdst"] + k, n, k))
-            self.defined.add(f["vdst"] + k)
+        for slot, k in enumerate([c for c in range(4) if (f["dmask"] >> c) & 1]):
+            self.body.append("    v%d = _pick(l%d, %du);" % (f["vdst"] + slot, n, k))
+            self.defined.add(f["vdst"] + slot)
 
     def gpu_image_store(self, ins):
         f = ins.fields
@@ -238,10 +230,8 @@ class ImageOps(object):
             else "int2(int(%s), int(%s))" % (regs[0], regs[1])
         name = gpu_bindings.resource_name(entry)
         self.body.append("    uint4 gt%d = %s[%s];" % (n, name, index))
-        for k in range(4):
-            if not (f["dmask"] >> k) & 1:
-                continue
-            self.body.append("    gt%d = _set(gt%d, %du, v%d);" % (n, n, k, f["vdst"] + k))
+        for slot, k in enumerate([c for c in range(4) if (f["dmask"] >> c) & 1]):
+            self.body.append("    gt%d = _set(gt%d, %du, v%d);" % (n, n, k, f["vdst"] + slot))
         self.body.append("    %s[%s] = gt%d;" % (name, index, n))
 
     def ds(self, ins):

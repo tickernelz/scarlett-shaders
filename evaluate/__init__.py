@@ -12,7 +12,7 @@ from .harness import (EDGE, INTERP_SEED, Lds, Mem, PRELUDE_EVAL, STEP_CAP, cond_
                       img_sample3, img_word, img_word3, img_word_m, interp_value, lane_regs, make_env,
                       mem_byte, mem_word, mix32, mtb_bytes, mtb_conv, mtb_field, mtb_norm, mtb_pad, mtb_snorm, mtb_unorm,
                       parse_block,
-                      prelude_functions, render_env, run_hlsl_cs, spec_args, tid_of)
+                      prelude_functions, ps_system_values, render_env, run_hlsl_cs, spec_args, tid_of)
 from .isa import Isa
 from .ops import (Interp, bfe, bfe_i, bfi, bits, dot2c, dot4c, f16_round, f16_to_f32, f2i, f2u, f32,
                   f32bits, firstbithigh, firstbitlow, fma_float, from_frac, funnelshift_r, hlsl_max,
@@ -32,6 +32,6 @@ __all__ = ["EDGE", "INTERP_SEED", "Interp", "Isa", "Lds", "Mem", "PRELUDE_EVAL",
            "mix32", "mtb_bytes", "mtb_conv", "mtb_field", "mtb_norm", "mtb_pad", "mtb_snorm",
            "mtb_unorm",
            "mul_i24", "mul_u24", "mulhi", "mulhi_i", "mulhi_i24", "mulhi_u24", "parse_block",
-           "prelude_functions", "rcp", "record0_cases", "render_env", "reversebits", "rpf9_shaders",
+           "prelude_functions", "ps_system_values", "rcp", "record0_cases", "render_env", "reversebits", "rpf9_shaders",
            "rsq", "run_hlsl_cs", "same_bits", "sat", "spec_args", "sqrt_", "swizzle_target", "tid_of",
            "to_frac", "truthy", "u2f", "u32", "unpack_i8"]

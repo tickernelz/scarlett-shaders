@@ -358,6 +358,25 @@ def lane_regs(lane, key=None):
     return vid, vgpr, sgpr, mix32(lane * 0x165667B1) & 1
 
 
+PS_INPUT_WIDTHS = (2, 2, 2, 3, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1)
+PS_POS_BITS = (8, 9, 10, 11)
+PS_FRONT_FACE_BIT = 12
+
+
+def ps_system_values(lane, ena, vgpr):
+    """Zero the front-face VGPR on even lanes, then return the PS system values that the preloaded VGPRs carry."""
+    first = {}
+    reg = 0
+    for bit, width in enumerate(PS_INPUT_WIDTHS):
+        if (ena >> bit) & 1:
+            first[bit] = reg
+            reg += width
+    if PS_FRONT_FACE_BIT in first and lane % 2 == 0:
+        vgpr[first[PS_FRONT_FACE_BIT]] = 0
+    svpos = tuple(f32(vgpr[first[bit]]) if bit in first else 0.0 for bit in PS_POS_BITS)
+    return {"svpos": svpos, "isfront": PS_FRONT_FACE_BIT in first and vgpr[first[PS_FRONT_FACE_BIT]] != 0}
+
+
 def tid_of(lane, numthreads):
     nx, ny, nz = numthreads
     return (lane % nx, (lane // nx) % ny, lane // (nx * ny))
@@ -375,9 +394,11 @@ def cs_regs(lane, numthreads, gid, key=0, layout=None):
     return vgpr, sgpr, 0
 
 
-def render_env(text, lane):
+def render_env(text, lane, ps_ena=None):
     env = make_env()
     vid, vgpr, sgpr, vcc = lane_regs(lane)
+    if ps_ena is not None:
+        env.update(ps_system_values(lane, ps_ena, vgpr))
     env.update({"vcc_lo": vcc, "exec_lo": 0xFFFFFFFF, "scc": 0, "vid": vid})
     env.update({"v%d" % k: v for k, v in vgpr.items() if k})
     env.update({"s%d" % k: v for k, v in sgpr.items()})

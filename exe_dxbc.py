@@ -264,9 +264,8 @@ def main():
         with open(os.path.join(args.workdir, "exe%02d.dxbc" % i), "wb") as fp:
             fp.write(body)
         if row["stage_err"] is None:
-            sig = {"in": rpf9_shaders.dxbc_signature(body, b"ISG1"),
-                   "out": rpf9_shaders.dxbc_signature(body, b"OSG1")}
-            row["lift"] = [lift_stream(st["code"], row["stage"], args.workdir, "exe%02d" % i, n, args.lanes, sig)
+            row["lift"] = [lift_stream(st["code"], row["stage"], args.workdir, "exe%02d" % i, n, args.lanes,
+                                       lift.record_signature(body, row["stage"], st["fssm"]))
                            for n, st in enumerate(rpf9_shaders.dxil_stages(body)[1])]
         rows.append(row)
     summary = {

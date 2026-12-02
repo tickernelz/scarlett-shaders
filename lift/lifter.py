@@ -7,7 +7,7 @@ import amdgcn
 from .tables import (ALU1, ALU2, ALU3, CMP, EXP_TARGETS, F, MUBUF_DWORD_LOADS, MUBUF_NULL_SOFFSET,
                      NOP_SOPP, SCALAR_BRANCHES, SCC_EXPR, SMEM_DWORD_LOADS, SMEM_NULL_SOFFSET, SOP1, SOP2,
                      SOPC, TAKEN, TESTED, U, Unsupported)
-from .prelude import cs_layout
+from .prelude import PS_INPUT_HLSL, cs_layout, ps_input_vgprs
 from .lane import LaneOps
 from .image import ImageOps
 from .render import RenderOps
@@ -83,6 +83,8 @@ class Lifter(LaneOps, ImageOps, RenderOps):
         self.defined = set()
         self.inputs = []
         self.read_unwritten = []
+        self.ps_reads = {}
+        self.ps_late_reads = {}
         self.snapshots = 0
         self.scc_known = True
         self.temps = 0
@@ -103,8 +105,21 @@ class Lifter(LaneOps, ImageOps, RenderOps):
 
     def v(self, index):
         if index not in self.defined:
+            if self.stage == "ps":
+                self.ps_input(index)
             self.read_unwritten.append(index)
         return "v%d" % index
+
+    def ps_input(self, index):
+        if self.sig.get("ps_input_ena") is None:
+            raise Unsupported("ps_input_ena_missing", self.offset)
+        field = ps_input_vgprs(self.sig["ps_input_ena"]).get(index)
+        if field is None and self.mode == "blocks":
+            self.ps_late_reads.setdefault(index, self.offset)
+            return
+        if field not in PS_INPUT_HLSL:
+            raise Unsupported("ps_input_%s" % (field or "uninitialized"), self.offset)
+        self.ps_reads[index] = field
 
     def s(self, index):
         return "s%d" % index
