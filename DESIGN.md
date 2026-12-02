@@ -206,12 +206,12 @@ Recorded risks:
   as Unsupported until the GPU readback proves which semantics the Scarlett target uses.
 - **DX9 legacy multiply** (`v_mul_legacy_f32`, `mad_legacy`): per the RDNA ISA `0.0 * x = 0.0` even for x = inf/NaN. The template, the reference
   and the evaluator all carry the rule `(a == 0.0 || b == 0.0) ? 0.0 : a * b`; `pow = exp(log(x) * y)` with x = 0 depends on it.
-- **Denormal mode** (measured 2026-12-02, ZHA-8801): MODE.FP_DENORM defaults to 0 and no MS record writes MODE (only hwreg 12/13 are set).
+- **Denormal mode** (measured 2026-12-02): MODE.FP_DENORM defaults to 0 and no MS record writes MODE (only hwreg 12/13 are set).
   The PC stack flushes denormal results for add/sub/mad in the default DXC variant (probe: `mad(0x00000001,0x00000002,0x00000010)=0`,
   `sub(0x00800000,0x00800001)=0x80000000`) but the `-Gis` variant preserves them, so a single reference model cannot satisfy both: flushing the
   reference flips the `-Gis` words and leaves the plain words (21/29 vs 21/24 in the two runs). Only `rcp`/`rsq`/`sqrt` flush in the
   reference (record 48), because the prelude's `1.0 /` form is lowered with FTZ by the device compiler in both variants.
-- **f16 conversion** (measured 2026-12-02, ZHA-8801): DXIL `f32tof16` rounds toward zero and saturates to max-finite (20/20 probe values),
+- **f16 conversion** (measured 2026-12-02): DXIL `f32tof16` rounds toward zero and saturates to max-finite (20/20 probe values),
   while `V_CVT_F16_F32` follows the MODE rounding (RNE by default) and `V_CVT_PKRTZ_F16_F32` is fixed RTZ. The lift emits `f16_rne`
   (RNE + saturate) for the plain variant and `f16_rtz_pack` for the packed one; the reference clamps both at 0x7BFF.
 

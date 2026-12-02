@@ -1,4 +1,4 @@
-MS gate, device run (2026-12-03), branch zha8862-ms-gate: the MS-gate fixes rebased onto main e0ee918 after the
+MS gate, device run (2026-12-03), branch ms-gate-ftz (PR #32): the MS-gate fixes rebased onto main e0ee918 after the
 package split, replacing PR #30. Same exe sha256 c7bbcd38 as the pre-rebase branch. Two runs in a row, both logs here
 (gpu.log, gpu2.log).
 
@@ -11,7 +11,7 @@ DXC_DIR tools/dxc (dxc 1.9). The device is the RX 6800 XT through vkd3d-proton u
     "pgpu: done jobs=42 failed=0" twice; the output buffer is filled with 0xCDCDCDCD before the draw,
     so a job fails when any word is not written by the shader.
   python3 gpu/parity_run.py compare <rpf> --dir <d>
-    before (zha8801-residual.md, same readback): plain 16/21 (13 words), Gis 15/21 (23 words), 6 records rejected needs_wave.
+    before in the earlier residual note, same readback: plain 16/21 (13 words), Gis 15/21 (23 words), 6 records rejected needs_wave.
     after: plain 21/21, Gis 21/21, 0 of 11,151 words mismatched in each variant (parity.json), two runs in a row.
   python3 vectors.py; python3 -m unittest discover -s tests
     vectors 4,476/4,476 per op plus decoder 63 and scc 10,752, every section fail=0; 76 tests OK, 1 skipped.
@@ -34,7 +34,7 @@ What the 6 rejections were
      every word (0 of 42 jobs, 0 sentinel words). The previous register probe also passed
      stride_words = 16 * fields (160) instead of 4 * fields (40): 7755 of 10080 words were unwritten,
      so the register values recorded for the device (s0/s1/s2 = 0, s8 = 0, v8/v9 = 0) were never read.
-     That invalidates the special-value-tail evidence in zha8801-residual.md.
+     That invalidates the special-value-tail evidence in the earlier residual note.
   2. SP denormals: this device flushes SP operands and results to zero. Measured on the device with the
      readback above: asfloat(0x00000001) round-trips unchanged, * 2.0 gives 0x00000000,
      0x007fffff * 2.0 gives 0x00000000 (x + 0.0 and x * 1.0 are elided by DXC and keep the denormal).
