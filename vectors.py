@@ -10,7 +10,8 @@ import evaluate as ev
 import lift
 import vectors_exec
 import vectors_mtbuf
-from evaluate import bits, f16_round, f16_to_f32, f2i, f2u, f32, f32bits, i2f, i32, u2f, u32, u32 as U32
+from evaluate import (bits, f16_round, f16_to_f32, f2i, f2u, f32, f32bits, flush_denormal_bits, flushed, ftz_of,
+                      i2f, i32, set_flush, u2f, u32, u32 as U32)
 
 
 def bfe(src, off, ln):
@@ -37,8 +38,9 @@ def fsh(a, b, c):
     return u32(a) if sh == 0 else u32((u32(b) << (32 - sh)) | (u32(a) >> sh))
 
 
-def med3(a, b, c):
-    return f32bits(max(min(f32(a), f32(b)), min(max(f32(a), f32(b)), f32(c))))
+def med3(a, b, c, ftz=None):
+    fa, fb, fc = flushed(f32(a), ftz), flushed(f32(b), ftz), flushed(f32(c), ftz)
+    return f32bits(max(min(fa, fb), min(max(fa, fb), fc)))
 
 
 def i24(x):
@@ -49,45 +51,57 @@ def fb(x):
     return f32bits(float(x))
 
 
-def _call(fn, *a):
+def _call(fn, *a, ftz=None):
+    flush = lambda v: f32(flush_denormal_bits(f32bits(v), ftz))
     try:
-        return f32bits(fn(*a))
+        return flush_denormal_bits(f32bits(fn(*[flush(v) for v in a])), ftz)
     except (OverflowError, ValueError):
-        return 0x7FC00000
+        return 0xFFC00000
 
 
 def ref_rcp(x):
-    v = f32(x)
+    v = f32(flush_denormal_bits(u32(x), True))
     if math.isnan(v):
-        return 0x7FC00000
+        return (u32(x) & 0x80000000) | 0x7FC00000
     if v == 0.0:
         return 0x7F800000 if math.copysign(1.0, v) > 0 else 0xFF800000
     if math.isinf(v):
         return 0 if v > 0 else 0x80000000
-    return f32bits(1.0 / v)
+    return flush_denormal_bits(f32bits(1.0 / v), True)
+
+
+def ref_rcp_iflag(x):
+    b = u32(x)
+    if (b & 0x7F800000) == 0:
+        b &= 0x80000000
+    return ref_rcp(b)
 
 
 def ref_rsq(x):
-    v = f32(x)
-    if math.isnan(v) or v < 0.0:
-        return 0x7FC00000
+    v = f32(flush_denormal_bits(u32(x), True))
+    if math.isnan(v):
+        return (u32(x) & 0x80000000) | 0x7FC00000
+    if v < 0.0:
+        return 0xFFC00000
     if v == 0.0:
         return 0x7F800000
     if math.isinf(v):
         return 0
-    return f32bits(1.0 / math.sqrt(v))
+    return flush_denormal_bits(f32bits(1.0 / math.sqrt(v)), True)
 
 
 def ref_sqrt(x):
-    v = f32(x)
-    if math.isnan(v) or v < 0.0:
-        return 0x7FC00000
-    return f32bits(math.sqrt(v))
+    v = f32(flush_denormal_bits(u32(x), True))
+    if math.isnan(v):
+        return (u32(x) & 0x80000000) | 0x7FC00000
+    if v < 0.0:
+        return 0xFFC00000
+    return flush_denormal_bits(f32bits(math.sqrt(v)), True)
 
 
-def ref_sat(x):
-    v = f32(x)
-    return 0 if math.isnan(v) else f32bits(min(max(v, 0.0), 1.0))
+def ref_sat(x, ftz=None):
+    v = flushed(f32(x), ftz)
+    return 0 if math.isnan(v) else flush_denormal_bits(f32bits(min(max(v, 0.0), 1.0)), ftz)
 
 
 def ref_i2f(x):
@@ -98,19 +112,21 @@ def ref_u2f(x):
     return f32bits(float(u32(x)))
 
 
-def ref_f2i(x):
-    v = f32(x)
-    if math.isnan(v) or v < -2147483648.0:
+def ref_f2i(x, ftz=None):
+    v = flushed(f32(x), ftz)
+    if math.isnan(v):
+        return 0
+    if v <= -2147483649.0:
         return 0x80000000
     if v >= 2147483648.0:
         return 0x7FFFFFFF
     return u32(int(v))
 
 
-def ref_f2u(x):
-    v = f32(x)
-    if math.isnan(v) or v < 0.0:
-        return 0xFFFFFFFF
+def ref_f2u(x, ftz=None):
+    v = flushed(f32(x), ftz)
+    if math.isnan(v) or v <= 0.0:
+        return 0
     if v >= 4294967296.0:
         return 0xFFFFFFFF
     return u32(int(v))
@@ -161,20 +177,27 @@ def _mx(a, b):
     return b if a != a else (a if b != b else max(a, b))
 
 
+def _round_keep_sign(fn, v):
+    if not math.isfinite(v):
+        return v
+    r = fn(v)
+    return float(math.copysign(r, v)) if r == 0 else float(r)
+
+
 def _fl(v):
-    return v if not math.isfinite(v) else float(math.floor(v))
+    return _round_keep_sign(math.floor, v)
 
 
 def _ce(v):
-    return v if not math.isfinite(v) else float(math.ceil(v))
+    return _round_keep_sign(math.ceil, v)
 
 
 def _tr(v):
-    return v if not math.isfinite(v) else float(math.trunc(v))
+    return _round_keep_sign(math.trunc, v)
 
 
 def _rn(v):
-    return v if not math.isfinite(v) else float(math.floor(v + 0.5) if v >= 0 else math.ceil(v - 0.5))
+    return _round_keep_sign(lambda x: math.floor(x + 0.5) if x >= 0 else math.ceil(x - 0.5), v)
 
 
 def _fr(v):
@@ -223,20 +246,41 @@ def from_frac(fr):
     return sign | q
 
 
-def fma_ref(a, b, c):
+def fma_ref(a, b, c, ftz=None):
+    a, b, c = flush_denormal_bits(u32(a), ftz), flush_denormal_bits(u32(b), ftz), flush_denormal_bits(u32(c), ftz)
     fa, fb, fc = f32(a), f32(b), f32(c)
     if math.isnan(fa) or math.isnan(fb) or math.isnan(fc):
-        return 0x7FC00000
+        sig = f32bits(fa) if math.isnan(fa) else (f32bits(fb) if math.isnan(fb) else f32bits(fc))
+        return (sig & 0x80000000) | 0x7FC00000
     if math.isinf(fa) or math.isinf(fb):
         if fa == 0.0 or fb == 0.0:
-            return 0x7FC00000
+            return 0xFFC00000
         sgn = math.copysign(1.0, fa) * math.copysign(1.0, fb)
         if math.isinf(fc) and math.copysign(1.0, fc) != sgn:
-            return 0x7FC00000
+            return 0xFFC00000
         return 0x7F800000 if sgn > 0 else 0xFF800000
     if math.isinf(fc):
         return f32bits(fc)
-    return from_frac(to_frac(a) * to_frac(b) + to_frac(c))
+    res = to_frac(a) * to_frac(b) + to_frac(c)
+    if res == 0:
+        product_zero = (fa == 0.0 or fb == 0.0)
+        product_negative = math.copysign(1.0, fa) * math.copysign(1.0, fb) < 0.0
+        if product_zero and product_negative and math.copysign(1.0, fc) < 0.0:
+            return 0x80000000
+        return 0
+    return flush_denormal_bits(from_frac(res), ftz)
+
+
+def ftz_bits(b):
+    b = u32(b)
+    return (b & 0x80000000) if (b & 0x7F800000) == 0 else b
+
+
+def mul_legacy_bits(a, b):
+    sa, sb = ftz_bits(a), ftz_bits(b)
+    if (sa & 0x7FFFFFFF) == 0 or (sb & 0x7FFFFFFF) == 0:
+        return (sa ^ sb) & 0x80000000
+    return ftz_bits(f32bits(f32(sa) * f32(sb)))
 
 
 def ff(fn):
@@ -265,7 +309,7 @@ def scc(fn):
 
 REF = {
     "v_add_f32": ff2(lambda a, b: a + b), "v_sub_f32": ff2(lambda a, b: a - b), "v_subrev_f32": ff2(lambda a, b: b - a),
-    "v_mul_f32": ff2(lambda a, b: a * b), "v_mul_legacy_f32": ff2(lambda a, b: 0.0 if (a == 0.0 or b == 0.0) else a * b),
+    "v_mul_f32": ff2(lambda a, b: a * b), "v_mul_legacy_f32": mul_legacy_bits,
     "v_min_f32": ff2(_mn), "v_max_f32": ff2(_mx),
     "v_and_b32": lambda a, b: u32(a & b), "v_or_b32": lambda a, b: u32(a | b), "v_xor_b32": lambda a, b: u32(a ^ b), "v_xnor_b32": lambda a, b: u32(~(a ^ b)),
     "v_lshlrev_b32": lambda a, b: u32(b << (a & 31)), "v_lshrrev_b32": lambda a, b: u32(b >> (a & 31)),
@@ -285,7 +329,7 @@ REF = {
     "v_cvt_f32_i32": ref_i2f, "v_cvt_f32_u32": ref_u2f, "v_cvt_i32_f32": ref_f2i, "v_cvt_u32_f32": ref_f2u,
     "v_cvt_f32_ubyte0": lambda a: fb(a & 0xFF), "v_cvt_f32_ubyte1": lambda a: fb((a >> 8) & 0xFF),
     "v_cvt_f32_ubyte2": lambda a: fb((a >> 16) & 0xFF), "v_cvt_f32_ubyte3": lambda a: fb((a >> 24) & 0xFF),
-    "v_rcp_f32": ref_rcp, "v_rsq_f32": ref_rsq, "v_sqrt_f32": ref_sqrt,
+    "v_rcp_f32": ref_rcp, "v_rcp_iflag_f32": ref_rcp_iflag, "v_rsq_f32": ref_rsq, "v_sqrt_f32": ref_sqrt,
     "v_rsq_clamp_f32": lambda a: ref_sat(ref_rsq(a)), "v_rcp_clamp_f32": lambda a: ref_sat(ref_rcp(a)),
     "v_floor_f32": ff(_fl), "v_ceil_f32": ff(_ce), "v_trunc_f32": ff(_tr),
     "v_rndne_f32": ff(_rn), "v_fract_f32": ff(_fr),
@@ -294,6 +338,7 @@ REF = {
     "v_sin_f32": ff(lambda v: math.sin(f32(f32bits(v * 6.283185307179586))) if math.isfinite(v) else math.nan), "v_cos_f32": ff(lambda v: math.cos(f32(f32bits(v * 6.283185307179586))) if math.isfinite(v) else math.nan),
     "v_not_b32": lambda a: u32(~a),
     "v_cvt_f16_f32": lambda a: u32(f16_round(f32(a))), "v_cvt_f32_f16": lambda a: f16_to_f32(a),
+    "s_bitset1_b32": lambda a, d: u32(u32(d) | (1 << (u32(a) & 31))),
     "v_cvt_pkrtz_f16_f32": lambda a, b: u32(ev.f16_rtz(f32(a)) | (ev.f16_rtz(f32(b)) << 16)),
     "v_bfrev_b32": ref_bfrev, "v_ffbh_u32": ref_ffbh, "v_ffbl_b32": ref_ffbl,
     "v_ffbh_i32": ref_ffbh,
@@ -309,6 +354,7 @@ REF = {
     "v_lshlrev_b32": lambda a, b: u32(b << (a & 31)), "v_and_b32": lambda a, b: u32(a & b), "v_or_b32": lambda a, b: u32(a | b),
     "v_xor_b32": lambda a, b: u32(a ^ b), "v_xnor_b32": lambda a, b: u32(~(a ^ b)),
     "v_xad_u32": lambda a, b, c: u32(a + (b << (c & 31))), "v_lshl_add_u32": lambda a, b, c: u32((a << (b & 31)) + c),
+    "v_perm_b32": lambda a, b, c: ev.perm_b32(a, b, c),
     "v_add_lshl_u32": lambda a, b, c: u32(a + (b << (c & 31))), "v_and_or_b32": lambda a, b, c: u32((a & b) | c),
     "v_or3_b32": lambda a, b, c: u32(a | b | c), "v_xor3_b32": lambda a, b, c: u32(a ^ b ^ c), "v_div_fmas_f32": fma_ref,
     "v_cmp_f_f32": lambda a, b: 0, "v_cmp_tru_f32": lambda a, b: 1,
@@ -681,8 +727,53 @@ def arity_of(spec):
     return max([len(set(ch for ch in expr if ch in "abcd"))] + [1])
 
 
+def denorm_mode():
+    if "--denorm" not in sys.argv:
+        return "flush"
+    i = sys.argv.index("--denorm")
+    mode = sys.argv[i + 1] if i + 1 < len(sys.argv) else ""
+    if mode not in ("flush", "preserve"):
+        raise SystemExit("--denorm takes flush or preserve")
+    return mode
+
+
+def required_args(fn):
+    code = getattr(fn, "__code__", None)
+    return None if code is None else code.co_argcount - len(fn.__defaults__ or ())
+
+
+def denorm_ops():
+    env = lambda ftz: ev.make_env(ftz)
+    cases = [
+        ("sat_denorm_in", lambda ftz: env(ftz)["saturate"](f32(0x00000001)), 0x00000000, 0x00000001),
+        ("sat_normal_small", lambda ftz: env(ftz)["saturate"](f32(0x37800000)), 0x37800000, 0x37800000),
+        ("abs_denorm_in", lambda ftz: env(ftz)["abs"](f32(0x80000001)), 0x00000000, 0x00000001),
+        ("exp2_denorm_out", lambda ftz: env(ftz)["exp2"](-140.0), 0x00000000, 0x00000200),
+        ("log2_denorm_in", lambda ftz: env(ftz)["log2"](f32(0x00000001)), 0xFF800000, 0xC3150000),
+        ("f16_rne_denorm_in", lambda ftz: env(ftz)["f16_rne"](f32(0x00000001)), 0x00000000, 0x00000000),
+        ("f16tof32_denorm_f16", lambda ftz: env(ftz)["f16tof32"](0x0001), 0x33800000, 0x33800000),
+        ("fma_denorm_prod", lambda ftz: f32bits(ev.fma_float(f32(0x00000001), 2.0, 0.0, ftz)), 0x00000000, 0x00000002),
+        ("mul_denorm_prod", lambda ftz: ev.Interp({"a": f32(0x00000001), "b": 2.0}, ftz).run("a * b"), 0x00000000, 0x00000002),
+        ("min_denorm", lambda ftz: env(ftz)["min"](f32(0x00000001), f32(0x3F800000)), 0x00000000, 0x00000001),
+        ("med3_denorm", lambda ftz: env(ftz)["med3"](f32(0x00000001), f32(0x40000000), f32(0x00000000)), 0x00000000, 0x00000001),
+        ("div_zero_over_zero", lambda ftz: ev.Interp({"a": 0.0, "b": -0.0}, ftz).run("a / b"), 0x7FC00000, 0x7FC00000),
+        ("div_one_over_zero", lambda ftz: ev.Interp({"a": 1.0, "b": 0.0}, ftz).run("a / b"), 0x7F800000, 0x7F800000),
+        ("div_nan_over_zero", lambda ftz: ev.Interp({"a": float("nan"), "b": 0.0}, ftz).run("a / b"), 0x7FC00000, 0x7FC00000),
+        ("cast_int_nan", lambda ftz: ev.Interp({"a": float("nan")}, ftz).run("(int) a"), 0x00000000, 0x00000000),
+    ]
+    rows = []
+    for name, fn, flush, preserve in cases:
+        want = flush if ftz_of(None) else preserve
+        got = u32(fn(None))
+        rows.append((name, "ok" if got == want else "want=%08x got=%08x" % (want, got)))
+    return rows
+
+
 def run():
     tables = {"vop2": lift.ALU2, "vop1": lift.ALU1, "vop3": lift.ALU3, "vopc": lift.CMP, "sop2": lift.SOP2, "sop1": lift.SOP1, "sopc": lift.SOPC}
+    mode = denorm_mode()
+    set_flush(mode == "flush")
+    print("denorm=%s" % mode)
     total_pass = total_fail = 0
     report = []
     template_ops = set()
@@ -695,7 +786,7 @@ def run():
             if ref is None or spec[0] == "Unsupported":
                 report.append((op, "no reference (must be Unsupported)"))
                 continue
-            arity = ref.__code__.co_argcount if hasattr(ref, "__code__") else (len(set(ch for ch in spec[0] if ch in "abcd")) + (1 if "f(d)" in spec[0] else 0))
+            arity = required_args(ref) or (len(set(ch for ch in spec[0] if ch in "abcd")) + (1 if "f(d)" in spec[0] else 0))
             passed = failed = 0
             for inputs in inputs_for(op, arity):
                 env = ev.make_env()
@@ -948,6 +1039,13 @@ def run():
             model_fail += 1
     print("texture_model fail=%d" % model_fail)
     total_fail += model_fail
+    denorm_fail = 0
+    for name, status in denorm_ops():
+        if status != "ok":
+            print("denorm %-24s %s" % (name, status))
+            denorm_fail += 1
+    print("denorm fail=%d" % denorm_fail)
+    total_fail += denorm_fail
     mtbuf_fail = 0
     for name, status in vectors_mtbuf.mtbuf_ops():
         if status != "ok":

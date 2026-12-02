@@ -1,0 +1,2 @@
+{"error": "denorm mode mismatch", "recorded": "flush", "run": "preserve"}
+exit=2, no file written

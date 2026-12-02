@@ -761,7 +761,23 @@ int main(int argc, char** argv)
                                           nullptr, IID_ID3D12Resource, reinterpret_cast<void**>(&rb));
         if (FAILED(hr)) { sk_fail("CreateCommittedResource(rb)", hr); return 8; }
 
-        D3D12_RESOURCE_BARRIER b_in = sk_transition(out_buf, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        D3D12_HEAP_PROPERTIES sent_hp;
+        memset(&sent_hp, 0, sizeof(sent_hp));
+        sent_hp.Type = D3D12_HEAP_TYPE_UPLOAD;
+        ID3D12Resource* sent_buf = nullptr;
+        hr = dev->CreateCommittedResource(&sent_hp, D3D12_HEAP_FLAG_NONE, &out_desc, D3D12_RESOURCE_STATE_GENERIC_READ,
+                                          nullptr, IID_ID3D12Resource, reinterpret_cast<void**>(&sent_buf));
+        if (FAILED(hr)) { sk_fail("CreateCommittedResource(sentinel)", hr); return 8; }
+        void* sent_map = nullptr;
+        hr = sent_buf->Map(0, nullptr, &sent_map);
+        if (FAILED(hr)) { sk_fail("Map(sentinel)", hr); return 8; }
+        memset(sent_map, 0xCD, out_bytes);
+        sent_buf->Unmap(0, nullptr);
+
+        D3D12_RESOURCE_BARRIER b_fill = sk_transition(out_buf, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST);
+        list->ResourceBarrier(1, &b_fill);
+        list->CopyBufferRegion(out_buf, 0, sent_buf, 0, out_bytes);
+        D3D12_RESOURCE_BARRIER b_in = sk_transition(out_buf, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
         list->ResourceBarrier(1, &b_in);
         list->SetGraphicsRootSignature(rootsig);
         list->SetPipelineState(pso);
@@ -808,6 +824,15 @@ int main(int argc, char** argv)
         }
         else
         {
+            unsigned unwritten = 0;
+            for (unsigned w = 0; w < out_bytes / 4; w++)
+                if (reinterpret_cast<const unsigned*>(map)[w] == 0xCDCDCDCDu)
+                    unwritten++;
+            if (unwritten)
+            {
+                sk_printf("pgpu: FAIL %s unwritten words=%u of %u", job.name.c_str(), unwritten, out_bytes / 4);
+                failed_jobs++;
+            }
             std::string out_path = std::string(out_dir) + "/" + job.name + ".bin";
             FILE* fout = fopen(out_path.c_str(), "wb");
             if (fout)

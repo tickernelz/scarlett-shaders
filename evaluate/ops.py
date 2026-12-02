@@ -5,6 +5,18 @@ import re
 from fractions import Fraction
 import struct
 
+FTZ_KEY = "__ftz"
+FLUSH = True
+
+
+def set_flush(on):
+    global FLUSH
+    FLUSH = bool(on)
+
+
+def ftz_of(value):
+    return FLUSH if value is None else bool(value)
+
 
 def to_frac(x):
     b = u32(x)
@@ -48,21 +60,29 @@ def from_frac(fr):
     return sign | q
 
 
-def fma_float(a, b, c):
-    fa, fb, fc = f32(a), f32(b), f32(c)
+def fma_float(a, b, c, ftz=None):
+    ftz = ftz_of(ftz)
+    fa, fb, fc = flushed(f32(a), ftz), flushed(f32(b), ftz), flushed(f32(c), ftz)
     for value in (fa, fb, fc):
         if math.isnan(value):
-            return value
+            return f32(0x7FC00000 | (f32bits(value) & 0x80000000))
     if math.isinf(fa) or math.isinf(fb):
         if fa == 0.0 or fb == 0.0:
-            return math.nan
+            return f32(0xFFC00000)
         sgn = math.copysign(1.0, fa) * math.copysign(1.0, fb)
         if math.isinf(fc) and math.copysign(1.0, fc) != sgn:
-            return math.nan
+            return f32(0xFFC00000)
         return math.inf if sgn > 0 else -math.inf
     if math.isinf(fc):
         return fc
-    return f32(from_frac(to_frac(f32bits(fa)) * to_frac(f32bits(fb)) + to_frac(f32bits(fc))))
+    res = to_frac(f32bits(fa)) * to_frac(f32bits(fb)) + to_frac(f32bits(fc))
+    if res == 0:
+        product_zero = (fa == 0.0 or fb == 0.0)
+        product_negative = math.copysign(1.0, fa) * math.copysign(1.0, fb) < 0.0
+        if product_zero and product_negative and math.copysign(1.0, fc) < 0.0:
+            return -0.0
+        return 0.0
+    return f32(flush_denormal_bits(from_frac(res), ftz))
 
 
 def same_bits(want, got):
@@ -98,6 +118,15 @@ def f32(x):
     return struct.unpack("<f", struct.pack("<I", u32(x)))[0]
 
 
+def flushed(x, ftz=None):
+    if not ftz_of(ftz):
+        return x
+    b = f32bits(x)
+    if (b & 0x7F800000) == 0 and (b & 0x7FFFFF):
+        return math.copysign(0.0, x)
+    return x
+
+
 bits = f32bits
 mad = lambda a, b, c: f32bits(f32(a) * f32(b) + f32(c))
 
@@ -110,18 +139,22 @@ def u2f(x):
     return f32bits(float(u32(x)))
 
 
-def f2i(x):
-    v = f32(x)
-    if math.isnan(v) or v < -2147483648.0:
+def f2i(x, ftz=None):
+    v = flushed(f32(x), ftz)
+    if math.isnan(v):
+        return 0
+    if v <= -2147483649.0:
         return 0x80000000
     if v >= 2147483648.0:
         return 0x7FFFFFFF
     return u32(int(v))
 
 
-def f2u(x):
-    v = f32(x)
-    if math.isnan(v) or v >= 4294967296.0 or v < 0.0:
+def f2u(x, ftz=None):
+    v = flushed(f32(x), ftz)
+    if math.isnan(v) or v <= 0.0:
+        return 0
+    if v >= 4294967296.0:
         return 0xFFFFFFFF
     return u32(int(v))
 
@@ -133,8 +166,8 @@ def f16_round(x):
     mant = b & 0x7FFFFF
     if ((b >> 23) & 0xFF) == 0xFF:
         return sign | 0x7C00 | (0x200 if mant else 0)
-    if exp >= 31:
-        return sign | 0x7C00
+    if exp >= 0x1F:
+        return sign | 0x7BFF
     if exp <= 0:
         if exp < -10:
             return sign
@@ -150,6 +183,8 @@ def f16_round(x):
     rem = mant & 0x1FFF
     if rem > 0x1000 or (rem == 0x1000 and (r & 1)):
         r += 1
+    if r >= 0x7C00:
+        r = 0x7BFF
     return sign | r
 
 
@@ -172,33 +207,51 @@ def f16_to_f32(h):
     return sign | ((exp - 15 + 127) << 23) | (mant << 13)
 
 
+def flush_denormal_bits(b, ftz=None):
+    b = u32(b)
+    if not ftz_of(ftz):
+        return b
+    return (b & 0x80000000) if (b & 0x7F800000) == 0 else b
+
+
 def rcp(x):
-    v = f32(x)
+    v = f32(flush_denormal_bits(u32(x), True))
     if math.isnan(v):
-        return 0x7FC00000
+        return (u32(x) & 0x80000000) | 0x7FC00000
     if v == 0.0:
         return 0x7F800000 if math.copysign(1, v) > 0 else 0xFF800000
     if math.isinf(v):
         return 0 if v > 0 else 0x80000000
-    return f32bits(1.0 / v)
+    return flush_denormal_bits(f32bits(1.0 / v), True)
+
+
+def rcp_iflag(x):
+    b = u32(x)
+    if (b & 0x7F800000) == 0:
+        b &= 0x80000000
+    return rcp(b)
 
 
 def rsq(x):
-    v = f32(x)
-    if math.isnan(v) or v < 0.0:
-        return 0x7FC00000
+    v = f32(flush_denormal_bits(u32(x), True))
+    if math.isnan(v):
+        return (u32(x) & 0x80000000) | 0x7FC00000
+    if v < 0.0:
+        return 0xFFC00000
     if v == 0.0:
         return 0x7F800000
     if math.isinf(v):
         return 0
-    return f32bits(1.0 / math.sqrt(v))
+    return flush_denormal_bits(f32bits(1.0 / math.sqrt(v)), True)
 
 
 def sqrt_(x):
-    v = f32(x)
-    if math.isnan(v) or v < 0.0:
-        return 0x7FC00000
-    return f32bits(math.sqrt(v))
+    v = f32(flush_denormal_bits(u32(x), True))
+    if math.isnan(v):
+        return (u32(x) & 0x80000000) | 0x7FC00000
+    if v < 0.0:
+        return 0xFFC00000
+    return flush_denormal_bits(f32bits(math.sqrt(v)), True)
 
 
 def funnelshift_r(lo, hi, s):
@@ -227,8 +280,9 @@ def bfi(src0, src1, src2):
     return (u32(src0) & u32(src2)) | (u32(src1) & ~u32(src2) & 0xFFFFFFFF)
 
 
-def med3(a, b, c):
-    return f32bits(max(min(f32(a), f32(b)), min(max(f32(a), f32(b)), f32(c))))
+def med3(a, b, c, ftz=None):
+    fa, fb, fc = flushed(f32(a), ftz), flushed(f32(b), ftz), flushed(f32(c), ftz)
+    return f32bits(max(min(fa, fb), min(max(fa, fb), fc)))
 
 
 def dot2c(a, b):
@@ -306,11 +360,11 @@ def hlsl_max(a, b):
     return max(a, b)
 
 
-def sat(x):
-    v = f32(x)
+def sat(x, ftz=None):
+    v = flushed(f32(x), ftz)
     if math.isnan(v):
         return 0
-    return f32bits(min(max(v, 0.0), 1.0))
+    return flush_denormal_bits(f32bits(min(max(v, 0.0), 1.0)), ftz)
 
 
 class Interp(object):
@@ -318,8 +372,9 @@ class Interp(object):
 
     PREC = {"?": 1, "||": 2, "&&": 3, "|": 4, "^": 5, "&": 6, ("==", "!="): 7, ("<", ">", "<=", ">="): 8, ("<<", ">>"): 9, ("+", "-"): 10, ("*", "/"): 11}
 
-    def __init__(self, env):
+    def __init__(self, env, ftz=None):
         self.env = env
+        self.ftz = ftz_of(env.get(FTZ_KEY) if ftz is None else ftz)
 
     def lex(self, s):
         return re.findall(r"0x[0-9A-Fa-f]+u?|\d+\.\d+|\d+u?|[A-Za-z_]\w*|<<|>>|<=|>=|==|!=|&&|\|\||\.|[-+*/%&|^~!<>()?:,]", s)
@@ -337,9 +392,9 @@ class Interp(object):
             elif cast == "short":
                 v = u32(i32(u32(inner) << 16) >> 16)
             elif cast == "int":
-                v = i32(f2i(f32bits(inner))) if isinstance(inner, float) else i32(inner)
+                v = i32(f2i(f32bits(inner), self.ftz)) if isinstance(inner, float) else i32(inner)
             else:
-                v = f2u(f32bits(inner)) if isinstance(inner, float) else u32(inner)
+                v = f2u(f32bits(inner), self.ftz) if isinstance(inner, float) else u32(inner)
         elif t == "(":
             v, pos = self.parse(toks, pos, 0)
             assert toks[pos] == ")"
@@ -428,9 +483,15 @@ class Interp(object):
             return {"<<": lambda: u32(int(a) << (int(b) & 31)), ">>": lambda: u32(int(a) >> (int(b) & 31)), "&": lambda: u32(int(a) & int(b)),
                     "|": lambda: u32(int(a) | int(b)), "^": lambda: u32(int(a) ^ int(b)), "%": lambda: u32(int(a) % int(b))}[op]()
         if isinstance(a, float) or isinstance(b, float):
-            fa, fb = f32(a), f32(b)
-            r = {"+": fa + fb, "-": fa - fb, "*": fa * fb, "/": (fa / fb if fb != 0.0 else math.copysign(math.inf, fa) * math.copysign(1.0, fb))}[op]
-            return f32bits(r)
+            fa, fb = flushed(f32(a), self.ftz), flushed(f32(b), self.ftz)
+            if op == "/":
+                if fb == 0.0:
+                    r = math.nan if fa == 0.0 or math.isnan(fa) else math.copysign(math.inf, fa) * math.copysign(1.0, fb)
+                else:
+                    r = fa / fb
+                return 0x7FC00000 if math.isnan(r) else flush_denormal_bits(f32bits(r), self.ftz)
+            r = {"+": fa + fb, "-": fa - fb, "*": fa * fb}[op]
+            return flush_denormal_bits(f32bits(r), self.ftz)
         return u32({"+": a + b, "-": a - b, "*": a * b, "/": (a // b if b else 0xFFFFFFFF)}[op])
 
     def run(self, text):

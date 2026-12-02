@@ -59,9 +59,9 @@ def init_lines(text, vid):
 def oracle(text, ins, vid, stage=None, cost=None):
     v, s = init_lines(text, vid)
     v[0] = vid
-    state = evaluate.Isa(ins, vid, regs=(v, s, 0), stage=stage, ulp_cost=cost)
+    state = evaluate.Isa(ins, vid, regs=(v, s, 0), stage=stage)
     out = state.run()
-    return out, state.out_tol
+    return out, {}
 
 
 def gs_source(outs):
@@ -70,9 +70,7 @@ def gs_source(outs):
     stores = []
     for n, (tgt, sem) in enumerate(outs):
         fields.append("float4 f%d : %s;" % (n, sem))
-        for k in range(4):
-            stores.append("    g_out.Store(base + i * %du + %du, asuint(input[i].f%d.%s));"
-                          % (stride, n * 16 + k * 4, n, "xyzw"[k]))
+        stores.append("    g_out.Store4(base + i * %du + %du, asuint(input[i].f%d));" % (stride, n * 16, n))
     return ("RWByteAddressBuffer g_out : register(u0);\n"
             "struct GSIn { %s };\n"
             "struct GSOut { float4 p : TEXCOORD0; };\n"
@@ -81,6 +79,7 @@ def gs_source(outs):
             "  uint base = prim * %du;\n"
             "  [unroll] for (uint i = 0u; i < 3u; i++) {\n"
             "%s\n"
+            "    GSOut o; o.p = float4(0.0, 0.0, 0.0, 1.0); s.Append(o);\n"
             "  }\n"
             "}\n") % (" ".join(fields), 3 * stride, "\n".join(stores))
 
@@ -123,6 +122,7 @@ def memory_uses(text):
 
 
 def prepare(args):
+    evaluate.set_flush(args.denorm == "flush")
     os.makedirs(args.dir, exist_ok=True)
     for sub in ("hlsl", "dxil", "gs", "so", "logs"):
         os.makedirs(os.path.join(args.dir, sub), exist_ok=True)
@@ -212,9 +212,12 @@ def prepare(args):
     indices = list(range(args.vertices))
     with open(os.path.join(args.dir, "indices.bin"), "wb") as f:
         f.write(struct.pack("<%dI" % len(indices), *indices))
-    words = [evaluate.mem_word(4 * k) for k in range(evaluate.MEM_WINDOW // 4 + 1)]
+    words = int(os.environ.get("MS_MEM_WORDS", "65536"))
     with open(os.path.join(args.dir, "mem.bin"), "wb") as f:
-        f.write(struct.pack("<%dI" % len(words), *words))
+        f.write(struct.pack("<%dI" % words, *[evaluate.mem_word(4 * k) for k in range(words)]))
+    with open(os.path.join(args.dir, "run.json"), "w") as f:
+        json.dump({"denorm": args.denorm, "stage": args.stage, "count": args.count,
+                   "vertices": args.vertices}, f, indent=1)
     counts = {}
     for r in rows:
         counts[r["status"]] = counts.get(r["status"], 0) + 1
@@ -232,7 +235,27 @@ def same_word(a, b, ulps=0):
     b &= 0xFFFFFFFF
     if a == b or (is_nan_bits(a) and is_nan_bits(b)):
         return True
-    return ulps > 0 and vectors.ulp_distance(a, b) <= ulps
+    return ulps > 0 and ulp_distance(a, b) <= ulps
+
+
+def ulp_distance(a, b):
+    a &= 0xFFFFFFFF
+    b &= 0xFFFFFFFF
+    if a == b or (is_nan_bits(a) and is_nan_bits(b)):
+        return 0
+    if is_nan_bits(a) or is_nan_bits(b):
+        return 0xFFFFFFFF
+    def key(x):
+        return (~x & 0xFFFFFFFF) if x & 0x80000000 else (x | 0x80000000)
+    d = key(a) - key(b)
+    return d if d >= 0 else -d
+
+
+def nudge_word(word, steps):
+    w = word & 0xFFFFFFFF
+    if (w & 0x7F800000) == 0x7F800000:
+        return w
+    return (w & 0x80000000) | (((w & 0x7FFFFFFF) + steps) & 0x7FFFFFFF)
 
 
 ULP_TABLE_PATH = os.path.join(HERE, "ulp_table.json")
@@ -248,6 +271,16 @@ def ulp_table():
 
 
 def compare(args):
+    recorded = None
+    run_path = os.path.join(args.dir, "run.json")
+    if os.path.exists(run_path):
+        with open(run_path) as f:
+            recorded = json.load(f).get("denorm")
+    if recorded != args.denorm:
+        print(json.dumps({"error": "denorm mode mismatch" if recorded else "no recorded denorm mode",
+                          "recorded": recorded, "run": args.denorm}))
+        return 2
+    evaluate.set_flush(args.denorm == "flush")
     if args.mem_offset:
         mem_word_orig = evaluate.mem_word
         evaluate.mem_word = lambda a: mem_word_orig(a + args.mem_offset)
@@ -284,6 +317,7 @@ def compare(args):
                 continue
             words = struct.unpack("<%dI" % (os.path.getsize(so_path) // 4), open(so_path, "rb").read())
             checked = 0
+            nan_both = 0
             bad = 0
             tolerated = 0
             widest = 0
@@ -300,10 +334,12 @@ def compare(args):
                         if want[k] is None:
                             continue
                         got = words[base + n * 4 + k]
+                        if is_nan_bits(got) and is_nan_bits(want[k]):
+                            nan_both += 1
                         if args.nudge:
-                            got = vectors.ulp_from_key(vectors.ulp_key(got) + args.nudge)
+                            got = nudge_word(got, args.nudge)
                         budget = args.force_budget or (tgt_tol[k] if tgt_tol else 0)
-                        delta = vectors.ulp_distance(got, want[k])
+                        delta = ulp_distance(got, want[k])
                         checked += 1
                         if budget:
                             tolerated += 1
@@ -315,22 +351,30 @@ def compare(args):
                                 first = "vid=%d %s.%s gpu=%08x isa=%08x ulp=%d budget=%d" % (
                                     vid, tgt, "xyzw"[k], got, want[k] & 0xFFFFFFFF, delta, budget)
             results.append({"index": i, "name": row["name"], "variant": tag, "status": "ok",
-                            "vertices": per_vertex, "words": checked, "mismatch": bad, "first": first,
+                            "vertices": per_vertex, "words": checked, "written": per_vertex * len(targets) * 4,
+                            "nan_both": nan_both, "decidable": checked - nan_both,
+                            "mismatch": bad, "first": first,
                             "targets": targets, "dxil_sha256": info["sha256"],
                             "tolerated_words": tolerated, "widest_ulp": widest})
-    name = "parity.json" if (args.vid_offset == 0 and args.mem_offset == 0 and args.nudge == 0 and not args.force_budget) else \
-        "parity_vid_offset%d_mem_offset%d_nudge%d_budget%d.json" % (
-            args.vid_offset, args.mem_offset, args.nudge, args.force_budget)
+    name = "parity_denorm_%s.json" % args.denorm if (args.vid_offset == 0 and args.mem_offset == 0 and args.nudge == 0 and not args.force_budget) else \
+        "parity_vid_offset%d_mem_offset%d_nudge%d_budget%d_denorm_%s.json" % (
+            args.vid_offset, args.mem_offset, args.nudge, args.force_budget, args.denorm)
     with open(os.path.join(args.dir, name), "w") as f:
-        json.dump(results, f, indent=1)
+        json.dump({"denorm": args.denorm, "denorm_recorded": recorded, "results": results}, f, indent=1)
     ok_variants = [r for r in results if r["status"] == "ok"]
     for tag in ("plain", "Gis"):
         sel = [r for r in ok_variants if r["variant"] == tag]
         passed = [r for r in sel if r["mismatch"] == 0]
         words = sum(r["words"] for r in sel)
+        written = sum(r.get("written", 0) for r in sel)
+        nan = sum(r.get("nan_both", 0) for r in sel)
+        decidable = words - nan
         mism = sum(r["mismatch"] for r in sel)
-        print(json.dumps({"variant": tag, "records": len(sel), "pass": len(passed),
-                          "words": words, "mismatch": mism,
+        print(json.dumps({"variant": tag, "denorm": args.denorm, "records": len(sel), "pass": len(passed),
+                          "words": words, "written": written, "nan_both": nan, "decidable": decidable,
+                          "coverage": round(words / written, 4) if written else None,
+                          "coverage_decidable": round(decidable / written, 4) if written else None,
+                          "mismatch": mism,
                           "tolerated_words": sum(r["tolerated_words"] for r in sel),
                           "widest_ulp": max([r["widest_ulp"] for r in sel] or [0]),
                           "failing": [r["name"] for r in sel if r["mismatch"]][:8]}, indent=1))
@@ -709,7 +753,7 @@ def probe_math_compare(args):
             op, ref, expr = MATH_OPS[vid & 7]
             model = vectors.REF[ref](inb)
             got = w[base + 1]
-            delta = vectors.ulp_distance(got, model)
+            delta = ulp_distance(got, model)
             row = {"vid": vid, "op": op, "in": "0x%08x" % inb, "device": "0x%08x" % got,
                    "model": "0x%08x" % model, "ulp": delta, "exact": same_word(got, model)}
             rows.append(row)
@@ -839,6 +883,7 @@ def main():
     p.add_argument("--stage", default="VS")
     p.add_argument("--vertices", type=int, default=63)
     p.add_argument("--path-prefix", default="")
+    p.add_argument("--denorm", choices=("flush", "preserve"), default="flush")
     p.set_defaults(fn=prepare)
     pr = sub.add_parser("probe")
     pr.add_argument("--dir", required=True)
@@ -868,6 +913,7 @@ def main():
     c.add_argument("--mem-offset", type=int, default=0)
     c.add_argument("--nudge", type=int, default=0, help="add N ulps to every compared word: negative control for the tolerance")
     c.add_argument("--force-budget", type=int, default=0, help="override the per-word budget: comparator control on real readback")
+    c.add_argument("--denorm", choices=("flush", "preserve"), default="flush")
     c.set_defaults(fn=compare)
     args = ap.parse_args()
     return args.fn(args)

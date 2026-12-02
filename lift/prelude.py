@@ -4,16 +4,43 @@ from .tables import Unsupported
 
 
 PRELUDE_HEAD = """ByteAddressBuffer g_mem : register(t0);
-uint _ld(uint a) { return g_mem.Load(a); }
+uint _ld(uint a) { return g_mem.Load(a & 0x3FFFCu); }
 """
 PRELUDE_MATH = """uint _mix(uint x) { x = (x ^ (x >> 16)) * 0x7FEB352Du; x = (x ^ (x >> 15)) * 0x846CA68Bu; return x ^ (x >> 16); }
+uint ftz_bits(uint x) { return ((x & 0x7F800000u) == 0u) ? (x & 0x80000000u) : x; }
+uint mul_legacy_bits(uint a, uint b) { return ((a & 0x7F800000u) == 0u || (b & 0x7F800000u) == 0u) ? ((a ^ b) & 0x80000000u) : ftz_bits(asuint(asfloat(ftz_bits(a)) * asfloat(ftz_bits(b)))); }
 uint _rc(uint v, uint k) { return _mix(v * 0xC2B2AE35u + k * 0x27D4EB2Fu); }
+float rcp_iflag(float a) { return 1.0 / asfloat(((asuint(a) & 0x7F800000u) == 0u) ? (asuint(a) & 0x80000000u) : asuint(a)); }
+uint perm_fill(uint byte, uint n) { return ((n & 8u) != 0u) ? (((byte & 0x80u) != 0u) ? 0xFFu : 0u) : byte; }
+uint perm_byte(uint a, uint b, uint n) { return perm_fill(((n & 7u) < 4u ? a : b) >> (((n & 3u) * 8u)), n) & 0xFFu; }
+uint perm_b32(uint a, uint b, uint sel) { return perm_byte(a, b, sel) | (perm_byte(a, b, sel >> 4) << 8u) | (perm_byte(a, b, sel >> 8) << 16u) | (perm_byte(a, b, sel >> 12) << 24u); }
+uint mbcnt_lo(uint mask, uint base, uint lane) { uint m = (lane >= 32u) ? 0xFFFFFFFFu : ((1u << (lane & 31u)) - 1u); return base + countbits(mask & m); }
+uint mbcnt_hi(uint mask, uint base, uint lane) { uint m = (lane < 32u) ? 0u : ((1u << (lane & 31u)) - 1u); return base + countbits(mask & m); }
+uint sdwa_src(uint v, uint sel) { return (sel == 6u) ? v : ((sel >= 4u) ? ((v >> ((sel - 4u) * 16u)) & 0xFFFFu) : ((v >> (sel * 8u)) & 0xFFu)); }
+uint sdwa_dst(uint old, uint res, uint sel, uint unused) {
+    uint shift = (sel == 6u) ? 0u : ((sel >= 4u) ? ((sel - 4u) * 16u) : (sel * 8u));
+    uint mask = (sel == 6u) ? 0xFFFFFFFFu : ((sel >= 4u) ? 0xFFFFu : 0xFFu);
+    uint part = (res & mask) << shift;
+    if (unused == 2u) { return (old & ~(mask << shift)) | part; }
+    if (unused == 1u) { uint sign = (sel == 6u) ? 0u : ((res >> ((sel >= 4u) ? 15u : 7u)) & 1u); return (sign != 0u ? ~(mask << shift) : 0u) | part; }
+    return part;
+}
 uint f16_rtz(float x) { uint b = asuint(x); uint s = (b >> 16) & 0x8000u; uint e = (b >> 23) & 0xFFu; uint m = b & 0x7FFFFFu;
     if (e == 0xFFu) { return s | 0x7C00u | (m != 0u ? 0x200u : 0u); }
     int x16 = int(e) - 112;
     if (x16 >= 0x1F) { return s | 0x7BFFu; }
     if (x16 <= 0) { if (x16 < -10) { return s; } return s | ((m | 0x800000u) >> uint(14 - x16)); }
     return s | (uint(x16) << 10) | (m >> 13); }
+uint f16_rne(float x) { uint b = asuint(x); uint s = (b >> 16) & 0x8000u; uint e = (b >> 23) & 0xFFu; uint m = b & 0x7FFFFFu;
+    if (e == 0xFFu) { return s | 0x7C00u | (m != 0u ? 0x200u : 0u); }
+    int x16 = int(e) - 112;
+    if (x16 >= 0x1F) { return s | 0x7BFFu; }
+    if (x16 <= 0) { if (x16 < -10) { return s; } uint w = m | 0x800000u; uint sh = uint(14 - x16); uint r2 = w >> sh; uint rem = w & ((1u << sh) - 1u); uint half = 1u << (sh - 1u); if (rem > half || (rem == half && (r2 & 1u) != 0u)) { r2 += 1u; } return s | r2; }
+    uint r = (uint(x16) << 10) | (m >> 13);
+    uint rem = m & 0x1FFFu;
+    if (rem > 0x1000u || (rem == 0x1000u && (r & 1u) != 0u)) { r += 1u; }
+    if (r >= 0x7C00u) { r = 0x7BFFu; }
+    return s | r; }
 uint f16_rtz_pack(float a, float b) { return f16_rtz(a) | (f16_rtz(b) << 16); }
 uint mulhi(uint a, uint b) { return uint(((uint64_t(a) * uint64_t(b)) >> 32) & 0xFFFFFFFFu); }
 uint mulhi_i(int a, int b) { return asuint(int((int64_t(a) * int64_t(b)) >> 32)); }
@@ -23,7 +50,7 @@ uint mul_i24(int a, int b) { return asuint(sx24(a) * sx24(b)); }
 uint mulhi_u24(uint a, uint b) { return mulhi(a & 0xFFFFFFu, b & 0xFFFFFFu); }
 uint mulhi_i24(int a, int b) { return mulhi_i(sx24(a), sx24(b)); }
 uint bfe(uint src, uint off, uint len) { uint m = (len >= 32u) ? 0xFFFFFFFFu : ((1u << len) - 1u); return (src >> (off & 31u)) & m; }
-uint bfe_i(uint src, uint off, uint len) { uint sh = (off & 31u) + len; return (len == 0u) ? 0u : asuint(asint(src << (32u - sh)) >> (32u - len)); }
+uint bfe_i(uint src, uint off, uint len) { off &= 31u; if (len == 0u) { return 0u; } uint v = (src >> off) & ((len >= 32u) ? 0xFFFFFFFFu : ((1u << len) - 1u)); if (len < 32u && ((v >> (len - 1u)) & 1u) != 0u) { v |= 0xFFFFFFFFu << len; } return v; }
 uint bfi(uint src0, uint src1, uint src2) { return (src0 & src2) | (src1 & ~src2); }
 float med3(float a, float b, float c) { return max(min(a, b), min(max(a, b), c)); }
 float rcp(float a) { return 1.0 / a; }
@@ -33,7 +60,7 @@ int4 unpack_i8(int v) { int4 r; r.x = (v << 24) >> 24; r.y = (v << 16) >> 24; r.
 uint dot2c(uint a, uint b) { return asuint(dot(f16topair(a), f16topair(b))); }
 int dot4c(int a, int b) { return dot(unpack_i8(a), unpack_i8(b)); }
 float f(uint v) { return asfloat(v); }
-float mul_legacy(float a, float b) { return (a == 0.0 || b == 0.0) ? 0.0 : a * b; }
+float mul_legacy(float a, float b) { return asfloat(mul_legacy_bits(asuint(a), asuint(b))); }
 float mad_legacy(float a, float b, float c) { return mul_legacy(a, b) + c; }
 uint funnelshift_r(uint lo, uint hi, uint s) { uint sh = s & 31u; return (sh == 0u) ? lo : ((hi << (32u - sh)) | (lo >> sh)); }
 """

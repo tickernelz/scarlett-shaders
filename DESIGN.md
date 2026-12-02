@@ -914,3 +914,59 @@ sides, and that is not this slice. An EXEC branch reached with zero live lanes i
 when the skipped region contains a SALU or EXEC write; that is the follow-up the review named,
 together with running the dead-lane exemption through a shader that reads a skipped SALU def
 after the join.
+
+## 21. Integration of the MS lift: mask branches, SDWA, VOP3 modifiers, indexed loads and the denormal mode
+
+This branch starts from `main` after PR #29, #31 and #35 and adds only the features that lived on
+the M8 branch, one commit per feature. Main's scalar-branch model (section 20) landed while this
+branch was in review and wins wherever the two touched the same thing. Where both sides modelled
+the same thing the main model
+stays: the per-lane EXEC predicate, the `s_and_saveexec_b64` destination register, the `uint vK`
+seed declarations, and the PS/VS/MIMG work already in main.
+
+**Lift.** `s_sendmsg` message 9 (`MSG_GS_ALLOC_REQ`, present in every MS record) is whitelisted
+as having no observable effect and any other id is still refused. `v_readfirstlane_b32` lands in
+the SGPR or `m0` the source names; `v_mbcnt_lo/hi_u32_b32` count the mask below or above the
+lane. `v_perm_b32`, `v_rcp_iflag_f32`, `s_bitset1_b32` and the `s_cbranch_vccnz/vccz` pair are
+modelled, the latter through the real `vcc` pair. `mubuf` index enable scales the index by the
+descriptor stride through one rule (`amdgcn.buffer_addr`), and `tfe` stays refused. SDWA is
+decoded for VOP1, VOP2 and VOPC (the VOPC destination SGPR lives in SDWA word bits [14:8]) and
+inserts through `sdwa_dst`. The VOP3 modifiers have one definition in `lift/modifiers.py`, used
+as HLSL text by the lift and as ISA bits by the reference; a VOP3 compare writes the mask pair
+at its VDST, VCC when the field is 106.
+
+**Reference.** The evaluator now follows `v0` for the lane id, the same register the lifted
+HLSL reads, so a predicated export agrees on every seeded lane. `vcc_hi` joins the pair. The
+SP denormal mode is a parameter: `flushed`, `flush_denormal_bits`, `fma_float`, `f2i/f2u`,
+`saturate` and `med3` take it, the environment builders pass it, and `vectors.py`,
+`parity_run.py prepare` and `parity_run.py compare` take `--denorm flush|preserve`. `rcp`, `rsq`,
+`sqrt`, `rcp_iflag` and `v_mul_legacy_f32` stay flushed in both modes because the emitted DXIL
+forces them, not MODE. The fused multiply-add keeps the sign of an exact zero result
+(0.5 * -0.0 + -0.0 = -0.0) and of a NaN operand. `f16_rne` replaces the RTZ intrinsic for
+`v_cvt_f16_f32` and saturates to max finite. Float-to-int follows the manual: NaN and negative
+inputs give 0.
+
+**Measured on this tree (RX 6800 XT, vkd3d-proton under Wine, 2026-12-03).**
+- `measure.py --count 100 --lanes 16`: compiles 38, equivalent 38/38 (main: 30/30).
+- `measure.py --count 100 --lanes 16 --stage MS`: compiles 21, equivalent 21/21 (main: 0 compiles).
+- `gpu/parity_run.py prepare ... --stage MS --denorm flush`: 21 lifted, 42 jobs; the device runs
+  all 42 with no unwritten word.
+- `compare --denorm flush`: plain 21/21 and Gis 21/21, 0 of 1,019 words mismatched. Of those
+  1,019 words 624 are NaN on both sides, where the comparison cannot fail, so 395 are decidable:
+  raw coverage is 6.13% of the 16,632 words the device wrote and decidable coverage is 2.37%.
+  Two gaps stack: a lane outside the record's EXEC mask leaves no expected value, and a NaN pair
+  adds nothing. Nine records hold only NaN pairs, so their pass is vacuous. Each row reports
+  `words`, `written`, `nan_both` and `decidable`, and the summary reports both ratios.
+- `compare --denorm preserve` on a readback whose DXIL sha256 is identical to the flush readback:
+  also 21/21. Under these seeds the 21 records do not hit a denormal arithmetic path, so the
+  preserve mode does not separate here; the mode itself is exercised by vectors.py.
+- Negative controls: one bit flipped in the readback of record 46 gives plain 20/21 with one
+  mismatched word; one ulp added to every compared word (`--nudge 1`) gives plain 9/21 and
+  Gis 9/21 with 361 mismatched words (34 decidable words are +-inf, which the nudge keeps
+  unchanged). With the tolerance applied, `--nudge 1 --force-budget 1` passes 21/21 with
+  `widest_ulp` 1 and `--nudge 2 --force-budget 1` fails 361 words with `widest_ulp` 2, so
+  `ulp_distance` itself is exercised.
+- Guard: `compare --denorm preserve` against a `--denorm flush` directory prints
+  `{"error": "denorm mode mismatch", ...}` and exits 2 without writing a file.
+- `vectors.py` and `vectors.py --denorm preserve`: every section fail=0 including the denorm
+  rows; `unittest discover -s tests`: 81 tests OK, 1 skipped.

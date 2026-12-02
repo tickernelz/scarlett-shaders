@@ -1,0 +1,1368 @@
+{
+ "denorm": "preserve",
+ "denorm_recorded": "preserve",
+ "results": [
+  {
+   "index": 40,
+   "name": "MSNC_VS_Cable_268cf7a5_Wrapped",
+   "status": "unsupported",
+   "detail": "v_madak_f32@1944"
+  },
+  {
+   "index": 41,
+   "name": "MST_DS_PNTri_c1b6bb00_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@140"
+  },
+  {
+   "index": 42,
+   "name": "MSNC_VS_Cable_MirrorReflection_5863fb9a_Wrapped",
+   "status": "unsupported",
+   "detail": "v_madak_f32@1988"
+  },
+  {
+   "index": 43,
+   "name": "MST_DS_PNTri_MirrorReflection_356622fa_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@140"
+  },
+  {
+   "index": 44,
+   "name": "MSNC_VS_Cable_da99eb95_Wrapped",
+   "status": "unsupported",
+   "detail": "v_madak_f32@1944"
+  },
+  {
+   "index": 45,
+   "name": "MST_DS_PNTri_3fc24fd1_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@140"
+  },
+  {
+   "index": 46,
+   "name": "MSNC_VS_Cable_Cascade_869aac04_Wrapped",
+   "variant": "plain",
+   "status": "ok",
+   "vertices": 63,
+   "words": 48,
+   "written": 756,
+   "nan_both": 11,
+   "decidable": 37,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim",
+    "param0"
+   ],
+   "dxil_sha256": "7ecf1fc05ffebe83",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 46,
+   "name": "MSNC_VS_Cable_Cascade_869aac04_Wrapped",
+   "variant": "Gis",
+   "status": "ok",
+   "vertices": 63,
+   "words": 48,
+   "written": 756,
+   "nan_both": 11,
+   "decidable": 37,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim",
+    "param0"
+   ],
+   "dxil_sha256": "95624cd7dd13e835",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 47,
+   "name": "MST_DS_PNTri_Cascade_ea28c293_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@140"
+  },
+  {
+   "index": 48,
+   "name": "MSNC_VS_Cable_LocalShadow_bfd6df04_Wrapped",
+   "variant": "plain",
+   "status": "ok",
+   "vertices": 63,
+   "words": 48,
+   "written": 756,
+   "nan_both": 13,
+   "decidable": 35,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim",
+    "param0"
+   ],
+   "dxil_sha256": "f0f8a904a59c3ddb",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 48,
+   "name": "MSNC_VS_Cable_LocalShadow_bfd6df04_Wrapped",
+   "variant": "Gis",
+   "status": "ok",
+   "vertices": 63,
+   "words": 48,
+   "written": 756,
+   "nan_both": 13,
+   "decidable": 35,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim",
+    "param0"
+   ],
+   "dxil_sha256": "3b811dec20a4e68c",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 49,
+   "name": "MST_DS_PNTri_Cascade_6356dad1_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@140"
+  },
+  {
+   "index": 50,
+   "name": "MS_VS_CascadeShadows_draw_f6ce4799_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@192"
+  },
+  {
+   "index": 51,
+   "name": "MSR_VS_CascadeShadows_drawskinned_851ca1bb_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@192"
+  },
+  {
+   "index": 52,
+   "name": "MS_VS_CascadeShadows_drawskinned_851ca1bb_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@208"
+  },
+  {
+   "index": 53,
+   "name": "MS_VS_CascadeShadows_draw_c6b6d61a_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@192"
+  },
+  {
+   "index": 54,
+   "name": "MS_VS_CascadeShadows_draw_20f23098_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@192"
+  },
+  {
+   "index": 55,
+   "name": "MSR_VS_CascadeShadows_drawskinned_344cd000_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@192"
+  },
+  {
+   "index": 56,
+   "name": "MS_VS_CascadeShadows_drawskinned_344cd000_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@208"
+  },
+  {
+   "index": 62,
+   "name": "MS_VS_Transform_PositionOnly_803fbbc7_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@196"
+  },
+  {
+   "index": 63,
+   "name": "MSNC_VS_TransformSkin_PositionOnly_803fbbc7_Wrapped",
+   "variant": "plain",
+   "status": "ok",
+   "vertices": 63,
+   "words": 24,
+   "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim"
+   ],
+   "dxil_sha256": "053193d5b417e2de",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 63,
+   "name": "MSNC_VS_TransformSkin_PositionOnly_803fbbc7_Wrapped",
+   "variant": "Gis",
+   "status": "ok",
+   "vertices": 63,
+   "words": 24,
+   "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim"
+   ],
+   "dxil_sha256": "efdd338a7a0a233b",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 66,
+   "name": "MS_VS_Transform_38a9c582_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@216"
+  },
+  {
+   "index": 67,
+   "name": "MS_VS_MirrorReflectionTransform_26b5d4ad_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@216"
+  },
+  {
+   "index": 68,
+   "name": "MSNC_VS_TransformSkin_38a9c582_Wrapped",
+   "status": "unsupported",
+   "detail": "vop3p_v_fma_mixlo_f16@1784"
+  },
+  {
+   "index": 69,
+   "name": "MSNC_VS_MirrorReflectionTransformSkin_26b5d4ad_Wrapped",
+   "status": "unsupported",
+   "detail": "v_pack_b32_f16@1592"
+  },
+  {
+   "index": 70,
+   "name": "MS_VS_Transform_PositionOnly_6463b8c5_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@196"
+  },
+  {
+   "index": 71,
+   "name": "MSNC_VS_TransformSkin_PositionOnly_6463b8c5_Wrapped",
+   "variant": "plain",
+   "status": "ok",
+   "vertices": 63,
+   "words": 24,
+   "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim"
+   ],
+   "dxil_sha256": "c9208ad40cdfd86d",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 71,
+   "name": "MSNC_VS_TransformSkin_PositionOnly_6463b8c5_Wrapped",
+   "variant": "Gis",
+   "status": "ok",
+   "vertices": 63,
+   "words": 24,
+   "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim"
+   ],
+   "dxil_sha256": "6f58b81416b78150",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 72,
+   "name": "MS_VS_TransformD_aa739e09_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@216"
+  },
+  {
+   "index": 73,
+   "name": "MS_VS_MirrorReflectionTransformD_e5e85a6b_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@216"
+  },
+  {
+   "index": 75,
+   "name": "MSNC_VS_TransformSkinD_aa739e09_Wrapped",
+   "variant": "plain",
+   "status": "ok",
+   "vertices": 63,
+   "words": 106,
+   "written": 1512,
+   "nan_both": 73,
+   "decidable": 33,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim",
+    "param0",
+    "param1",
+    "param2",
+    "param3"
+   ],
+   "dxil_sha256": "8776365a37bb6ab8",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 75,
+   "name": "MSNC_VS_TransformSkinD_aa739e09_Wrapped",
+   "variant": "Gis",
+   "status": "ok",
+   "vertices": 63,
+   "words": 106,
+   "written": 1512,
+   "nan_both": 73,
+   "decidable": 33,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim",
+    "param0",
+    "param1",
+    "param2",
+    "param3"
+   ],
+   "dxil_sha256": "a54b21191f61b5c4",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 76,
+   "name": "MSNC_VS_MirrorReflectionTransformSkinD_e5e85a6b_Wrapped",
+   "status": "unsupported",
+   "detail": "exp_pos1_needs_OSG1@0"
+  },
+  {
+   "index": 78,
+   "name": "MS_VS_TransformEntityMask_ee5cb9a8_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@216"
+  },
+  {
+   "index": 79,
+   "name": "MSNC_VS_TransformSkinEntityMask_ee5cb9a8_Wrapped",
+   "variant": "plain",
+   "status": "ok",
+   "vertices": 63,
+   "words": 71,
+   "written": 1008,
+   "nan_both": 28,
+   "decidable": 43,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim",
+    "param0",
+    "param1"
+   ],
+   "dxil_sha256": "2c2465b59f556fc7",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 79,
+   "name": "MSNC_VS_TransformSkinEntityMask_ee5cb9a8_Wrapped",
+   "variant": "Gis",
+   "status": "ok",
+   "vertices": 63,
+   "words": 71,
+   "written": 1008,
+   "nan_both": 28,
+   "decidable": 43,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim",
+    "param0",
+    "param1"
+   ],
+   "dxil_sha256": "ec88298545ca5d67",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 81,
+   "name": "MS_VS_Transform_PositionOnly_8d8b5e7b_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@196"
+  },
+  {
+   "index": 82,
+   "name": "MSNC_VS_TransformSkin_PositionOnly_8d8b5e7b_Wrapped",
+   "variant": "plain",
+   "status": "ok",
+   "vertices": 63,
+   "words": 24,
+   "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim"
+   ],
+   "dxil_sha256": "053193d5b417e2de",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 82,
+   "name": "MSNC_VS_TransformSkin_PositionOnly_8d8b5e7b_Wrapped",
+   "variant": "Gis",
+   "status": "ok",
+   "vertices": 63,
+   "words": 24,
+   "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim"
+   ],
+   "dxil_sha256": "efdd338a7a0a233b",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 85,
+   "name": "MS_VS_Transform_eb34a03f_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@216"
+  },
+  {
+   "index": 86,
+   "name": "MS_VS_MirrorReflectionTransform_38e78c3a_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@216"
+  },
+  {
+   "index": 87,
+   "name": "MS_VS_TransformTransmission_eb34a03f_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@216"
+  },
+  {
+   "index": 88,
+   "name": "MS_VS_TransformAlphaPrepass_eb34a03f_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@216"
+  },
+  {
+   "index": 89,
+   "name": "MSNC_VS_TransformSkin_eb34a03f_Wrapped",
+   "status": "unsupported",
+   "detail": "vop3p_v_fma_mixlo_f16@2076"
+  },
+  {
+   "index": 90,
+   "name": "MSNC_VS_MirrorReflectionTransformSkin_38e78c3a_Wrapped",
+   "status": "unsupported",
+   "detail": "v_pack_b32_f16@2000"
+  },
+  {
+   "index": 91,
+   "name": "MSNC_VS_TransformSkinTransmission_eb34a03f_Wrapped",
+   "status": "unsupported",
+   "detail": "vop3p_v_fma_mixlo_f16@2156"
+  },
+  {
+   "index": 92,
+   "name": "MSNC_VS_TransformSkin_AlphaPrepass_eb34a03f_Wrapped",
+   "status": "unsupported",
+   "detail": "vop3p_v_fma_mixlo_f16@2096"
+  },
+  {
+   "index": 93,
+   "name": "MS_VS_Transform_PositionOnly_4b73ea93_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@196"
+  },
+  {
+   "index": 94,
+   "name": "MSNC_VS_TransformSkin_PositionOnly_4b73ea93_Wrapped",
+   "variant": "plain",
+   "status": "ok",
+   "vertices": 63,
+   "words": 24,
+   "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim"
+   ],
+   "dxil_sha256": "c9208ad40cdfd86d",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 94,
+   "name": "MSNC_VS_TransformSkin_PositionOnly_4b73ea93_Wrapped",
+   "variant": "Gis",
+   "status": "ok",
+   "vertices": 63,
+   "words": 24,
+   "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim"
+   ],
+   "dxil_sha256": "6f58b81416b78150",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 95,
+   "name": "MS_VS_TransformD_5a4fa379_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@216"
+  },
+  {
+   "index": 96,
+   "name": "MS_VS_MirrorReflectionTransformD_3d30f6df_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@216"
+  },
+  {
+   "index": 98,
+   "name": "MSNC_VS_TransformSkinD_5a4fa379_Wrapped",
+   "status": "unsupported",
+   "detail": "vop3p_v_fma_mixlo_f16@1988"
+  },
+  {
+   "index": 99,
+   "name": "MSNC_VS_MirrorReflectionTransformSkinD_3d30f6df_Wrapped",
+   "status": "unsupported",
+   "detail": "vop3p_v_fma_mixlo_f16@1988"
+  },
+  {
+   "index": 101,
+   "name": "MS_VS_CascadeShadows_drawTexture_65459485_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@204"
+  },
+  {
+   "index": 102,
+   "name": "MS_VS_CascadeShadows_drawTexture_ec5590fc_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@204"
+  },
+  {
+   "index": 103,
+   "name": "MSNC_VS_CascadeShadows_drawskinnedTexture_65459485_Wrapped",
+   "variant": "plain",
+   "status": "ok",
+   "vertices": 63,
+   "words": 60,
+   "written": 1008,
+   "nan_both": 24,
+   "decidable": 36,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim",
+    "param0",
+    "param1"
+   ],
+   "dxil_sha256": "46f8a2316d6d6dee",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 103,
+   "name": "MSNC_VS_CascadeShadows_drawskinnedTexture_65459485_Wrapped",
+   "variant": "Gis",
+   "status": "ok",
+   "vertices": 63,
+   "words": 60,
+   "written": 1008,
+   "nan_both": 24,
+   "decidable": 36,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim",
+    "param0",
+    "param1"
+   ],
+   "dxil_sha256": "61a04794aa901bd8",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 104,
+   "name": "MSNC_VS_CascadeShadows_drawskinnedTexture_ec5590fc_Wrapped",
+   "variant": "plain",
+   "status": "ok",
+   "vertices": 63,
+   "words": 71,
+   "written": 1008,
+   "nan_both": 28,
+   "decidable": 43,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim",
+    "param0",
+    "param1"
+   ],
+   "dxil_sha256": "40138261c1077760",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 104,
+   "name": "MSNC_VS_CascadeShadows_drawskinnedTexture_ec5590fc_Wrapped",
+   "variant": "Gis",
+   "status": "ok",
+   "vertices": 63,
+   "words": 71,
+   "written": 1008,
+   "nan_both": 28,
+   "decidable": 43,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim",
+    "param0",
+    "param1"
+   ],
+   "dxil_sha256": "f27b4615a29041e9",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 105,
+   "name": "MS_VS_LinearDepth_da28e022_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@216"
+  },
+  {
+   "index": 106,
+   "name": "MSNC_VS_LinearDepthSkin_da28e022_Wrapped",
+   "variant": "plain",
+   "status": "ok",
+   "vertices": 63,
+   "words": 54,
+   "written": 1008,
+   "nan_both": 37,
+   "decidable": 17,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim",
+    "param0",
+    "param1"
+   ],
+   "dxil_sha256": "cffd02ddbd9a13d2",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 106,
+   "name": "MSNC_VS_LinearDepthSkin_da28e022_Wrapped",
+   "variant": "Gis",
+   "status": "ok",
+   "vertices": 63,
+   "words": 54,
+   "written": 1008,
+   "nan_both": 37,
+   "decidable": 17,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim",
+    "param0",
+    "param1"
+   ],
+   "dxil_sha256": "3f63c960e0b631f2",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 107,
+   "name": "MS_VS_TransformEntityMask_2c4748c3_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@216"
+  },
+  {
+   "index": 108,
+   "name": "MSNC_VS_TransformSkinEntityMask_2c4748c3_Wrapped",
+   "variant": "plain",
+   "status": "ok",
+   "vertices": 63,
+   "words": 71,
+   "written": 1008,
+   "nan_both": 28,
+   "decidable": 43,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim",
+    "param0",
+    "param1"
+   ],
+   "dxil_sha256": "2c2465b59f556fc7",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 108,
+   "name": "MSNC_VS_TransformSkinEntityMask_2c4748c3_Wrapped",
+   "variant": "Gis",
+   "status": "ok",
+   "vertices": 63,
+   "words": 71,
+   "written": 1008,
+   "nan_both": 28,
+   "decidable": 43,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim",
+    "param0",
+    "param1"
+   ],
+   "dxil_sha256": "ec88298545ca5d67",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 110,
+   "name": "MS_VS_Transform_344d5e15_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@192"
+  },
+  {
+   "index": 115,
+   "name": "MS_VS_Transform_PositionOnly_8e395dca_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@192"
+  },
+  {
+   "index": 116,
+   "name": "MSNC_VS_TransformSkin_PositionOnly_29853a1f_Wrapped",
+   "variant": "plain",
+   "status": "ok",
+   "vertices": 63,
+   "words": 24,
+   "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim"
+   ],
+   "dxil_sha256": "053193d5b417e2de",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 116,
+   "name": "MSNC_VS_TransformSkin_PositionOnly_29853a1f_Wrapped",
+   "variant": "Gis",
+   "status": "ok",
+   "vertices": 63,
+   "words": 24,
+   "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim"
+   ],
+   "dxil_sha256": "efdd338a7a0a233b",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 119,
+   "name": "MS_VS_Transform_eaa4dac2_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@208"
+  },
+  {
+   "index": 120,
+   "name": "MS_VS_MirrorReflectionTransform_b27dbd26_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@208"
+  },
+  {
+   "index": 121,
+   "name": "MSNC_VS_TransformSkin_eaa4dac2_Wrapped",
+   "status": "unsupported",
+   "detail": "vop3p_v_fma_mixlo_f16@1724"
+  },
+  {
+   "index": 122,
+   "name": "MSNC_VS_MirrorReflectionTransformSkin_b27dbd26_Wrapped",
+   "status": "unsupported",
+   "detail": "vop3p_v_fma_mixlo_f16@1788"
+  },
+  {
+   "index": 123,
+   "name": "MS_VS_Transform_PositionOnly_02fc9647_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@192"
+  },
+  {
+   "index": 124,
+   "name": "MSNC_VS_TransformSkin_PositionOnly_4f240800_Wrapped",
+   "variant": "plain",
+   "status": "ok",
+   "vertices": 63,
+   "words": 24,
+   "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim"
+   ],
+   "dxil_sha256": "c9208ad40cdfd86d",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 124,
+   "name": "MSNC_VS_TransformSkin_PositionOnly_4f240800_Wrapped",
+   "variant": "Gis",
+   "status": "ok",
+   "vertices": 63,
+   "words": 24,
+   "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim"
+   ],
+   "dxil_sha256": "6f58b81416b78150",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 125,
+   "name": "MS_VS_TransformD_ec6e08f5_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@192"
+  },
+  {
+   "index": 126,
+   "name": "MS_VS_MirrorReflectionTransformD_4677c8f2_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@192"
+  },
+  {
+   "index": 127,
+   "name": "MSNC_VS_TransformSkinD_ec6e08f5_Wrapped",
+   "variant": "plain",
+   "status": "ok",
+   "vertices": 63,
+   "words": 92,
+   "written": 1260,
+   "nan_both": 73,
+   "decidable": 19,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim",
+    "param0",
+    "param1",
+    "param2"
+   ],
+   "dxil_sha256": "d5faaec77527bb7e",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 127,
+   "name": "MSNC_VS_TransformSkinD_ec6e08f5_Wrapped",
+   "variant": "Gis",
+   "status": "ok",
+   "vertices": 63,
+   "words": 92,
+   "written": 1260,
+   "nan_both": 73,
+   "decidable": 19,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim",
+    "param0",
+    "param1",
+    "param2"
+   ],
+   "dxil_sha256": "3eeb155f7911df51",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 128,
+   "name": "MSNC_VS_MirrorReflectionTransformSkinD_4677c8f2_Wrapped",
+   "status": "unsupported",
+   "detail": "exp_pos1_needs_OSG1@0"
+  },
+  {
+   "index": 129,
+   "name": "MS_VS_TransformEntityMask_d0a3d219_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@208"
+  },
+  {
+   "index": 130,
+   "name": "MSNC_VS_TransformSkinEntityMask_01790c33_Wrapped",
+   "variant": "plain",
+   "status": "ok",
+   "vertices": 63,
+   "words": 57,
+   "written": 756,
+   "nan_both": 28,
+   "decidable": 29,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim",
+    "param0"
+   ],
+   "dxil_sha256": "29d31f87e02e632c",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 130,
+   "name": "MSNC_VS_TransformSkinEntityMask_01790c33_Wrapped",
+   "variant": "Gis",
+   "status": "ok",
+   "vertices": 63,
+   "words": 57,
+   "written": 756,
+   "nan_both": 28,
+   "decidable": 29,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim",
+    "param0"
+   ],
+   "dxil_sha256": "5180d0bb8650d048",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 132,
+   "name": "MS_VS_CascadeShadows_draw_65459485_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@188"
+  },
+  {
+   "index": 133,
+   "name": "MS_VS_CascadeShadows_drawTexture_ec5590fc_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@204"
+  },
+  {
+   "index": 134,
+   "name": "MSNC_VS_CascadeShadows_drawskinned_65459485_Wrapped",
+   "variant": "plain",
+   "status": "ok",
+   "vertices": 63,
+   "words": 24,
+   "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim"
+   ],
+   "dxil_sha256": "7d54ce3b2a924fb1",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 134,
+   "name": "MSNC_VS_CascadeShadows_drawskinned_65459485_Wrapped",
+   "variant": "Gis",
+   "status": "ok",
+   "vertices": 63,
+   "words": 24,
+   "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim"
+   ],
+   "dxil_sha256": "220eeaf0bbe521dc",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 135,
+   "name": "MSNC_VS_CascadeShadows_drawskinnedTexture_ec5590fc_Wrapped",
+   "variant": "plain",
+   "status": "ok",
+   "vertices": 63,
+   "words": 71,
+   "written": 1008,
+   "nan_both": 28,
+   "decidable": 43,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim",
+    "param0",
+    "param1"
+   ],
+   "dxil_sha256": "40138261c1077760",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 135,
+   "name": "MSNC_VS_CascadeShadows_drawskinnedTexture_ec5590fc_Wrapped",
+   "variant": "Gis",
+   "status": "ok",
+   "vertices": 63,
+   "words": 71,
+   "written": 1008,
+   "nan_both": 28,
+   "decidable": 43,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim",
+    "param0",
+    "param1"
+   ],
+   "dxil_sha256": "f27b4615a29041e9",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 136,
+   "name": "MS_VS_LinearDepth_da28e022_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@216"
+  },
+  {
+   "index": 137,
+   "name": "MSNC_VS_LinearDepthSkin_da28e022_Wrapped",
+   "variant": "plain",
+   "status": "ok",
+   "vertices": 63,
+   "words": 54,
+   "written": 1008,
+   "nan_both": 37,
+   "decidable": 17,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim",
+    "param0",
+    "param1"
+   ],
+   "dxil_sha256": "cffd02ddbd9a13d2",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 137,
+   "name": "MSNC_VS_LinearDepthSkin_da28e022_Wrapped",
+   "variant": "Gis",
+   "status": "ok",
+   "vertices": 63,
+   "words": 54,
+   "written": 1008,
+   "nan_both": 37,
+   "decidable": 17,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim",
+    "param0",
+    "param1"
+   ],
+   "dxil_sha256": "3f63c960e0b631f2",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 138,
+   "name": "MS_VS_Transform_PositionOnly_803fbbc7_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@288"
+  },
+  {
+   "index": 139,
+   "name": "MS_VS_Transform_38a9c582_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@308"
+  },
+  {
+   "index": 140,
+   "name": "MS_VS_MirrorReflectionTransform_26b5d4ad_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@308"
+  },
+  {
+   "index": 141,
+   "name": "MS_VS_Transform_PositionOnly_6463b8c5_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@288"
+  },
+  {
+   "index": 142,
+   "name": "MS_VS_TransformD_80e90275_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@308"
+  },
+  {
+   "index": 143,
+   "name": "MS_VS_MirrorReflectionTransformD_e5e85a6b_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@308"
+  },
+  {
+   "index": 144,
+   "name": "MS_VS_CascadeShadows_draw_65459485_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@280"
+  },
+  {
+   "index": 145,
+   "name": "MS_VS_CascadeShadows_draw_04fe460e_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@280"
+  },
+  {
+   "index": 146,
+   "name": "MS_VS_CascadeShadows_drawTexture_ec5590fc_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@296"
+  },
+  {
+   "index": 147,
+   "name": "MS_VS_LinearDepth_da28e022_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@308"
+  },
+  {
+   "index": 148,
+   "name": "MS_VS_TransformEntityMask_24825fd8_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@308"
+  },
+  {
+   "index": 150,
+   "name": "MS_VS_Transform_PositionOnly_8d8b5e7b_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@196"
+  },
+  {
+   "index": 151,
+   "name": "MSNC_VS_TransformSkin_PositionOnly_8d8b5e7b_Wrapped",
+   "variant": "plain",
+   "status": "ok",
+   "vertices": 63,
+   "words": 24,
+   "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim"
+   ],
+   "dxil_sha256": "053193d5b417e2de",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 151,
+   "name": "MSNC_VS_TransformSkin_PositionOnly_8d8b5e7b_Wrapped",
+   "variant": "Gis",
+   "status": "ok",
+   "vertices": 63,
+   "words": 24,
+   "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim"
+   ],
+   "dxil_sha256": "efdd338a7a0a233b",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 154,
+   "name": "MS_VS_Transform_eb34a03f_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@216"
+  },
+  {
+   "index": 155,
+   "name": "MS_VS_MirrorReflectionTransform_38e78c3a_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@216"
+  },
+  {
+   "index": 156,
+   "name": "MSNC_VS_TransformSkin_eb34a03f_Wrapped",
+   "status": "unsupported",
+   "detail": "vop3p_v_fma_mixlo_f16@2076"
+  },
+  {
+   "index": 157,
+   "name": "MSNC_VS_MirrorReflectionTransformSkin_38e78c3a_Wrapped",
+   "status": "unsupported",
+   "detail": "v_pack_b32_f16@2000"
+  },
+  {
+   "index": 158,
+   "name": "MS_VS_Transform_PositionOnly_4b73ea93_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@196"
+  },
+  {
+   "index": 159,
+   "name": "MSNC_VS_TransformSkin_PositionOnly_4b73ea93_Wrapped",
+   "variant": "plain",
+   "status": "ok",
+   "vertices": 63,
+   "words": 24,
+   "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim"
+   ],
+   "dxil_sha256": "c9208ad40cdfd86d",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 159,
+   "name": "MSNC_VS_TransformSkin_PositionOnly_4b73ea93_Wrapped",
+   "variant": "Gis",
+   "status": "ok",
+   "vertices": 63,
+   "words": 24,
+   "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
+   "mismatch": 0,
+   "first": "",
+   "targets": [
+    "pos0",
+    "prim"
+   ],
+   "dxil_sha256": "6f58b81416b78150",
+   "tolerated_words": 0,
+   "widest_ulp": 0
+  },
+  {
+   "index": 160,
+   "name": "MS_VS_TransformD_5a4fa379_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@216"
+  },
+  {
+   "index": 161,
+   "name": "MS_VS_MirrorReflectionTransformD_3d30f6df_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@216"
+  },
+  {
+   "index": 163,
+   "name": "MSNC_VS_TransformSkinD_5a4fa379_Wrapped",
+   "status": "unsupported",
+   "detail": "vop3p_v_fma_mixlo_f16@1988"
+  },
+  {
+   "index": 164,
+   "name": "MSNC_VS_MirrorReflectionTransformSkinD_3d30f6df_Wrapped",
+   "status": "unsupported",
+   "detail": "vop3p_v_fma_mixlo_f16@1988"
+  },
+  {
+   "index": 166,
+   "name": "MS_VS_CascadeShadows_draw_65459485_Wrapped",
+   "status": "unsupported",
+   "detail": "needs_descriptor@188"
+  }
+ ]
+}

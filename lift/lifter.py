@@ -5,8 +5,9 @@ import struct
 import amdgcn
 
 from .tables import (ALU1, ALU2, ALU3, CMP, EXP_TARGETS, F, MUBUF_DWORD_LOADS, MUBUF_NULL_SOFFSET,
-                     NOP_SOPP, SCALAR_BRANCHES, SCC_EXPR, SMEM_DWORD_LOADS, SMEM_NULL_SOFFSET, SOP1, SOP2,
-                     SOPC, TAKEN, TESTED, U, Unsupported)
+                     NOP_SOPP, SCALAR_BRANCHES, SCC_EXPR, SENDMSG_NO_EFFECT, SMEM_DWORD_LOADS,
+                     SMEM_NULL_SOFFSET, SOP1, SOP2, SOPC, TAKEN, TESTED, U, Unsupported)
+from . import modifiers
 from .prelude import PS_INPUT_HLSL, cs_layout, ps_input_vgprs
 from .lane import LaneOps
 from .image import ImageOps
@@ -184,14 +185,36 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
             return "exec_hi"
         raise Unsupported("operand-" + op.kind, self.offset, op.kind)
 
-    def emit(self, dst, spec, values):
+    def emit(self, dst, spec, values, mods=None):
         expr, kind = spec
         expr = self.subst(expr, values)
+        if mods is not None:
+            expr = modifiers.hlsl_result(expr, mods[0], mods[1])
         if kind == F:
             expr = "asuint(%s)" % expr
         if expr == "Unsupported":
             raise Unsupported("template_unverified", self.offset)
         self.vw(dst, expr)
+
+    def vop3_src(self, f, k):
+        op = (f["src0"], f["src1"], f["src2"])[k]
+        neg, ab = f["neg"][k], f["abs"][k]
+        if not (neg or ab):
+            return self.operand(op)
+        if op.kind in ("literal", "iconst", "fconst"):
+            raise Unsupported("vop3_modifier_const", self.offset, "%s on %s %r" % ("neg" if neg else "abs", op.kind, op.value))
+        return modifiers.hlsl_source(self.operand(op), neg, ab)
+
+    def vop3_cmp(self, ins):
+        f = ins.fields
+        if f["vdst"] > 106:
+            raise Unsupported("vop3_cmp_sdst_%d" % f["vdst"], ins.offset)
+        modifiers.check(f, ins.offset, F, sources=(1, 1, 0), result=False)
+        cond = self.subst(self.template(CMP, ins.name)[0], {"a": self.vop3_src(f, 0), "b": self.vop3_src(f, 1)})
+        self.temps += 1
+        mask = "p%d" % self.temps
+        self.body.append("    uint %s = (%s) ? 0xFFFFFFFFu : 0u;" % (mask, cond))
+        self.store_pair(f["vdst"], mask, "0u")
 
     def lane_expr(self):
         if self.stage == "cs":
@@ -278,6 +301,79 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
         if i.format in ("sop1", "sop2", "sopk"):
             return i.fields.get("sdst") in (126, 127)
         return False
+
+    def mbcnt(self, ins):
+        f = ins.fields
+        fn = "mbcnt_lo" if ins.name.endswith("_lo_u32_b32") else "mbcnt_hi"
+        if self.stage != "cs" and self.key != "vid":
+            raise Unsupported("mbcnt_lane_unknown", ins.offset)
+        self.vw(f["vdst"], "%s(%s, %s, %s)" % (fn, self.operand(f["src0"]), self.operand(f["src1"]), self.lane_expr()))
+
+    def vopc_sdwa(self, ins):
+        f = ins.fields
+        name = ins.name
+        for k in ("src0_sext", "src0_neg", "src0_abs", "src1_sext", "src1_neg", "src1_abs"):
+            if f.get(k):
+                raise Unsupported("sdwa_mod_%s" % k[5:], ins.offset, name)
+        if name is None:
+            raise Unsupported("sdwa_op_0x%x" % f["op"], ins.offset)
+        a = "sdwa_src(%s, %du)" % (self.operand(f["src0"]), f["src0_sel"])
+        b = "sdwa_src(%s, %du)" % (self.operand(f["src1"]), f["src1_sel"])
+        if name.startswith("v_cmpx"):
+            cond = self.subst(self.template(CMP, name.replace("v_cmpx_", "v_cmp_", 1))[0], {"a": a, "b": b})
+            if self.stage == "cs":
+                if self.cs_returned:
+                    raise Unsupported("cs_cmpx_after_return", ins.offset)
+                self.body.append("    if (!(%s)) {" % cond)
+                self.body.append("        return;")
+                self.body.append("    }")
+                self.cs_returned = True
+                return
+            lane = self.lane_expr()
+            self.need("exec_hi")
+            self.body.append("    if (!(%s)) {" % cond)
+            self.body.append("        if ((%s) < 32u) {" % lane)
+            self.body.append("            exec_lo = exec_lo & ~(1u << ((%s) & 31u));" % lane)
+            self.body.append("        } else {")
+            self.body.append("            exec_hi = exec_hi & ~(1u << ((%s) & 31u));" % lane)
+            self.body.append("        }")
+            self.body.append("    }")
+            return
+        if f["sdst"] > 104:
+            raise Unsupported("sdwa_cmp_sdst_%d" % f["sdst"], ins.offset)
+        cond = self.subst(self.template(CMP, name)[0], {"a": a, "b": b})
+        self.temps += 1
+        mask = "p%d" % self.temps
+        self.body.append("    uint %s = (%s) ? 0xFFFFFFFFu : 0u;" % (mask, cond))
+        self.store_pair(f["sdst"], mask, "0u")
+
+    def sdwa(self, ins):
+        f = ins.fields
+        name = ins.name
+        if ins.format == "vopc":
+            self.vopc_sdwa(ins)
+            return
+        if name is None:
+            raise Unsupported("sdwa_op_0x%x" % f["op"], ins.offset)
+        if ins.format == "vop1":
+            spec = self.template(ALU1, name)
+            values = {"a": "sdwa_src(%s, %du)" % (self.operand(f["src0"]), f["src0_sel"])}
+        elif ins.format == "vop2":
+            spec = self.template(ALU2, name)
+            values = {"a": "sdwa_src(%s, %du)" % (self.operand(f["src0"]), f["src0_sel"]),
+                      "b": "sdwa_src(%s, %du)" % (self.operand(f["src1"]), f["src1_sel"])}
+        else:
+            raise Unsupported("sdwa_%s" % ins.format, ins.offset)
+        try:
+            expr = self.subst(spec[0], values)
+        except KeyError:
+            raise Unsupported("sdwa_" + name, ins.offset)
+        if spec[1] == F:
+            expr = "asuint(%s)" % expr
+        self.temps += 1
+        tmp = "t%d" % self.temps
+        self.body.append("    uint %s = %s;" % (tmp, expr))
+        self.vw(f["vdst"], "sdwa_dst(%s, %s, %du, %du)" % (self.dst_read(f["vdst"]), tmp, f["dst_sel"], f["dst_unused"]))
 
     @staticmethod
     def subst(template, values):
@@ -398,6 +494,9 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
             raise Unsupported("sop_dst_vcc_hi_pair", self.offset)
         if dst == 124:
             raise Unsupported("sop_dst_m0", self.offset)
+        if dst == 106:
+            self.need("vcc_hi")
+            return "vcc_lo", "vcc_hi"
         if dst == 126:
             self.need("exec_hi")
             return "exec_lo", "exec_hi"
@@ -575,9 +674,10 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
         t = "a%d" % self.temps
         self.body.append("uint %s = %s;" % (t, addr))
         for k, dst in enumerate(targets):
-            self.body.append("%s = _ld(%s + %du);" % (dst, t, 4 * k))
             if dst[0] == "v":
-                self.defined.add(int(dst[1:]))
+                self.vw(int(dst[1:]), "_ld(%s + %du)" % (t, 4 * k))
+            else:
+                self.body.append("%s = _ld(%s + %du);" % (dst, t, 4 * k))
 
     def mtbuf(self, ins):
         f = ins.fields
@@ -618,6 +718,9 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
                 self.body.append("if (%s) {" % self.branch_open[ins.offset])
                 return
         if f.get("modifier"):
+            if f["modifier"] == "sdwa":
+                self.sdwa(ins)
+                return
             raise Unsupported(f["modifier"], ins.offset, "%s op 0x%x" % (ins.format, ins.opcode or 0))
         if name is None:
             raise Unsupported("%s_op_0x%x" % (ins.format, ins.opcode or 0), ins.offset)
@@ -627,6 +730,10 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
         if ins.format == "vop1":
             if name == "v_nop":
                 return
+            if name == "v_readfirstlane_b32":
+                dst = "m0" if f["sdst"] == 124 else self.s_dst(f["sdst"])
+                self.body.append("    %s = %s;" % (dst, self.operand(f["src0"])))
+                return
             if "vdst" not in f:
                 raise Unsupported(name, ins.offset)
             self.emit(f["vdst"], self.template(ALU1, name), {"a": self.operand(f["src0"])})
@@ -635,17 +742,32 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
             if name == "v_readlane_b32":
                 if self.stage != "cs":
                     raise Unsupported(name, ins.offset)
+                if modifiers.any_set(f):
+                    raise Unsupported("vop3_modifier", ins.offset, name)
                 self.readlane(ins)
                 return
-            if f["clamp"] or f["omod"] or any(f["neg"]) or any(f["abs"]) or any(f["op_sel"]):
-                raise Unsupported("vop3_modifier", ins.offset, "clamp=%s omod=%s neg=%s abs=%s op_sel=%s" % (f["clamp"], f["omod"], f["neg"], f["abs"], f["op_sel"]))
             if name in ("v_interp_p1ll_f16", "v_interp_p2_f16"):
+                if modifiers.any_set(f):
+                    raise Unsupported("vop3_modifier", ins.offset, name)
                 self.interp16(ins)
                 return
-            if name == "v_cndmask_b32":
-                self.emit(f["vdst"], ("((c & 1u) != 0u) ? b : a", U), {"a": self.operand(f["src0"]), "b": self.operand(f["src1"]), "c": self.operand(f["src2"])})
+            if name in ("v_mbcnt_lo_u32_b32", "v_mbcnt_hi_u32_b32"):
+                if modifiers.any_set(f):
+                    raise Unsupported("vop3_modifier", ins.offset, name)
+                self.mbcnt(ins)
                 return
-            self.emit(f["vdst"], self.template(ALU3, name), {"a": self.operand(f["src0"]), "b": self.operand(f["src1"]), "c": self.operand(f["src2"]), "d": self.dst_read(f["vdst"])})
+            if name and name.startswith("v_cmp") and not name.startswith("v_cmpx"):
+                self.vop3_cmp(ins)
+                return
+            if name == "v_cndmask_b32":
+                modifiers.check(f, ins.offset, U, sources=(1, 1, 0), result=False)
+                self.emit(f["vdst"], ("((c & 1u) != 0u) ? b : a", U),
+                          {"a": self.vop3_src(f, 0), "b": self.vop3_src(f, 1), "c": self.operand(f["src2"])})
+                return
+            spec = self.template(ALU3, name)
+            mods = modifiers.check(f, ins.offset, spec[1], sources=(1, 1, 1 if modifiers.uses_c(spec) else 0))
+            self.emit(f["vdst"], spec, {"a": self.vop3_src(f, 0), "b": self.vop3_src(f, 1),
+                                        "c": self.vop3_src(f, 2), "d": self.dst_read(f["vdst"])}, mods)
             return
         if ins.format == "vopc":
             if name.startswith("v_cmpx"):
@@ -705,7 +827,7 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
                 return
             src = self.sop_src(f["ssrc0"], f["literal"])
             dst = "m0" if f["sdst"] == 124 else self.s_dst(f["sdst"])
-            self.body.append("%s = %s;" % (dst, self.subst(self.template(SOP1, name)[0], {"a": src})))
+            self.body.append("%s = %s;" % (dst, self.subst(self.template(SOP1, name)[0], {"a": src, "d": dst})))
             if name not in ("s_mov_b32", "s_mov_b64"):
                 self.scc_known = False
             return
@@ -732,6 +854,10 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
                     if self.cs_returned:
                         raise Unsupported("cs_barrier_after_return", ins.offset)
                     self.body.append("    _bar();")
+                return
+            if name == "s_sendmsg":
+                if f["simm16"] not in SENDMSG_NO_EFFECT:
+                    raise Unsupported("sendmsg_%d" % f["simm16"], ins.offset)
                 return
             raise Unsupported(name, ins.offset)
         if ins.format == "exp":
@@ -830,11 +956,14 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
             count = MUBUF_DWORD_LOADS.get(name)
             if count is None:
                 raise Unsupported(name, ins.offset)
-            if f["idxen"] or f["tfe"]:
-                raise Unsupported("mubuf_%s" % ("idxen" if f["idxen"] else "tfe"), ins.offset)
+            if f["tfe"]:
+                raise Unsupported("mubuf_tfe", ins.offset)
             soff = "s%d" % f["soffset"] if f["soffset"] != MUBUF_NULL_SOFFSET else "0u"
+            vhi = self.v(f["vaddr"] + 1) if f["idxen"] and f["offen"] else "0u"
             self.load_words(["v%d" % (f["vdst"] + k) for k in range(count)],
-                            "s%d + %s + v%d + 0x%Xu" % (f["srsrc"], soff, f["vaddr"], f["offset"]))
+                            amdgcn.buffer_addr_expr("s%d" % f["srsrc"], "(s%d & 0x3FFFu)" % (f["srsrc"] + 1),
+                                                    self.v(f["vaddr"]), soff, f["offset"],
+                                                    f["idxen"], f["offen"], vhi))
             return
         if ins.format == "mtbuf":
             self.mtbuf(ins)
