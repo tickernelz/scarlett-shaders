@@ -49,7 +49,7 @@ def from_frac(fr):
 
 
 def fma_float(a, b, c):
-    fa, fb, fc = f32(a), f32(b), f32(c)
+    fa, fb, fc = flushed(f32(a)), flushed(f32(b)), flushed(f32(c))
     for value in (fa, fb, fc):
         if math.isnan(value):
             return f32(0x7FC00000 | (f32bits(value) & 0x80000000))
@@ -62,7 +62,14 @@ def fma_float(a, b, c):
         return math.inf if sgn > 0 else -math.inf
     if math.isinf(fc):
         return fc
-    return f32(from_frac(to_frac(f32bits(fa)) * to_frac(f32bits(fb)) + to_frac(f32bits(fc))))
+    res = to_frac(f32bits(fa)) * to_frac(f32bits(fb)) + to_frac(f32bits(fc))
+    if res == 0:
+        product_zero = (fa == 0.0 or fb == 0.0)
+        product_negative = math.copysign(1.0, fa) * math.copysign(1.0, fb) < 0.0
+        if product_zero and product_negative and math.copysign(1.0, fc) < 0.0:
+            return -0.0
+        return 0.0
+    return f32(flush_denormal_bits(from_frac(res)))
 
 
 def same_bits(want, got):
@@ -96,6 +103,13 @@ def f32(x):
     if isinstance(x, float):
         return x
     return struct.unpack("<f", struct.pack("<I", u32(x)))[0]
+
+
+def flushed(x):
+    b = f32bits(x)
+    if (b & 0x7F800000) == 0 and (b & 0x7FFFFF):
+        return math.copysign(0.0, x)
+    return x
 
 
 bits = f32bits
@@ -439,9 +453,9 @@ class Interp(object):
             return {"<<": lambda: u32(int(a) << (int(b) & 31)), ">>": lambda: u32(int(a) >> (int(b) & 31)), "&": lambda: u32(int(a) & int(b)),
                     "|": lambda: u32(int(a) | int(b)), "^": lambda: u32(int(a) ^ int(b)), "%": lambda: u32(int(a) % int(b))}[op]()
         if isinstance(a, float) or isinstance(b, float):
-            fa, fb = f32(a), f32(b)
+            fa, fb = flushed(f32(a)), flushed(f32(b))
             r = {"+": fa + fb, "-": fa - fb, "*": fa * fb, "/": (fa / fb if fb != 0.0 else math.copysign(math.inf, fa) * math.copysign(1.0, fb))}[op]
-            return f32bits(r)
+            return flush_denormal_bits(f32bits(r))
         return u32({"+": a + b, "-": a - b, "*": a * b, "/": (a // b if b else 0xFFFFFFFF)}[op])
 
     def run(self, text):

@@ -50,8 +50,9 @@ def fb(x):
 
 
 def _call(fn, *a):
+    flush = lambda v: f32(flush_denormal_bits(f32bits(v)))
     try:
-        return f32bits(fn(*a))
+        return flush_denormal_bits(f32bits(fn(*[flush(v) for v in a])))
     except (OverflowError, ValueError):
         return 0xFFC00000
 
@@ -97,32 +98,6 @@ def ref_sqrt(x):
 def ref_sat(x):
     v = f32(x)
     return 0 if math.isnan(v) else f32bits(min(max(v, 0.0), 1.0))
-
-
-def ref_i2f(x):
-    return f32bits(float(i32(x)))
-
-
-def ref_u2f(x):
-    return f32bits(float(u32(x)))
-
-
-def ref_f2i(x):
-    v = f32(x)
-    if math.isnan(v) or v < -2147483648.0:
-        return 0x80000000
-    if v >= 2147483648.0:
-        return 0x7FFFFFFF
-    return u32(int(v))
-
-
-def ref_f2u(x):
-    v = f32(x)
-    if math.isnan(v) or v < 0.0:
-        return 0xFFFFFFFF
-    if v >= 4294967296.0:
-        return 0xFFFFFFFF
-    return u32(int(v))
 
 
 def ref_mulhi(a, b):
@@ -240,6 +215,7 @@ def from_frac(fr):
 
 
 def fma_ref(a, b, c):
+    a, b, c = flush_denormal_bits(u32(a)), flush_denormal_bits(u32(b)), flush_denormal_bits(u32(c))
     fa, fb, fc = f32(a), f32(b), f32(c)
     if math.isnan(fa) or math.isnan(fb) or math.isnan(fc):
         sig = f32bits(fa) if math.isnan(fa) else (f32bits(fb) if math.isnan(fb) else f32bits(fc))
@@ -253,8 +229,14 @@ def fma_ref(a, b, c):
         return 0x7F800000 if sgn > 0 else 0xFF800000
     if math.isinf(fc):
         return f32bits(fc)
-    return from_frac(to_frac(a) * to_frac(b) + to_frac(c))
-
+    res = to_frac(a) * to_frac(b) + to_frac(c)
+    if res == 0:
+        product_zero = (fa == 0.0 or fb == 0.0)
+        product_negative = math.copysign(1.0, fa) * math.copysign(1.0, fb) < 0.0
+        if product_zero and product_negative and math.copysign(1.0, fc) < 0.0:
+            return 0x80000000
+        return 0
+    return flush_denormal_bits(from_frac(res))
 
 def ff(fn):
     return lambda a: _call(fn, f32(a))
@@ -299,7 +281,7 @@ REF = {
     "v_cndmask_b32": lambda a, b, c: b if c & 1 else a,
     "v_cndmask_b32_vop2": lambda a, b: a,
     "v_mov_b32": lambda a: u32(a),
-    "v_cvt_f32_i32": ref_i2f, "v_cvt_f32_u32": ref_u2f, "v_cvt_i32_f32": ref_f2i, "v_cvt_u32_f32": ref_f2u,
+    "v_cvt_f32_i32": i2f, "v_cvt_f32_u32": u2f, "v_cvt_i32_f32": f2i, "v_cvt_u32_f32": f2u,
     "v_cvt_f32_ubyte0": lambda a: fb(a & 0xFF), "v_cvt_f32_ubyte1": lambda a: fb((a >> 8) & 0xFF),
     "v_cvt_f32_ubyte2": lambda a: fb((a >> 16) & 0xFF), "v_cvt_f32_ubyte3": lambda a: fb((a >> 24) & 0xFF),
     "v_rcp_f32": ref_rcp, "v_rsq_f32": ref_rsq, "v_sqrt_f32": ref_sqrt,
