@@ -738,8 +738,8 @@ decoder had no entry for: `exp mrtz v0, off, off, off done vm` (target 8) and
   side effect after it is predicated on that lane's bit, on both sides: VGPR writes
   (`vw`), image loads, data-share reads, typed fetches, the vertex-fetch attribute writes,
   image stores, data-share writes and the export snapshots. The lifter decides "this record
-  predicates" once, from `masks_exec`: any `v_cmpx_*`, `s_and_saveexec_b64`,
-  `s_or_saveexec_b64`, or a `s_mov_b64` into EXEC. CS keeps the return model it was
+  predicates" once, from `masks_exec`: any `v_cmpx_*`, or any `sop1`/`sop2`/`sopk` whose
+  destination is 126/127 (saveexec, pair ALU, scalar ALU or move). CS keeps the return model it was
   verified with: a CS `v_cmpx` still ends the lane, and CS writes are never predicated.
 - **Pixel validity is the EXEC at the last `vm` export**, which is the ISA's rule
   (RDNA2 ISA 11.2.1, Pixel Shader Exports: the mask from the final export with VM set is
@@ -772,7 +772,10 @@ decoder had no entry for: `exp mrtz v0, off, off, off done vm` (target 8) and
   register renders `asuint(svpos.y)` instead of the buried register.
 - **Equivalence counts the kill decision.** The per-lane comparison checks the valid bit and
   the exported components; a dead-lane export on either side is a mismatch instead of a
-  skipped comparison.
+  skipped comparison. Array image reads have a memory-free reference twin (`img_load3s`,
+  `img_sample3s`, `img_gather3s`) so a 2D-array load evaluates without a `Mem`; that removed the two
+  evaluator errors the review found in the WQM group, and the twins read the same synthetic
+  words as the memory-backed ones.
 
 **Measured** (`evidence/ps-exec-depth`, before = main `27b6af3`, after = this commit):
 full-corpus census, 8 lanes: lift clean 1,743 -> 2,683 (+940, the census bundle 2 predicted

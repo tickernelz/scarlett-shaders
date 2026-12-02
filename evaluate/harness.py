@@ -317,6 +317,39 @@ def img_word3(mem, base, w, h, z, x, y, c):
     return mem.ld(img_addr3(base, w, h, z, x, y, c))
 
 
+def img_word3s(base, w, h, z, x, y, c):
+    return mem_word(img_addr3(base, w, h, z, x, y, c))
+
+
+def img_load3s(base, w, h, z, s, t, c):
+    return img_word3s(base, w, h, z, img_clamp(img_int(f32r(s)), w), img_clamp(img_int(f32r(t)), h), c)
+
+
+def img_sample3s(base, w, h, z, s, t, c):
+    u = f32r(f32r(f32r(s) * f32r(float(w))) - 0.5)
+    v = f32r(f32r(f32r(t) * f32r(float(h))) - 0.5)
+    fu = img_floor(u)
+    fv = img_floor(v)
+    x0 = img_clamp(img_int(fu), w)
+    y0 = img_clamp(img_int(fv), h)
+    x1 = img_clamp(img_int(f32r(fu + 1.0)), w)
+    y1 = img_clamp(img_int(f32r(fv + 1.0)), h)
+    t00 = f32(img_word3s(base, w, h, z, x0, y0, c))
+    t10 = f32(img_word3s(base, w, h, z, x1, y0, c))
+    t01 = f32(img_word3s(base, w, h, z, x0, y1, c))
+    t11 = f32(img_word3s(base, w, h, z, x1, y1, c))
+    return f32bits(img_lerp(img_lerp(t00, t10, f32r(u - fu)), img_lerp(t01, t11, f32r(u - fu)), f32r(v - fv)))
+
+
+def img_gather3s(base, w, h, z, s, t, c, k):
+    u = f32r(f32r(f32r(s) * f32r(float(w))) - 0.5)
+    v = f32r(f32r(f32r(t) * f32r(float(h))) - 0.5)
+    fu = img_floor(u)
+    fv = img_floor(v)
+    return img_word3s(base, w, h, z, img_clamp(img_int(fu) + (k & 1), w),
+                       img_clamp(img_int(fv) + (k >> 1), h), c)
+
+
 def img_load3(mem, base, w, h, z, s, t, c):
     return img_word3(mem, base, w, h, z, img_clamp(img_int(f32r(s)), w), img_clamp(img_int(f32r(t)), h), c)
 

@@ -4,7 +4,8 @@ import amdgcn
 import lift
 
 from .ops import f16_to_f32, f32, f32bits, i32, u32
-from .harness import (img_addr2, img_addr3, img_gather2, img_gather2m, img_gather3, img_int,
+from .harness import (img_addr2, img_addr3, img_gather2, img_gather2m, img_gather3, img_gather3s, img_int,
+                      img_load3s, img_sample3s,
                       img_load2, img_load2m, img_load3, img_sample2, img_sample2m, img_sample3,
                       interp_value, lane_regs, mem_word, mtb_conv, mtb_field, mtb_pad, ps_system_values, spec_args)
 
@@ -266,7 +267,17 @@ class Isa(object):
             t = f32(self.v.get(second, 0))
         if self.mem is None:
             if slices:
-                raise lift.Unsupported("isa-image_array_no_mem", i.offset)
+                third = f["vaddr_hi"][1] if f["nsa"] else f["vaddr"] + 2
+                z = img_int(f32(self.v.get(third, 0)))
+                if kind == "gather":
+                    chan = (f["dmask"] & -f["dmask"]).bit_length() - 1
+                    for k in range(4):
+                        self.wr(f["vdst"] + k, img_gather3s(base, w, h, z, s, t, chan, k))
+                    return
+                fn3 = img_load3s if kind == "load" else img_sample3s
+                for slot, k in enumerate(c for c in range(4) if (f["dmask"] >> c) & 1):
+                    self.wr(f["vdst"] + slot, fn3(base, w, h, z, s, t, k))
+                return
             if kind == "gather":
                 chan = (f["dmask"] & -f["dmask"]).bit_length() - 1
                 for k in range(4):
