@@ -304,7 +304,7 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
         offsets = {i.offset for i in ins}
         limit = self.limit = ins[-1].offset + ins[-1].size
         spans = []
-        blocks = False
+        blocks = any(i.name == "s_endpgm" for i in ins[:-1])
         for i in ins:
             if i.format != "sopp" or i.name not in SCALAR_BRANCHES:
                 continue
@@ -340,7 +340,7 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
             if not starts or tail or i.offset in targets:
                 if not starts or starts[-1] != i.offset:
                     starts.append(i.offset)
-            tail = i.format == "sopp" and i.name in SCALAR_BRANCHES
+            tail = i.format == "sopp" and (i.name in SCALAR_BRANCHES or i.name == "s_endpgm")
         self.blocks = starts
         self.block_tail = {}
         self.block_of = {}

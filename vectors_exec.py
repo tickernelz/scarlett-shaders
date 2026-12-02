@@ -387,6 +387,50 @@ def exec_ops():
                  "ok" if bad10 == 0 and live10 == 8
                  else "mismatch=%d live=%d/%d" % (bad10, live10, 8)))
 
+    code11 = [
+        ins(0, "vintrp", "v_interp_p2_f32", 1, 4, {"vdst": 1, "vaddr": 2, "attr": 0, "attrchan": 0}),
+        ins(4, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 2, "src0": amdgcn.Operand("fconst", 0.5)}),
+        ins(8, "sop1", "s_mov_b64", 0x04, 4, {"sdst": 10, "ssrc0": 126}),
+        ins(12, "vopc", "v_cmpx_lt_f32", 0x11, 4, {"src0": amdgcn.Operand("vgpr", 1), "src1": amdgcn.Operand("vgpr", 2), "sdst": 106}),
+        ins(16, "sop2", "s_andn2_b64", 0x15, 4, {"sdst": 10, "ssrc0": 10, "ssrc1": 126}),
+        ins(20, "sopp", "s_cbranch_scc0", 0x84, 4, {"simm16": 6, "simm16_signed": 6}),
+        ins(24, "sop1", "s_mov_b64", 0x04, 4, {"sdst": 126, "ssrc0": 10}),
+        ins(28, "sop1", "s_mov_b32", 0x03, 4, {"sdst": 10, "ssrc0": 128}),
+        ins(32, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 3, "src0": amdgcn.Operand("literal", 0x3F800000)}),
+        ins(36, "exp", "exp", 0, 8, {"target": 0, "en": (True, True, False, False), "done": True,
+                                     "compr": False, "vm": True, "src": [3, 3, 0, 0]}),
+        ins(44, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0}),
+        ins(48, "sop1", "s_mov_b64", 0x04, 4, {"sdst": 126, "ssrc0": 10}),
+        ins(52, "exp", "exp", 0, 8, {"target": 9, "en": (False, False, False, False), "done": True,
+                                     "compr": False, "vm": True, "src": [0, 0, 0, 0]}),
+        ins(60, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0}),
+    ]
+    lifter11, decoded11 = lift.lift_function(None, "ps", {"ps_input_ena": 0}, ins=code11)
+    text11 = lifter11.render()
+    bad11 = 0
+    live11 = 0
+    for lane in range(8):
+        isa = ev.Isa(decoded11, lane, 0, ps_ena=0, stage="ps")
+        isa.run()
+        hl = ev.render_env(text11, lane)
+        got = pixel_out(hl)
+        live11 += 1 if isa.valid else 0
+        if bool(hl.get("@discard")) != (isa.valid == 0) or set(got) != set(isa.out):
+            bad11 += 1
+            continue
+        for tgt in isa.out:
+            for k in range(4):
+                want = isa.out[tgt][k]
+                if want is None:
+                    continue
+                value = got[tgt][k]
+                bits_got = bits(value) if isinstance(value, float) else value
+                if not ev.same_bits(want, bits_got):
+                    bad11 += 1
+    rows.append(("exec tail after s_endpgm runs only on the branch",
+                 "ok" if bad11 == 0 and 0 < live11 < 8 and lifter11.mode == "blocks"
+                 else "mismatch=%d live=%d/%d mode=%s" % (bad11, live11, 8, lifter11.mode)))
+
     rows.append(("exec masked by a scalar mov predicates the export",
                  "ok" if bad7 == 0 and live7 == 0
                  else "mismatch=%d live=%d/0" % (bad7, live7)))
