@@ -26,7 +26,7 @@ PRAGMA = re.compile(
     r"rustfmt::|fmt:\s*(off|on|skip)|-\*-|coding[:=]|vim:"
 )
 LICENSE = re.compile(
-    r"SPDX-License-Identifier|Copyright|\([cC]\)|[Ll]icen[cs]e|LICEN[CS]E|\bMIT\b|\bGPL|\bBSD\b|"
+    r"SPDX-License-Identifier|Copyright|Licensed under|\b[A-Z][A-Za-z.-]* License\b|LICENSE|"
     r"Permission is hereby granted"
 )
 RAW_RUST = re.compile(r'b?r(#*)"')
@@ -34,7 +34,7 @@ RAW_CPP = re.compile(r'(?:u8|[uUL])?R"([^ ()\\\t\n]{0,16})\(')
 CHAR_RUST = re.compile(r"'(?:\\(?:x[0-9a-fA-F]{2}|u\{[0-9a-fA-F]{1,6}\}|.)|[^\\'\n])'")
 CHAR_C = re.compile(r"'(?:\\.|[^\\'\n])*'")
 SHELL_SHEBANG = re.compile(r"#![^\n]*\b(?:ba|da|k|z)?sh\b")
-HEREDOC = re.compile(r"<<(-?)[ \t]*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
+HEREDOC = re.compile(r"<<(-?)[ \t]*(\\?)(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\3")
 
 
 class Scan:
@@ -162,10 +162,11 @@ def scan_shell(text):
                 quote = c
                 i += 1
                 continue
-            if c == "<" and raw.startswith("<<", i) and not raw.startswith("<<<", i) and (i == 0 or raw[i - 1] != "<"):
+            arithmetic = raw.count("((", 0, i) > raw.count("))", 0, i)
+            if c == "<" and raw.startswith("<<", i) and not raw.startswith("<<<", i) and raw[i - 1 : i] != "<" and not arithmetic:
                 m = HEREDOC.match(raw, i)
                 if m:
-                    pending.append((m.group(3), bool(m.group(1))))
+                    pending.append((m.group(4), bool(m.group(1))))
                     i = m.end()
                     continue
             i += 1
@@ -223,7 +224,7 @@ def header_lines(s, total):
             break
         if ln in s.notes:
             head.append(ln)
-    return head if any(LICENSE.search(s.notes[ln][0]) for ln in head) else []
+    return head if any(LICENSE.search(s.notes[ln][0]) for ln in head[:2]) else []
 
 
 def check(name, s, total):
@@ -233,12 +234,11 @@ def check(name, s, total):
         del s.notes[ln]
     findings = []
     alone = sorted(ln for ln in s.notes if ln not in s.code)
-    for doc in (False, True):
-        for group in runs([ln for ln in alone if s.notes[ln][1] == doc]):
-            limit = MAX_DOC if doc else MAX_BLOCK
-            if len(group) > limit:
-                rule = "docstring" if doc else "comment-block"
-                findings.append((group[0], rule, f"{len(group)} lines: {s.notes[group[0]][0]}"))
+    for group in runs(alone):
+        doc = all(s.notes[ln][1] for ln in group)
+        if len(group) > (MAX_DOC if doc else MAX_BLOCK):
+            rule = "docstring" if doc else "comment-block"
+            findings.append((group[0], rule, f"{len(group)} lines: {s.notes[group[0]][0]}"))
     for group in runs(sorted(ln for ln in s.notes if ln in s.code)):
         if len(group) > MAX_TRAILING:
             findings.append((group[0], "trailing-comments", f"{len(group)} lines: {s.notes[group[0]][0]}"))
@@ -277,7 +277,14 @@ def main():
         if allowed(name, patterns) or path.is_symlink() or not path.is_file():
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
-        result = scan(path, text)
+        try:
+            result = scan(path, text)
+        except (SyntaxError, tokenize.TokenError) as err:
+            line = getattr(err, "lineno", None) or (err.args[1][0] if len(err.args) > 1 else 1)
+            print(f"{name}:{line}: parse-error: {err.args[0]}")
+            files += 1
+            findings += 1
+            continue
         if result is None:
             continue
         found, c, k, run = check(name, result, text.count("\n") + 1)
