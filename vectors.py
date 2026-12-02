@@ -572,7 +572,7 @@ def texture_ops():
 
     cases = [
         ("image_load", coords(0) + [tex(8, "image_load", 0, 4, 2, 0xF), exp_mrt(16, [4, 5, 6, 7]), end(24)]),
-        ("image_load_dmask_5", coords(0) + [tex(8, "image_load", 0, 4, 2, 0x5), exp_mrt(16, [4, 4, 6, 6]), end(24)]),
+        ("image_load_dmask_5", coords(0) + [tex(8, "image_load", 0, 4, 2, 0x5), exp_mrt(16, [4, 4, 5, 5]), end(24)]),
         ("image_sample_lz", coords(0) + [tex(8, "image_sample_lz", 39, 4, 2, 0xF), exp_mrt(16, [4, 5, 6, 7]), end(24)]),
         ("image_sample_l", coords(0) + [tex(8, "image_sample_l", 36, 4, 2, 0xF), exp_mrt(16, [4, 5, 6, 7]), end(24)]),
         ("image_sample_b", coords(0) + [tex(8, "image_sample_b", 37, 4, 2, 0xF), exp_mrt(16, [4, 5, 6, 7]), end(24)]),

@@ -4,7 +4,7 @@ import re
 
 import gpu_bindings
 
-from .prelude import PRELUDE, PRELUDE_CS, PRELUDE_CS_SHARED, PRELUDE_GPU
+from .prelude import PRELUDE, PRELUDE_CS, PRELUDE_CS_SHARED, PRELUDE_GPU, PS_INPUT_HLSL
 from .tables import Unsupported
 
 
@@ -31,6 +31,9 @@ class RenderOps(object):
 
     def render(self, entry_name="main"):
         cs = self.stage == "cs"
+        for idx, offset in sorted(self.ps_late_reads.items()):
+            if idx not in self.defined:
+                raise Unsupported("ps_input_uninitialized", offset)
         out_struct = "PSOut" if self.stage == "ps" else "VSOut"
         outs = [] if cs else self.targets()
         struct = "struct %s { %s };" % (out_struct, " ".join("float4 %s : %s;" % (t, s) for t, s in outs))
@@ -52,6 +55,11 @@ class RenderOps(object):
                               for idx in sorted(self.interp_attrs)]
                 else:
                     params = ["float4 in%d : TEXCOORD%d" % (idx, idx) for idx in sorted(self.interp_attrs)]
+                fields = set(self.ps_reads.values())
+                if fields - {"front_face"}:
+                    params.insert(0, "float4 svpos : SV_Position")
+                if "front_face" in fields:
+                    params.append("bool isfront : SV_IsFrontFace")
             else:
                 params = ["uint vid : SV_VertexID"]
             lines = [PRELUDE, struct]
@@ -66,7 +74,7 @@ class RenderOps(object):
         for idx in sorted(self.defined | set(self.read_unwritten)):
             if cs and idx < 3:
                 continue
-            lines.append("    uint v%d = 0u;" % idx)
+            lines.append("    uint v%d = %s;" % (idx, PS_INPUT_HLSL[self.ps_reads[idx]] if idx in self.ps_reads else "0u"))
         if cs:
             for idx in (0, 1, 2):
                 if idx not in self.defined and idx not in self.read_unwritten:

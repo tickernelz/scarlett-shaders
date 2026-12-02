@@ -21,8 +21,6 @@ from lift.lifter import Lifter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LIFTER_SOURCES = ("amdgcn.py", "rpf9_shaders.py", "measure.py", "blocker_census.py", "census_report.py")
-FSSM_RSRC2 = 0x138
-FSSM_NUMTHREADS = 0x13C
 WORKER = {}
 
 
@@ -30,6 +28,12 @@ def decode_stage(code):
     body, _ = amdgcn.split_stream(code)
     body = body[amdgcn.ENTRY_HEADER_WORDS + amdgcn.ENTRY_PREFIX_WORDS:]
     return amdgcn.decode(struct.pack("<%dI" % len(body), *body))
+
+
+def skipped_writes(ins):
+    """VGPRs a refused instruction may write, so later reads of them are not reported as reads of entry values."""
+    vdst = ins.fields.get("vdst")
+    return range(vdst, vdst + 4) if isinstance(vdst, int) else ()
 
 
 def blockers(ins, stage, sig):
@@ -53,6 +57,7 @@ def blockers(ins, stage, sig):
             lifter.lift(i)
         except lift.Unsupported as e:
             note(e.op)
+            lifter.defined.update(skipped_writes(i))
         except Exception as e:
             note("lifter_error_" + type(e).__name__)
     if found:
@@ -63,14 +68,6 @@ def blockers(ins, stage, sig):
         return [], lifter.render()
     except lift.Unsupported as e:
         return [e.op], None
-
-
-def signature(dxbc, stage, fssm):
-    sig = lift.stage_signature(dxbc)
-    if stage == "CS":
-        sig["rsrc2"] = struct.unpack_from("<I", fssm, FSSM_RSRC2)[0]
-        sig["numthreads"] = struct.unpack_from("<3I", fssm, FSSM_NUMTHREADS)
-    return sig
 
 
 def init_worker(rpf, workdir, lanes):
@@ -90,7 +87,7 @@ def census_record(index):
     if stage not in rpf9_shaders.STAGE_ID.values():
         row.update(blockers=["stage_kind_%d" % stage_id], status="unsupported")
         return row
-    sig = signature(dxbc, stage, stages[0]["fssm"])
+    sig = lift.record_signature(dxbc, stage, stages[0]["fssm"])
     code = stages[0]["code"]
     try:
         found, hlsl = blockers(decode_stage(code), stage.lower(), sig)

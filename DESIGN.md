@@ -568,3 +568,43 @@ RWByteAddressBuffer). The CPU model stays the evaluator's subject (`cs_gate.py`,
   consumed; the path assumes 16-byte texels and the reference bilinear filter. Real output still needs the GPU readback gate
   of section 6; S5 wraps these DXIL modules into PC compute PSOs with the signature above.
 
+## 18. MIMG data packing and pixel-shader input VGPRs
+
+The full-corpus census at `ff3cfe6` found 44 PS records that compiled but differed from the ISA reference. All 44 came
+from two model errors; neither was a f16 conversion defect (the NaN and -65504 words were random lane inputs against
+zeros).
+
+- **MIMG data VGPRs are packed.** The data operand of a MIMG op spans popcount(dmask) VGPRs and the enabled channels
+  fill them in channel order: `llvm-mc -mcpu=gfx1030` accepts `image_sample v0, ... dmask:0x8` and rejects
+  `v[0:3]` with "image data size does not match dmask". The lifter and the ISA reference both wrote channel k to
+  `vdst + k`, so the parity check could not see it; 32 of the 44 records were this. Loads, samples and stores, CPU
+  and GPU paths, now use the packed slot. Gather4 still returns four VGPRs for its one channel.
+- **PS input VGPRs come from SPI_PS_INPUT_ENA at FSSM+0x248.** The hardware preloads the enabled fields in this order and
+  width: persp sample/center/centroid (2 each), persp pull model (3), linear sample/center/centroid (2 each), line
+  stipple, pos x/y/z/w float, front face, ancillary, sample coverage, pos fixed point (1 each). Measured over the 12,101
+  PS records: every value has bit 1 (persp center) set and no bit above 15, and 12,100 have every `v_interp_p1/p2`
+  i/j operand on an enabled barycentric pair of that layout. The other 12 records read position or front face as an
+  entry value, which the lifter rendered as `0u`; each of them declares `SV_Position`, and the two that read front
+  face declare `SV_IsFrontFace`, in ISG1.
+- **Lowering.** pos x/y/z -> `asuint(SV_Position.xyz)`; front face -> `isfront ? 1u : 0u`, because the hardware only
+  promises nonzero for a front face (the game compiles it as `v_cmp_ne_u32 0, v`). The evaluator feeds the reference a
+  lane-random nonzero front-face word on odd lanes and 0 on even lanes, so a shader that uses the word itself, not its
+  zero test, fails equivalence (unit test). Refused, not guessed: raw barycentric reads (`ps_input_persp_center_*`),
+  pos w (`ps_input_pos_w_float`: whether the word is w or 1/w is not measured), every other field, a VGPR outside the
+  layout (`ps_input_uninitialized`), and a PS with no input enable (`ps_input_ena_missing`). In block mode a VGPR read
+  before a later block writes it is a loop-carried value; it is refused only if nothing writes it.
+- **Census.** A refused instruction is skipped, so its destination VGPRs count as written; otherwise each refusal
+  produced a second, false `ps_input_uninitialized` for the next read.
+- **Measured** (`blocker_census.py`, full corpus): compiles 1,412 -> 1,412, lift clean 1,417 -> 1,417, equivalent
+  1,359/1,403 -> 1,403/1,403, PS 1,127/1,171 -> 1,171/1,171. No record lost compile; no other class lost unlocks. New
+  refusal classes, all on records already blocked: `ps_input_pos_w_float` 1,963, `ps_input_uninitialized` 16,
+  `ps_input_persp_center_0` 5, `ps_input_persp_center_1` 1. `measure.py --count 100` 24/100, 24/24;
+  `exe_dxbc.py` 10/10/10; `cs_gate.py` 42/42 valid, 42/42 equivalent; `gpu_gate.py` 42/42, 0 binding mismatches.
+- **Negative controls**, each in a scratch copy, unit tests plus the 44 records: lifter dmask back to `vdst + k` ->
+  unit test fails, 8/44 equivalent; reference dmask back -> fails, 8/44; inputs rendered `0u` -> fails, 32/44;
+  `svpos.x` and `.y` swapped -> fails, 41/44; front face never zero in the evaluator -> the back-face unit test fails.
+- **Not compared (9 CS records).** Five are a lone `s_endpgm` (`clothSkinning`, `CS_ScreenProbes_ResolveRays_Voxels`,
+  `VfxNoisePerlinCS`, `CS_FinalStage_FlushTransitions`, `CS_FlushDummy`): nothing to compare.
+  `CS_UpdateIndirection` returns when `(cb & mask) > 5`, which both random workgroups take, so neither side writes a
+  word. Three `RiverSimPacket` records loop over a constant-buffer count; the reference stops at its 200,000-step cap
+  (`isa_branch_loop`). None is a lifter defect; the last four need chosen constant-buffer inputs to be compared.

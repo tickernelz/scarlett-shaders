@@ -5,17 +5,19 @@ import lift
 from .ops import f16_to_f32, f32, f32bits, i32, u32
 from .harness import (img_addr2, img_addr3, img_gather2, img_gather2m, img_gather3, img_int,
                       img_load2, img_load2m, img_load3, img_sample2, img_sample2m, img_sample3,
-                      interp_value, lane_regs, mem_word, spec_args)
+                      interp_value, lane_regs, mem_word, ps_system_values, spec_args)
 
 
 class Isa(object):
     """Reference semantics per op (vectors.REF, from the RDNA2 ISA) driven by the decoder's operands."""
 
-    def __init__(self, ins, lane, key=None, regs=None, mem=None, lds=None):
+    def __init__(self, ins, lane, key=None, regs=None, mem=None, lds=None, ps_ena=None):
         self.lane = lane
         if regs is None:
             vid, self.v, self.s, self.vcc = lane_regs(lane, key)
             self.v[0] = vid
+            if ps_ena is not None:
+                ps_system_values(lane, ps_ena, self.v)
         else:
             self.v, self.s, self.vcc = regs
         self.mem = mem
@@ -211,10 +213,8 @@ class Isa(object):
                     self.v[f["vdst"] + k] = img_gather2(base, w, h, s, t, chan, k)
                 return
             fn = img_load2 if kind == "load" else img_sample2
-            for k in range(4):
-                if not (f["dmask"] >> k) & 1:
-                    continue
-                self.v[f["vdst"] + k] = fn(base, w, h, s, t, k)
+            for slot, k in enumerate(c for c in range(4) if (f["dmask"] >> c) & 1):
+                self.v[f["vdst"] + slot] = fn(base, w, h, s, t, k)
             return
         if slices:
             third = f["vaddr_hi"][1] if f["nsa"] else f["vaddr"] + 2
@@ -225,10 +225,8 @@ class Isa(object):
                     self.v[f["vdst"] + k] = img_gather3(self.mem, base, w, h, z, s, t, chan, k)
                 return
             fn = img_load3 if kind == "load" else img_sample3
-            for k in range(4):
-                if not (f["dmask"] >> k) & 1:
-                    continue
-                self.v[f["vdst"] + k] = fn(self.mem, base, w, h, z, s, t, k)
+            for slot, k in enumerate(c for c in range(4) if (f["dmask"] >> c) & 1):
+                self.v[f["vdst"] + slot] = fn(self.mem, base, w, h, z, s, t, k)
             return
         if kind == "gather":
             chan = (f["dmask"] & -f["dmask"]).bit_length() - 1
@@ -236,10 +234,8 @@ class Isa(object):
                 self.v[f["vdst"] + k] = img_gather2m(self.mem, base, w, h, s, t, chan, k)
             return
         fn = img_load2m if kind == "load" else img_sample2m
-        for k in range(4):
-            if not (f["dmask"] >> k) & 1:
-                continue
-            self.v[f["vdst"] + k] = fn(self.mem, base, w, h, s, t, k)
+        for slot, k in enumerate(c for c in range(4) if (f["dmask"] >> c) & 1):
+            self.v[f["vdst"] + slot] = fn(self.mem, base, w, h, s, t, k)
 
     def image_store(self, i):
         f = i.fields
@@ -262,13 +258,11 @@ class Isa(object):
         if f["dim"] == lift.IMAGE_DIM_2D_ARRAY:
             third = f["vaddr_hi"][1] if f["nsa"] else f["vaddr"] + 2
             z = u32(self.v.get(third, 0))
-            for k in range(4):
-                if (f["dmask"] >> k) & 1:
-                    self.mem.st(img_addr3(base, w, h, z, x, y, k), self.v.get(f["vdst"] + k, 0))
+            for slot, k in enumerate(c for c in range(4) if (f["dmask"] >> c) & 1):
+                self.mem.st(img_addr3(base, w, h, z, x, y, k), self.v.get(f["vdst"] + slot, 0))
             return
-        for k in range(4):
-            if (f["dmask"] >> k) & 1:
-                self.mem.st(img_addr2(base, w, h, x, y, k), self.v.get(f["vdst"] + k, 0))
+        for slot, k in enumerate(c for c in range(4) if (f["dmask"] >> c) & 1):
+            self.mem.st(img_addr2(base, w, h, x, y, k), self.v.get(f["vdst"] + slot, 0))
 
     def ds(self, i):
         f = i.fields

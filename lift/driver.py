@@ -6,11 +6,26 @@ import amdgcn
 
 from .lifter import Lifter
 
+FSSM_CS_RSRC2 = 0x138
+FSSM_CS_NUMTHREADS = 0x13C
+FSSM_PS_INPUT_ENA = 0x248
+
 
 def stage_signature(dxbc_bytes):
     import rpf9_shaders
     return {"in": rpf9_shaders.dxbc_signature(dxbc_bytes, b"ISG1"),
             "out": rpf9_shaders.dxbc_signature(dxbc_bytes, b"OSG1")}
+
+
+def record_signature(dxbc_bytes, stage, fssm):
+    """ISG1/OSG1 plus the FSSM descriptor fields the stage needs: CS input layout and group size, PS input VGPRs."""
+    sig = stage_signature(dxbc_bytes)
+    if stage.upper() == "CS":
+        sig["rsrc2"] = struct.unpack_from("<I", fssm, FSSM_CS_RSRC2)[0]
+        sig["numthreads"] = struct.unpack_from("<3I", fssm, FSSM_CS_NUMTHREADS)
+    elif stage.upper() == "PS":
+        sig["ps_input_ena"] = struct.unpack_from("<I", fssm, FSSM_PS_INPUT_ENA)[0]
+    return sig
 
 
 def render_record(dxbc_bytes, stage="vs", bindings=None):
