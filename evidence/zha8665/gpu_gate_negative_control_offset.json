@@ -1,0 +1,1923 @@
+{
+ "summary": {
+  "n": 42,
+  "valid": 0,
+  "dxc_error": 0,
+  "dxv_reject": 0,
+  "unsupported": 0,
+  "lifter_error": 0,
+  "plan_mismatch": 0,
+  "layout_error": 0,
+  "binding_mismatch": 42,
+  "leaked_cpu_memory": 0,
+  "failure_classes": [
+   [
+    "no emitted range at table offset 0; emitted ranges with no slot: [1]",
+    1
+   ],
+   [
+    "no emitted range at table offset 0; no emitted range at table offset 3; range at offset 4 is uav u23 space 1, the slot is cbv b27 space 1; emitted ranges with no slot: [1, 5]",
+    1
+   ],
+   [
+    "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is srv t267 space 1; range at offset 2 is srv t267 space 1, the slot is uav u23 space 1; range at offset 3 is uav u2",
+    1
+   ],
+   [
+    "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; emitted ranges with no slot: [2]",
+    1
+   ],
+   [
+    "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; no emitted range at table offset 3; range at offset 4 is uav u24 space 1, the slot is cbv b27 sp",
+    1
+   ],
+   [
+    "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; no emitted range at table offset 4; emitted ranges with no slot: [2, 5]",
+    1
+   ],
+   [
+    "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is cbv b27 space 1; emitted ranges with no slot: ",
+    8
+   ],
+   [
+    "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; no emitted range at table off",
+    2
+   ],
+   [
+    "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; range at offset 3 is uav u24 ",
+    26
+   ]
+  ]
+ },
+ "rows": [
+  {
+   "sha256": "fb4907be7aceec60c7e0f2cc1ab8aa0be6086cc7ba9ef82f308074e3ea77d865",
+   "rpf_name": "im:CS_Texture2DArrayMipmap1_R_9f0a3c71_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.611,
+   "instructions": 33,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 1,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)"
+   ],
+   "widening": [],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is cbv b27 space 1; emitted ranges with no slot: "
+  },
+  {
+   "sha256": "27ad68e6fee0795ee8c59495b1fb72642dfdbd26a53bf6077480fc04a2060417",
+   "rpf_name": "im:CS_Texture2DArrayMipmap2_R_8ecf99eb_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.615,
+   "instructions": 47,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "uav",
+     1
+    ],
+    [
+     3,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 2,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 2 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "uav slots 2, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; range at offset 3 is uav u24 "
+  },
+  {
+   "sha256": "d00f6c76c66509aedf73b536b5dd06253e4325887844f7e46cc043b5e2f6be4a",
+   "rpf_name": "im:CS_Texture2DArrayMipmap3_R_1e337d20_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.764,
+   "instructions": 64,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "uav",
+     1
+    ],
+    [
+     3,
+     "uav",
+     2
+    ],
+    [
+     4,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 3,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 3 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "uav slots 3, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; range at offset 3 is uav u24 "
+  },
+  {
+   "sha256": "b87b7fdf37b271c972e0707617ee9d43e1593223fe2a371cd05ccb94b4e3478d",
+   "rpf_name": "im:CS_Texture2DArrayMipmap4_R_27b9a8ad_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.879,
+   "instructions": 79,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "uav",
+     1
+    ],
+    [
+     3,
+     "uav",
+     2
+    ],
+    [
+     4,
+     "uav",
+     3
+    ],
+    [
+     5,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 4,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 4 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "uav slots 4, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; range at offset 3 is uav u24 "
+  },
+  {
+   "sha256": "d5ab2ff45c3e5472717808e17f235ca99560b6a3a3e50d3965c0cc85799f7334",
+   "rpf_name": "im:CS_Texture2DArrayMipmap1_RG_1495f81d_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.408,
+   "instructions": 32,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 1,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)"
+   ],
+   "widening": [],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is cbv b27 space 1; emitted ranges with no slot: "
+  },
+  {
+   "sha256": "83d89e67c809cd17e1a99afcf2e7cc0c06878c6215d87e1c161f6b414cf4841f",
+   "rpf_name": "im:CS_Texture2DArrayMipmap2_RG_9d85dc65_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.634,
+   "instructions": 52,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "uav",
+     1
+    ],
+    [
+     3,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 2,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 2 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "uav slots 2, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; range at offset 3 is uav u24 "
+  },
+  {
+   "sha256": "6306a674f3cd8425c1050fb1b72961342a0b8f48d09ee91458f0466eb45abffe",
+   "rpf_name": "im:CS_Texture2DArrayMipmap3_RG_5c3aa20f_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.871,
+   "instructions": 78,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "uav",
+     1
+    ],
+    [
+     3,
+     "uav",
+     2
+    ],
+    [
+     4,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 3,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 3 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "uav slots 3, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; range at offset 3 is uav u24 "
+  },
+  {
+   "sha256": "afa1cc9b52adee3c95050689073b991a92f85ad537efbcc2c33151ba9326db7c",
+   "rpf_name": "im:CS_Texture2DArrayMipmap4_RG_632d1151_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 1.225,
+   "instructions": 101,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "uav",
+     1
+    ],
+    [
+     3,
+     "uav",
+     2
+    ],
+    [
+     4,
+     "uav",
+     3
+    ],
+    [
+     5,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 4,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 4 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "uav slots 4, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; range at offset 3 is uav u24 "
+  },
+  {
+   "sha256": "d348bd5b523f189eac14e2adedc44727f05d205b0947bc5b53d48c3e285fd765",
+   "rpf_name": "im:CS_Texture2DArrayMipmap1_RGB_e02f7f1a_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.438,
+   "instructions": 31,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 1,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)"
+   ],
+   "widening": [],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is cbv b27 space 1; emitted ranges with no slot: "
+  },
+  {
+   "sha256": "fb8de8380302b4ce04c328ab8882ef74bd6caa1fa49aeedbeaa632d1aaa0541c",
+   "rpf_name": "im:CS_Texture2DArrayMipmap2_RGB_84ad2d02_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.686,
+   "instructions": 57,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "uav",
+     1
+    ],
+    [
+     3,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 2,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 2 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "uav slots 2, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; range at offset 3 is uav u24 "
+  },
+  {
+   "sha256": "913e955f5de3d69b5652240061a5600a391782b18cbc78f16b47f64586a17aef",
+   "rpf_name": "im:CS_Texture2DArrayMipmap3_RGB_15b6c08e_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.999,
+   "instructions": 89,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "uav",
+     1
+    ],
+    [
+     3,
+     "uav",
+     2
+    ],
+    [
+     4,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 3,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 3 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "uav slots 3, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; range at offset 3 is uav u24 "
+  },
+  {
+   "sha256": "bf1c1832ebd8ce0ae3db32815bb3fe4156f5658c9cb1386188c75517d5bc3432",
+   "rpf_name": "im:CS_Texture2DArrayMipmap4_RGB_35426940_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 2.29,
+   "instructions": 122,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "uav",
+     1
+    ],
+    [
+     3,
+     "uav",
+     2
+    ],
+    [
+     4,
+     "uav",
+     3
+    ],
+    [
+     5,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 4,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 4 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "uav slots 4, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; range at offset 3 is uav u24 "
+  },
+  {
+   "sha256": "96e5756907f71671826a712671a3cdacd0d2673848e0135d82ab505a86ca6983",
+   "rpf_name": "im:CS_Texture2DArrayMipmap1_RGBA_0d1c2b26_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.423,
+   "instructions": 29,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 1,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)"
+   ],
+   "widening": [],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is cbv b27 space 1; emitted ranges with no slot: "
+  },
+  {
+   "sha256": "a9a4faca4c4d0921f626f9c52e848fbcafadffa744d35396bf5f0b11acd3ca28",
+   "rpf_name": "im:CS_Texture2DArrayMipmap2_RGBA_ad956f74_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.774,
+   "instructions": 62,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "uav",
+     1
+    ],
+    [
+     3,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 2,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 2 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "uav slots 2, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; range at offset 3 is uav u24 "
+  },
+  {
+   "sha256": "d1a0370f064cd5a61742fb512189879a85cf6e0c5b9d02a52ee22da0dd6a7de1",
+   "rpf_name": "im:CS_Texture2DArrayMipmap3_RGBA_7e5ece2b_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 1.113,
+   "instructions": 104,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "uav",
+     1
+    ],
+    [
+     3,
+     "uav",
+     2
+    ],
+    [
+     4,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 3,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 3 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "uav slots 3, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; range at offset 3 is uav u24 "
+  },
+  {
+   "sha256": "3f0e2ab6461544a1d0127b9cdfdf17174bb16c4f7210a95ff0d1789bca436d84",
+   "rpf_name": "im:CS_Texture2DArrayMipmap4_RGBA_a4f80f0b_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 1.561,
+   "instructions": 141,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "uav",
+     1
+    ],
+    [
+     3,
+     "uav",
+     2
+    ],
+    [
+     4,
+     "uav",
+     3
+    ],
+    [
+     5,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 4,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 4 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "uav slots 4, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; range at offset 3 is uav u24 "
+  },
+  {
+   "sha256": "2f6d32104984abcbf846e27be88c1a71791a9d3336fbcd24cd738dac110f41fb",
+   "rpf_name": "im:CS_Texture2DMipmap1_R_d27fbc1a_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.422,
+   "instructions": 31,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 1,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)"
+   ],
+   "widening": [],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is cbv b27 space 1; emitted ranges with no slot: "
+  },
+  {
+   "sha256": "6ac8ff3c3c2b6f3a9280549e6b6dc0ae045fb1e6fb92b9df874b513227f60416",
+   "rpf_name": "im:CS_Texture2DMipmap2_R_63038e69_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.545,
+   "instructions": 45,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "uav",
+     1
+    ],
+    [
+     3,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 2,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 2 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "uav slots 2, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; range at offset 3 is uav u24 "
+  },
+  {
+   "sha256": "2869e5a3f79ca404789bac2234649431a6b01821c9306512ce4c92fb1f987716",
+   "rpf_name": "im:CS_Texture2DMipmap3_R_b73e89de_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.7,
+   "instructions": 62,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "uav",
+     1
+    ],
+    [
+     3,
+     "uav",
+     2
+    ],
+    [
+     4,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 3,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 3 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "uav slots 3, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; range at offset 3 is uav u24 "
+  },
+  {
+   "sha256": "200a4ec9022d9df70145a78251821b46feccfbcb75c0f92a996930c4b781e9f1",
+   "rpf_name": "im:CS_Texture2DMipmap4_R_bccc3060_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.87,
+   "instructions": 78,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "uav",
+     1
+    ],
+    [
+     3,
+     "uav",
+     2
+    ],
+    [
+     4,
+     "uav",
+     3
+    ],
+    [
+     5,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 4,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 4 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "uav slots 4, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; range at offset 3 is uav u24 "
+  },
+  {
+   "sha256": "84d618806e51d7829eefdf7af938e0de8512b72bccd81840589395723f560939",
+   "rpf_name": "im:CS_Texture2DMipmap1_RG_013bc999_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.406,
+   "instructions": 30,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 1,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)"
+   ],
+   "widening": [],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is cbv b27 space 1; emitted ranges with no slot: "
+  },
+  {
+   "sha256": "074b60dd4d3d2480cddd641fa83d0deabc8c5afe3aa586158808cbe5690020bd",
+   "rpf_name": "im:CS_Texture2DMipmap2_RG_c2d1e01c_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.637,
+   "instructions": 50,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "uav",
+     1
+    ],
+    [
+     3,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 2,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 2 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "uav slots 2, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; range at offset 3 is uav u24 "
+  },
+  {
+   "sha256": "dde1c0a2b513b37c4b4709b5a59fd86d18938ead51edd8b9852810c0fdae55e3",
+   "rpf_name": "im:CS_Texture2DMipmap3_RG_75f46e7d_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.841,
+   "instructions": 76,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "uav",
+     1
+    ],
+    [
+     3,
+     "uav",
+     2
+    ],
+    [
+     4,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 3,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 3 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "uav slots 3, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; range at offset 3 is uav u24 "
+  },
+  {
+   "sha256": "cd1006be910f8c0938001b0b0a011d6ea6d3029064eabcd3105643e57b52bb8f",
+   "rpf_name": "im:CS_Texture2DMipmap4_RG_51c43f7c_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 1.085,
+   "instructions": 98,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "uav",
+     1
+    ],
+    [
+     3,
+     "uav",
+     2
+    ],
+    [
+     4,
+     "uav",
+     3
+    ],
+    [
+     5,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 4,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 4 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "uav slots 4, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; range at offset 3 is uav u24 "
+  },
+  {
+   "sha256": "940506a4f4a5c35df44dc779db1bf8102b2727d7ed7fa2076cd73a10691da38e",
+   "rpf_name": "im:CS_Texture2DMipmap1_RGB_20ca6d48_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.409,
+   "instructions": 29,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 1,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)"
+   ],
+   "widening": [],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is cbv b27 space 1; emitted ranges with no slot: "
+  },
+  {
+   "sha256": "b1504d95fc310e95feeefbddf674c6aeef75fa8489d6de171075759ba33d7d0a",
+   "rpf_name": "im:CS_Texture2DMipmap2_RGB_b3e45d1c_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.713,
+   "instructions": 55,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "uav",
+     1
+    ],
+    [
+     3,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 2,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 2 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "uav slots 2, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; range at offset 3 is uav u24 "
+  },
+  {
+   "sha256": "742e78585ae97a3b246a5aa01a42c5af39906f169b0d4f4c56d7034ad17d4eed",
+   "rpf_name": "im:CS_Texture2DMipmap3_RGB_a5bc75f1_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 1.039,
+   "instructions": 87,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "uav",
+     1
+    ],
+    [
+     3,
+     "uav",
+     2
+    ],
+    [
+     4,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 3,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 3 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "uav slots 3, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; range at offset 3 is uav u24 "
+  },
+  {
+   "sha256": "1b66981e96bc7da37c55bb22a3fb0c0abff1feb14c0abb06b2f70fd44cd1360b",
+   "rpf_name": "im:CS_Texture2DMipmap4_RGB_038137d9_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 1.292,
+   "instructions": 118,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "uav",
+     1
+    ],
+    [
+     3,
+     "uav",
+     2
+    ],
+    [
+     4,
+     "uav",
+     3
+    ],
+    [
+     5,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 4,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 4 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "uav slots 4, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; range at offset 3 is uav u24 "
+  },
+  {
+   "sha256": "9db794d95f1c9f73b135661cfcc3d8f93fb3c5fb2fd0b76fbff43865d1e538f4",
+   "rpf_name": "im:CS_Texture2DMipmap1_RGBA_0c205662_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.417,
+   "instructions": 27,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 1,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)"
+   ],
+   "widening": [],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is cbv b27 space 1; emitted ranges with no slot: "
+  },
+  {
+   "sha256": "39a67ce2784bc75846f6767c57b7fd9e7f60664005305c36a4fc8e3855e35233",
+   "rpf_name": "im:CS_Texture2DMipmap2_RGBA_746a5848_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.735,
+   "instructions": 60,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "uav",
+     1
+    ],
+    [
+     3,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 2,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 2 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "uav slots 2, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; range at offset 3 is uav u24 "
+  },
+  {
+   "sha256": "eb16d6c4c6cfa365cfd9dd1e95b5add0980ab0c56766db567d1ba4221e1d5b8a",
+   "rpf_name": "im:CS_Texture2DMipmap3_RGBA_991bcc7b_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 1.128,
+   "instructions": 102,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "uav",
+     1
+    ],
+    [
+     3,
+     "uav",
+     2
+    ],
+    [
+     4,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 3,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 3 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "uav slots 3, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; range at offset 3 is uav u24 "
+  },
+  {
+   "sha256": "d33da892d1839f5b417206caa5efc0c17dc5cbb7d5ac432bb83b02dcac326af2",
+   "rpf_name": "im:CS_Texture2DMipmap4_RGBA_c84bb738_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 1.554,
+   "instructions": 138,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "uav",
+     1
+    ],
+    [
+     3,
+     "uav",
+     2
+    ],
+    [
+     4,
+     "uav",
+     3
+    ],
+    [
+     5,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 4,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 4 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "uav slots 4, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; range at offset 3 is uav u24 "
+  },
+  {
+   "sha256": "0c251097b12775b01feee87882f572f3a3d3c9e945f641801bb15eecffdfb51a",
+   "rpf_name": "im:CS_CopyDepth_ad74dcab_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.293,
+   "instructions": 15,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 1,
+    "cbv": 0
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)"
+   ],
+   "widening": [],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; emitted ranges with no slot: [2]"
+  },
+  {
+   "sha256": "3829c57b287ef0b435c9af022fd25d44fb8be54e2c7933ae5fce6eb72ca9a0d3",
+   "rpf_name": "im:CS_CopyDepthStencil_fbc475fa_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.339,
+   "instructions": 25,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "srv",
+     1
+    ],
+    [
+     2,
+     "uav",
+     0
+    ],
+    [
+     3,
+     "uav",
+     1
+    ]
+   ],
+   "counts": {
+    "srv": 2,
+    "uav": 2,
+    "cbv": 0
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "srv range split per slot: 2 descriptors in the PC table, the game declares 1",
+    "uav range split per slot: 2 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "srv slots 2, game declares 1",
+    "uav slots 2, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is srv t267 space 1; range at offset 2 is srv t267 space 1, the slot is uav u23 space 1; range at offset 3 is uav u2"
+  },
+  {
+   "sha256": "26a0bf2ad3e04903276f234340f5d42371ef41c0cdffa1a247158d04ddf4a3c9",
+   "rpf_name": "im:CS_DepthCopy_9c3b492b_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.584,
+   "instructions": 49,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     3,
+     "uav",
+     0
+    ],
+    [
+     4,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 1,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)"
+   ],
+   "widening": [],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; no emitted range at table offset 3; range at offset 4 is uav u23 space 1, the slot is cbv b27 space 1; emitted ranges with no slot: [1, 5]"
+  },
+  {
+   "sha256": "cab556b914c5eccbd96f5fb24290e23873525d2413641d2244029c1b6a16cd2e",
+   "rpf_name": "im:CS_DepthCopyDownsample_9c3b492b_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.704,
+   "instructions": 63,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     3,
+     "uav",
+     1
+    ],
+    [
+     4,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 2,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 2 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "uav slots 2, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; no emitted range at table offset 3; range at offset 4 is uav u24 space 1, the slot is cbv b27 sp"
+  },
+  {
+   "sha256": "8718ce48b6a07953707eeece576b658231c413dcb6133c9b6a9054fcef44813a",
+   "rpf_name": "im:CS_DepthCopyDoubleDownsample_9c3b492b_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.966,
+   "instructions": 91,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "uav",
+     1
+    ],
+    [
+     3,
+     "uav",
+     2
+    ],
+    [
+     4,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 3,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 3 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "uav slots 3, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; range at offset 3 is uav u24 "
+  },
+  {
+   "sha256": "fee1965e08d14d48a0c0c2eb41d2996cca8e45c1be9c40556477fb0fad7c3d92",
+   "rpf_name": "im:CS_DepthCopyDoubleDownsampleHalfWidth_9c3b492b_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.98,
+   "instructions": 94,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "uav",
+     1
+    ],
+    [
+     3,
+     "uav",
+     2
+    ],
+    [
+     4,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 3,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 3 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "uav slots 3, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; range at offset 3 is uav u24 "
+  },
+  {
+   "sha256": "71dda1eb8f1e73e92dc10cb13b075a4c2f40cb25c0c332f1abe23d35f2896d56",
+   "rpf_name": "im:CS_DepthDownsample_9c3b492b_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.529,
+   "instructions": 40,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     4,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 1,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)"
+   ],
+   "widening": [],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; no emitted range at table offset 4; emitted ranges with no slot: [2, 5]"
+  },
+  {
+   "sha256": "ec927554496bd2719d354469c5e21da361906a284bc082bf320a667175ec99b0",
+   "rpf_name": "im:CS_DepthDoubleDownsample_9c3b492b_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.743,
+   "instructions": 68,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "uav",
+     1
+    ],
+    [
+     4,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 2,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 2 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "uav slots 2, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; no emitted range at table off"
+  },
+  {
+   "sha256": "95b46abbb595f83f7759446674dfa70831e845cdc9b1b080b02c25b9e1ff3e7d",
+   "rpf_name": "im:CS_DepthDoubleDownsampleHalfWidth_9c3b492b_Wrapped",
+   "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.778,
+   "instructions": 71,
+   "slots": [
+    [
+     0,
+     "srv",
+     0
+    ],
+    [
+     1,
+     "uav",
+     0
+    ],
+    [
+     2,
+     "uav",
+     1
+    ],
+    [
+     4,
+     "cbv",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 1,
+    "uav": 2,
+    "cbv": 1
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 2 descriptors in the PC table, the game declares 1"
+   ],
+   "widening": [
+    "uav slots 2, game declares 1"
+   ],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; range at offset 1 is srv t266 space 1, the slot is uav u23 space 1; range at offset 2 is uav u23 space 1, the slot is uav u24 space 1; no emitted range at table off"
+  },
+  {
+   "sha256": "c122c345e9860909f632991e93a54cb6c00fb518d62c4a50c65587855340c443",
+   "rpf_name": "im:CS_UIOverlayAlphaCompensation_a4006c24_Wrapped",
+   "rs_sha256": "16a3165714a35eea5d1771e8f422d254fe331dd9b8a262faf6d70c5b1134849d",
+   "caller": "0x247fe6d",
+   "lift_ms": 0.303,
+   "instructions": 14,
+   "slots": [
+    [
+     0,
+     "uav",
+     0
+    ]
+   ],
+   "counts": {
+    "srv": 0,
+    "uav": 1,
+    "cbv": 0
+   },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)"
+   ],
+   "widening": [],
+   "status": "binding_mismatch",
+   "detail": "no emitted range at table offset 0; emitted ranges with no slot: [1]"
+  }
+ ]
+}

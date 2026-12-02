@@ -1,0 +1,38 @@
+{
+ "shader": "im:CS_Texture2DMipmap2_RG_c2d1e01c_Wrapped",
+ "good": [
+  "valid",
+  "Validation succeeded."
+ ],
+ "bad": [
+  "dxc_error",
+  "error: validation errors"
+ ],
+ "good_blob_ranges": [
+  [
+   "srv",
+   "t266",
+   1,
+   0
+  ],
+  [
+   "uav",
+   "u23",
+   1,
+   1
+  ],
+  [
+   "uav",
+   "u24",
+   1,
+   2
+  ],
+  [
+   "cbv",
+   "b27",
+   1,
+   3
+  ]
+ ],
+ "bad_blob_uav_register": 123
+}
