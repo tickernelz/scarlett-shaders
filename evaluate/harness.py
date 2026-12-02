@@ -429,7 +429,8 @@ def render_env(text, lane, ps_ena=None):
         word = u32 if m.group(1).startswith(("uint", "int")) else f32
         env["in%d" % idx] = tuple(word(interp_value(lane, idx, c)) for c in range(4))
     out = {}
-    exec_nodes(parse_block(entry_lines(text, entry), 0)[0], env, out)
+    if exec_nodes(parse_block(entry_lines(text, entry), 0)[0], env, out) == "discard":
+        out["@discard"] = [1, None, None, None]
     return out
 
 
@@ -556,6 +557,8 @@ def exec_nodes(nodes, env, out):
                 return "break"
             if text == "return":
                 return "return"
+            if text == "discard":
+                return "discard"
             if text == "continue":
                 return "continue"
             m = re.match(r"^uint (\w+) = (.*)$", text)
@@ -576,6 +579,10 @@ def exec_nodes(nodes, env, out):
             m = re.match(r"^o\.(\w+) = float4\((.*)\)$", text)
             if m:
                 out[m.group(1)] = [Interp(env).run(c) for c in re.findall(r"[^,]+", m.group(2))]
+                continue
+            m = re.match(r"^o\.(\w+) = (.*)$", text)
+            if m:
+                out[m.group(1)] = [Interp(env).run(m.group(2))] + [None] * 3
             continue
         if node[0] == "if":
             branch = node[2] if cond_value(env, node[1]) else node[3]

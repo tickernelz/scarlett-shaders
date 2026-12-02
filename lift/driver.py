@@ -13,9 +13,12 @@ FSSM_PS_INPUT_ENA = 0x248
 
 def stage_signature(dxbc_bytes):
     import rpf9_shaders
+    _, stages = rpf9_shaders.dxil_stages(dxbc_bytes)
+    fssm = stages[0]["fssm"]
     return {"in": rpf9_shaders.dxbc_signature(dxbc_bytes, b"ISG1"),
             "out": rpf9_shaders.dxbc_signature(dxbc_bytes, b"OSG1"),
-            "psv": rpf9_shaders.psv_signature(dxbc_bytes)}
+            "psv": rpf9_shaders.psv_signature(dxbc_bytes),
+            "wave32": len(fssm) > 0xD4 and bool(fssm[0xD4] & 0x20)}
 
 
 def record_signature(dxbc_bytes, stage, fssm):
@@ -39,12 +42,12 @@ def render_record(dxbc_bytes, stage="vs", bindings=None, linked=False):
     return lifter.render_linked() if linked and stage in ("vs", "ps") else lifter.render()
 
 
-def lift_function(code, stage="vs", sig=None, ins=None, bindings=None):
+def lift_function(code, stage="vs", sig=None, ins=None, bindings=None, predicated=None):
     if ins is None:
         body, tail = amdgcn.split_stream(code)
         body = body[amdgcn.ENTRY_HEADER_WORDS + amdgcn.ENTRY_PREFIX_WORDS:]
         ins = amdgcn.decode(struct.pack("<%dI" % len(body), *body))
-    lifter = Lifter(stage, sig, bindings)
+    lifter = Lifter(stage, sig, bindings, predicated)
     lifter.plan_control_flow(ins)
     for i in ins:
         lifter.lift(i)

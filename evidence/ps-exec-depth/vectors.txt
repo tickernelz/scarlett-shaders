@@ -1,0 +1,61 @@
+decoder_vectors pass=60 fail=0
+scc_expr ops=21 pass=10752 fail=0
+v_fmac_legacy_f32            no reference (must be Unsupported)
+v_div_fixup_f32              no reference (must be Unsupported)
+ops with vectors=187 pass=4411 fail=0
+program loop       ok
+program pair       ok
+program exec_pair  ok
+program forward    ok
+programs fail=0
+pair s_and_b64              ok
+pair s_or_b64               ok
+pair s_xor_b64              ok
+pair s_andn2_b64            ok
+pair s_orn2_b64             ok
+pair s_nand_b64             ok
+pair s_nor_b64              ok
+pair s_xnor_b64             ok
+pair s_lshl_b64             ok
+pair s_lshr_b64             ok
+pair s_cselect_b64          ok
+pair s_wqm_b64              ok
+pair s_not_b64              ok
+pair s_and_saveexec_b64     ok
+pair s_or_saveexec_b64      ok
+pair s_bcnt1_i32_b64        ok
+pair s_ff1_i32_b64          ok
+pair_ops fail=0
+exec exec ps predicated export ok
+exec exec ps mask is partial  ok
+exec exec ps control fails    ok
+exec exec ps export after kill is dropped ok
+exec exec ps export-after-kill control fails ok
+exec exec ps null-only kill is discarded ok
+exec exec ps null-only kill control fails ok
+exec exec ps valid-mask export replaces the output ok
+exec exec ps valid-mask control fails ok
+exec exec restored by a 32-bit mov reaches the export ok
+exec exec restored by s_or_b64 reaches the export ok
+exec_ops fail=0
+texture image_load             ok
+texture image_load_dmask_5     ok
+texture image_sample_lz        ok
+texture image_sample_l         ok
+texture image_sample_b         ok
+texture image_gather4_lz       ok
+texture image_sample_lz_a16    ok
+texture image_sample_lz_nsa    ok
+texture interp_pair            ok
+texture interp_split_register  ok
+texture_ops fail=0
+model load_center            ok
+model load_clamp_high        ok
+model load_clamp_low         ok
+model sample_texel_center    ok
+model gather_offsets         ok
+model sample_edge_clamp      ok
+texture_model fail=0
+mtbuf_ops fail=0
+conversion mtbuf_model          ok
+mtbuf_model fail=0

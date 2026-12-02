@@ -56,7 +56,7 @@ Expected numbers on current `main`, for a quick sanity check:
 
 | Command | Expected |
 | --- | --- |
-| `vectors.py` | decoder 58/58, scc 10,752/10,752, per-op 4,411/4,411, programs, pair_ops and texture models all `fail=0` |
+| `vectors.py` | decoder 60/60, scc 10,752/10,752, per-op 4,411/4,411, programs, pair_ops, exec_ops and texture models all `fail=0` |
 | `python3 -m unittest discover -s tests` | 67 tests OK, 1 skipped (needs the runtime dump) |
 | `rpf9_shaders.py verify` | 26,503 records, 26,698 hardware stages, exit 0 |
 | `measure.py --count 100 --lanes 16` | compiles 30/100, equivalent 30/30, unsupported 70, 0 errors |
@@ -66,7 +66,7 @@ Expected numbers on current `main`, for a quick sanity check:
 | `exe_dxbc.py` | 10 containers, 10 compiles, 10 equivalent |
 | `parity_gate.py --stride 66` | 404/404 and 403/403 hardware stages identical, exit 0 |
 | `corpus_census.py` | 26,503 records, 26,698 stages, 44,407,042 instructions, 0 stages misaligned |
-| `blocker_census.py --jobs 4` | compiles 1,738/26,503, equivalent 1,729/1,729, 245 blocker classes, about 4 minutes |
+| `blocker_census.py --jobs 4` | compiles 2,676/26,503, equivalent 2,471/2,471, 239 blocker classes, about 4 minutes |
 | `cs_gate.py` | dxc+dxv valid 42/42, workgroup equivalent 42/42, 0 plan mismatches |
 | `binding_plan.py verify` | prints `matches ...: True`, exit 0 |
 | `gpu_gate.py` | 42/42 valid, 0 binding mismatches |
@@ -124,6 +124,7 @@ python3 gpu_gate.py /path/to/dump "$RPF_PATH" out/gpu out/gpu.json
 | `evidence/shader_record0.dxbc`, `evidence/shaders_m8/` | the reference record and its lifted HLSL |
 | `evidence/sample100-baseline/` | baseline of the first 100 records |
 | `evidence/ps-vintrp-mimg/` | pixel-shader texture and interpolation model |
+| `evidence/ps-exec-depth/` | depth and null exports, per-lane EXEC, before and after |
 | `evidence/compute-lift/` | compute gate output, plan names, run driver note |
 | `evidence/compute-binding-plan/` | compute gate re-run against the binding plan |
 | `evidence/gpu-binding-gate/` | GPU-path bindings, negative controls, root signature probe |
@@ -136,7 +137,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md); pull requests use [.github/pull_request
 
 Where help is wanted:
 
-- Lift the remaining pixel-shader ops: `v_interp_p1_f32` needs a real interpolation model, `image_load` needs the resource type read from its descriptor.
+- Lift the remaining pixel-shader ops: `vop3_modifier` (abs, neg, clamp, omod on VOP3), `v_pack_b32_f16` and the VOPC compares in VOP3 encoding.
 - Build the GPU readback stage on Windows D3D12 and on vkd3d-proton, so equivalence becomes a hardware result.
 - Capture root signatures for graphics pipelines, so graphics shaders can be lifted with their real bindings.
 - Explain the fields the decoder still guesses: the FSSM closing frame, the record entry table, the shader pack graphics entries.

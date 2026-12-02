@@ -64,8 +64,7 @@ class VertexOps(object):
             for c in range(4):
                 if (mask >> c) & 1:
                     idx = VS_FETCH_BASE + 4 * slot + c
-                    self.body.append("v%d = asuint(in%d.%s);" % (idx, reg, "xyzw"[c]))
-                    self.defined.add(idx)
+                    self.vw(idx, "asuint(in%d.%s)" % (reg, "xyzw"[c]))
         self.fetch_return = ("s%d" % f["sdst"], "s%d" % (f["sdst"] + 1))
         self.fetch_site = (self.body, len(self.body), self.offset)
 
