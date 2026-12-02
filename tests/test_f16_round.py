@@ -21,13 +21,13 @@ class F16Round(unittest.TestCase):
         self.check(0x477FE000, 0x7BFF)
 
     def test_round_to_nearest_even_at_the_boundary(self):
-        self.check(0x477FF000, 0x7C00)
+        self.check(0x477FF000, 0x7BFF)
 
-    def test_overflow_saturates_to_infinity(self):
-        self.check(0x7F7FFFFF, 0x7C00)
-        self.check(0xFF7FFFFF, 0xFC00)
-        self.check(0x4B000000, 0x7C00)
-        self.check(0xCB000000, 0xFC00)
+    def test_overflow_saturates_to_max_finite(self):
+        self.check(0x7F7FFFFF, 0x7BFF)
+        self.check(0xFF7FFFFF, 0xFBFF)
+        self.check(0x4B000000, 0x7BFF)
+        self.check(0xCB000000, 0xFBFF)
 
 
 if __name__ == "__main__":
