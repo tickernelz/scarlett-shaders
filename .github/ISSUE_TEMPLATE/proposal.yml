@@ -1,0 +1,46 @@
+name: Area proposal
+description: A piece of the archive, decoder or lifter you want to implement or measure
+labels: ["proposal"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - archive reader
+        - GFX10 decoder
+        - lifter
+        - CPU evaluator
+        - compute binding plan
+        - GPU bindings
+        - tools and documentation
+    validations:
+      required: true
+  - type: textarea
+    id: behaviour
+    attributes:
+      label: What the input or hardware does
+      description: The format, opcode or contract involved, and what the shader expects from it. Cite the archive record or the instruction encoding when you have it.
+    validations:
+      required: true
+  - type: textarea
+    id: measurement
+    attributes:
+      label: How you will prove it
+      description: The number, test or gate that will show it works, before you write the code.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence so far
+      description: Record dumps, disassembly, LLVM output, or the lack of them. Say which claims are guesses.
+    validations:
+      required: false
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Ground rules
+      options:
+        - label: I have read CONTRIBUTING.md and the rules apply to this work.
+          required: true
