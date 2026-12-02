@@ -22,7 +22,7 @@ shaders.rpf --RPF9 reader--> DXBC (SFI0 ISG1 OSG1 PSV0 HASH DXIL PRIV)
                                            v
                 binding plan (root signature + ISG1/OSG1 + ABI VGPR)
                                            v
-                          HLSL (kit/shaders/lift.py)
+                          HLSL (kit/shaders/lift/)
                                            v
                dxc -T <stage>_6_x  ->  DXIL blob  ->  dxv (validator)
                                            v
@@ -33,7 +33,7 @@ Two paths, one lifter (reasonable because `TuxBox docs/SHADERS.md:147`: "a reque
 signature can't be translated offline" - proven again here: 47/100 MS records of TuxBox refuse with
 `mesh root signature missing`):
 
-1. **Offline bulk** - `measure.py` -> `lift.py` for all 26,503 records whose root signature is in the PS-cache/record.
+1. **Offline bulk** - `measure.py` -> `lift/` for all 26,503 records whose root signature is in the PS-cache/record.
 2. **At pipeline creation** - `M2 (d3d12_xs) CreatePipelineState` calls the same lifter with the root signature from the `D3D12X`
    pipeline desc; the result goes into the disk + memory cache. The interface is in section 5.
 
@@ -103,11 +103,11 @@ The lift time per record is not reported as a metric: on this shared box it move
 JSON summary printed by `parity_gate.py --out` holds the run that was measured.
 
 "Equivalent (CPU evaluator)" = ISA reference per op (`kit/shaders/vectors.py`, REF) vs the HLSL the lifter renders, evaluated on the CPU
-(`kit/shaders/evaluate.py`). The evaluator's HLSL built-ins `mul_legacy` and `mad_legacy` are evaluated from `lift.PRELUDE` itself, so the
+(`kit/shaders/evaluate/`). The evaluator's HLSL built-ins `mul_legacy` and `mad_legacy` are evaluated from `lift.PRELUDE` itself, so the
 template and the evaluator cannot drift apart for the DX9 legacy rule.
 Two comparison rules, both stated because they weaken the word "identical":
 - **NaN payloads.** Two words that are both NaN (exponent all ones, non-zero mantissa) compare equal; the payload is not part of the
-  value and no hardware guarantee makes it portable (`same_bits` in `evaluate.py`). NaN against a number still fails.
+  value and no hardware guarantee makes it portable (`same_bits` in `evaluate/ops.py`). NaN against a number still fails.
 - **`mad`/`fma` round once.** HLSL `mad` may be fused or not; the evaluator and the ISA reference both compute `a * b + c` exactly
   (rational) and round once, which is what the AMD GPU does for `v_fma_f32`/`v_fmac_f32`. Evaluating them as two float roundings
   differed from the reference by one ULP on `VS_ShadowRevealDenoising` (scalar round 2).
@@ -152,7 +152,7 @@ Every real mutant dies in at least one layer. What the evaluator cannot catch, w
 Coverage of the 23 lifted records: 9 opcodes (v_and_b32, v_mov_b32, v_cvt_f32_ubyte0, v_fma_f32, exp, s_inst_prefetch, v_lshlrev_b32, s_endpgm,
 s_waitcnt; 302 instructions). Every REF in `vectors.py` is our own Python implementation (no function object shared with the evaluator); FMA is
 computed with exact rational arithmetic (Fraction, one rounding).
-Record 0 (`VS_AlphaTransmissionFullScreenTri_4f16bf6c`) -> `python3 evaluate.py evidence/shader_record0.dxbc`:
+Record 0 (`VS_AlphaTransmissionFullScreenTri_4f16bf6c`) -> `python3 -m evaluate evidence/shader_record0.dxbc`:
 components=24 mismatch=0; pos0 vid 0/1/2 = (-1,1), (-1,-3), (3,1). Negative controls: snapshot alone neutralised -> mismatch=3 (pos0.x in 3 lanes);
 bitcast alone neutralised -> mismatch=0 (the CPU evaluator cannot tell a float from a bitcast; class 1 is proven from the `emit()` code, not from the evaluator).
 
@@ -199,7 +199,7 @@ available (path 2) and its cache key changes. Cache: disk (`<cache>/<key>.dxil` 
 
 "Done" (module rule): the validator **and** a readback on the RX 6800 XT return the expected words.
 Recorded risks:
-- `lift.py` renders `v_fma_f32` as DXIL `mad()`; DXIL does not guarantee fusion (one rounding) while the evaluator models `mad` as a*b+c with
+- `lift/` renders `v_fma_f32` as DXIL `mad()`; DXIL does not guarantee fusion (one rounding) while the evaluator models `mad` as a*b+c with
   one rounding. The readback gate proves it; on failure the lifter must render an explicit `fma` or re-evaluate denormal/flush behaviour.
 - **Ambiguous target ops** (`lift.AMBIGUOUS_TARGET`: `v_mad_f32`, `v_mac_f32`, `v_madak_f32`, `v_madmk_f32`, `v_fma_legacy_f32`,
   `v_fmac_legacy_f32`): the same word carries a fused name on gfx1030 and an unfused (two-rounding) name on gfx1010. The lifter refuses them
@@ -293,7 +293,7 @@ the branch targets and the instruction after every branch, every block body is l
     }
 
 `exp` snapshots each enabled channel into `o_<target>_<k>` at the export site, because an export inside a loop must not be re-evaluated at
-the end. `s_endpgm` becomes `break`. Evaluation: `evaluate.py` parses the rendered text into if/while/break/continue nodes.
+the end. `s_endpgm` becomes `break`. Evaluation: `evaluate/` parses the rendered text into if/while/break/continue nodes.
 
 **`s_mov_b64`.** Pair semantics in both the lifter and the ISA reference: SGPR pair (copy low and high through a temp against overlap),
 `exec` (0xFFFFFFFF/0, the 32-lane wave this model assumes), `vcc` (vcc_lo/vcc_hi), and a 64-bit literal. The decoder now sizes a SOP1
