@@ -678,3 +678,40 @@ zeros).
   `CS_UpdateIndirection` returns when `(cb & mask) > 5`, which both random workgroups take, so neither side writes a
   word. Three `RiverSimPacket` records loop over a constant-buffer count; the reference stops at its 200,000-step cap
   (`isa_branch_loop`). None is a lifter defect; the last four need chosen constant-buffer inputs to be compared.
+
+## 20. The vertex fetch call (`s_swappc_b64`)
+
+788 VS records start with `s_swappc_b64 s[4:5], s[4:5]` (630 at the first instruction) or, after an exec prologue,
+`s_swappc_b64 s[12:13], s[12:13]` (158). RDNA2 semantics: `D.u64 = PC + 4; PC = S0.u64`. The target is the address in
+a user SGPR pair, so the called code is not in the record: it is the vertex fetch subroutine the driver builds from the
+input layout, which loads the vertex attributes into VGPRs and returns with `s_setpc_b64` to the saved address.
+
+- **Layout, measured over the 788.** The reads of VGPRs that nothing in the record writes, against ISG1: every attribute
+  register the shader reads (non-zero ISG1 read mask) gets four VGPRs from v4 on, in register order, and a register
+  the shader never reads gets none. 787/788 records read only VGPRs inside that layout (585 read exactly its used
+  components); the one that does not reads v20, outside every attribute. The plain rule "four VGPRs per ISG1 register"
+  fits 785/788 and fails exactly on the records with an unread register in the middle (`VS_Rage_TransformUnlit`:
+  NORMAL unread, COLOR at v8). No record reads v1 or v2; all 99 that read v3 declare `SV_InstanceID` and none of the
+  others does; the 4 that read v0 declare `SV_VertexID`.
+- **Return address.** No record reads the saved pair after the call before overwriting it, except one
+  (`VS_corona_simple_reflection`, `s_or_b64` at 252); that one is refused.
+- **Lowering.** At the call site each fetched VGPR becomes `asuint(inR.c)` of an entry parameter `inR` typed and named
+  from ISG1 register R; v3 is `SV_InstanceID` when ISG1 declares it. Refused, not guessed: a call outside VS, a
+  second call, a call after a branch or inside a loop, a read of the saved address, a read of v1, v2 or of v3 without
+  `SV_InstanceID`, and a read of a VGPR no fetch slot or instruction writes (`vs_input_uninitialized`).
+- **Reference model.** `evaluate.Isa` takes the fetch writes from `evaluate.vs_fetch_writes`, a separate
+  implementation of the layout, and at the call writes `interp_value(lane, R, c)` to the slot VGPRs and `PC + 4` to the
+  saved pair; the HLSL side binds `inR` to the same words. Without a fetch model the reference refuses the call.
+- **Measured** (`blocker_census.py`, full corpus, on top of `eb07a99`): compiles 1,416 -> 1,738 (+322, the class's
+  unlock count), equivalent 1,407/1,407 -> 1,729/1,729, VS 159 -> 481 compiled, all equivalent. The class is gone; the
+  unlock counts of `mubuf_idxen` (9 -> 242) and `vop3_modifier` (137 -> 174) rose, `vs_input_uninitialized` blocks 5.
+  `measure.py --count 100 --lanes 16` 30/100, 30/30; `exe_dxbc.py` 10/10/10; `cs_gate.py` 42/42; `gpu_gate.py` 42/42.
+  The first census of this change compiled only 213 of the 322: `render()` assigned `v0 = vid` without declaring v0
+  when nothing reads v0; it now assigns it only when v0 is declared.
+- **Negative controls** (scratch copy; `tests/test_vs_fetch.py` plus every fourth of the 788 records): a slot for an
+  unread register -> 3 tests fail, 3 records not equivalent; fetch base v0 -> tests fail, no record lifts; instance id
+  from v2 in the evaluator -> 2 tests fail; return-address check off -> the refusal test fails.
+- **GPU gate.** `gpu/parity_run.py` now lifts with `lift.record_signature`. Its PS oracle feeds the position of pixel
+  (0, 0) of the full-screen triangle (0.5, 0.5, 0.0) and a back face (that triangle winds counter-clockwise on screen);
+  the device has not run it yet. VS records with fetched attributes or an instance id are refused there
+  (`parity_vertex_inputs`): the harness draws without an input layout.

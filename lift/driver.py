@@ -31,8 +31,9 @@ def record_signature(dxbc_bytes, stage, fssm):
 def render_record(dxbc_bytes, stage="vs", bindings=None):
     import rpf9_shaders
     stage_id, stages = rpf9_shaders.dxil_stages(dxbc_bytes)
-    lifter, _ = lift_function(stages[0]["code"], (stage or rpf9_shaders.STAGE_ID.get(stage_id, "vs")).lower(),
-                              stage_signature(dxbc_bytes), bindings=bindings)
+    stage = (stage or rpf9_shaders.STAGE_ID.get(stage_id, "vs")).lower()
+    lifter, _ = lift_function(stages[0]["code"], stage, record_signature(dxbc_bytes, stage, stages[0]["fssm"]),
+                              bindings=bindings)
     return lifter.render()
 
 
