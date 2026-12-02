@@ -66,7 +66,7 @@ Expected numbers on current `main`, for a quick sanity check:
 | `exe_dxbc.py` | 10 containers, 10 compiles, 10 equivalent |
 | `parity_gate.py --stride 66` | 404/404 and 403/403 hardware stages identical, exit 0 |
 | `corpus_census.py` | 26,503 records, 26,698 stages, 44,407,042 instructions, 0 stages misaligned |
-| `blocker_census.py --jobs 4` | compiles 1,412/26,503, equivalent 1,403/1,403, 247 blocker classes, about 4 minutes |
+| `blocker_census.py --jobs 4` | compiles 1,416/26,503, equivalent 1,407/1,407, 245 blocker classes, about 4 minutes |
 | `cs_gate.py` | dxc+dxv valid 42/42, workgroup equivalent 42/42, 0 plan mismatches |
 | `binding_plan.py verify` | prints `matches ...: True`, exit 0 |
 | `gpu_gate.py` | 42/42 valid, 0 binding mismatches |

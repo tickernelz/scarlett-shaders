@@ -664,8 +664,9 @@ zeros).
   before a later block writes it is a loop-carried value; it is refused only if nothing writes it.
 - **Census.** A refused instruction is skipped, so its destination VGPRs count as written; otherwise each refusal
   produced a second, false `ps_input_uninitialized` for the next read.
-- **Measured** (`blocker_census.py`, full corpus): compiles 1,412 -> 1,412, lift clean 1,417 -> 1,417, equivalent
-  1,359/1,403 -> 1,403/1,403, PS 1,127/1,171 -> 1,171/1,171. No record lost compile; no other class lost unlocks. New
+- **Measured** (`blocker_census.py`, full corpus, on top of `e9e49d1`): compiles 1,416 -> 1,416, lift clean 1,421 ->
+  1,421, equivalent 1,363/1,407 -> 1,407/1,407, PS 1,127/1,171 -> 1,171/1,171. No record lost compile; no other class
+  lost unlocks. New
   refusal classes, all on records already blocked: `ps_input_pos_w_float` 1,963, `ps_input_uninitialized` 16,
   `ps_input_persp_center_0` 5, `ps_input_persp_center_1` 1. `measure.py --count 100` 24/100, 24/24;
   `exe_dxbc.py` 10/10/10; `cs_gate.py` 42/42 valid, 42/42 equivalent; `gpu_gate.py` 42/42, 0 binding mismatches.
