@@ -7,8 +7,8 @@ import lift
 
 from .ops import (Interp, bfe, bfe_i, bfi, bits, dot2c, dot4c, f16_round, f16_to_f32, f32, f32bits, flush_denormal_bits, flushed,
                   firstbithigh, firstbitlow, fma_float, funnelshift_r, hlsl_max, hlsl_min, i32,
-                  mul_i24, mul_u24, mulhi, mulhi_i, mulhi_i24, mulhi_u24, rcp, reversebits, rsq, sat,
-                  u32, unpack_i8)
+                  mul_i24, mul_u24, mulhi, mulhi_i, mulhi_i24, mulhi_u24, rcp, rcp_iflag, reversebits,
+                  rsq, sat, u32, unpack_i8)
 
 
 def spec_args(spec):
@@ -17,7 +17,8 @@ def spec_args(spec):
             and (i == 0 or not (spec[i - 1].isalnum() or spec[i - 1] == "_"))}
 
 
-PRELUDE_EVAL = {"mul_legacy", "mad_legacy", "_ldb", "mtb_sx", "mtb_uscale", "mtb_sscale", "f16_rne", "mbcnt_lo", "mbcnt_hi"}
+PRELUDE_EVAL = {"mul_legacy", "mad_legacy", "ftz_bits", "mul_legacy_bits", "rcp_iflag",
+                "_ldb", "mtb_sx", "mtb_uscale", "mtb_sscale", "f16_rne", "mbcnt_lo", "mbcnt_hi"}
 
 
 def prelude_functions():
@@ -60,7 +61,12 @@ def make_env():
         "isnan": lambda x: 1 if math.isnan(f32(x)) else 0,
         "mulhi": mulhi, "mulhi_i": mulhi_i, "mul_u24": mul_u24, "mul_i24": mul_i24, "mulhi_u24": mulhi_u24, "mulhi_i24": mulhi_i24,
         "bfe": bfe, "bfe_i": bfe_i, "bfi": bfi,
-        "med3": lambda a, b, c: f32bits(max(min(flushed(f32(a)), flushed(f32(b))), min(max(flushed(f32(a)), flushed(f32(b))), flushed(f32(c))))), "rcp": rcp, "rsqrt": rsq,
+        "med3": lambda a, b, c: f32bits(max(min(flushed(f32(a)), flushed(f32(b))), min(max(flushed(f32(a)), flushed(f32(b))), flushed(f32(c))))), "rcp": rcp, "rsqrt": rsq, "rcp_iflag": rcp_iflag,
+        "sdwa_src": lambda v, sel: sdwa_src(v, u32(sel)),
+        "sdwa_dst": lambda old, res, sel, unused: sdwa_dst(old, res, u32(sel), u32(unused)),
+        "mbcnt_lo": lambda mask, base, lane: u32(u32(base) + bin(u32(mask) & ((0xFFFFFFFF if u32(lane) >= 32 else ((1 << (u32(lane) & 31)) - 1)))).count("1")),
+        "mbcnt_hi": lambda mask, base, lane: u32(u32(base) + bin(u32(mask) & ((0 if u32(lane) < 32 else ((1 << (u32(lane) & 31)) - 1)))).count("1")),
+        "perm_b32": perm_b32,
         "_ld": lambda a: mem_word(int(a)),
         "mtb_norm": mtb_norm, "mtb_unorm": mtb_unorm, "mtb_snorm": mtb_snorm,
         "f16_rtz_pack": lambda a, b: f16_rtz_pack(f32(a), f32(b)),
@@ -387,8 +393,43 @@ def img_gather3(mem, base, w, h, z, s, t, c, k):
     return img_word3(mem, base, w, h, z, img_clamp(xi, w), img_clamp(yi, h), c)
 
 
+def sdwa_src(v, sel):
+    v = u32(v)
+    if sel == 6:
+        return v
+    if sel >= 4:
+        return (v >> ((sel - 4) * 16)) & 0xFFFF
+    return (v >> (sel * 8)) & 0xFF
+
+
+def sdwa_dst(old, res, sel, unused):
+    res = u32(res)
+    shift = 0 if sel == 6 else (((sel - 4) * 16) if sel >= 4 else (sel * 8))
+    mask = 0xFFFFFFFF if sel == 6 else (0xFFFF if sel >= 4 else 0xFF)
+    part = (res & mask) << shift
+    if unused == 2:
+        return u32((u32(old) & ~(mask << shift)) | part)
+    if unused == 1:
+        sign = 0 if sel == 6 else ((res >> (15 if sel >= 4 else 7)) & 1)
+        return u32(((~(mask << shift)) if sign else 0) | part)
+    return u32(part)
+
+
+def perm_byte(a, b, n):
+    byte = (u32(a) if (n & 7) < 4 else u32(b)) >> ((n & 3) * 8)
+    if n & 8:
+        return 0xFF if byte & 0x80 else 0
+    return byte & 0xFF
+
+
+def perm_b32(a, b, sel):
+    sel = u32(sel)
+    return u32(perm_byte(a, b, sel) | (perm_byte(a, b, sel >> 4) << 8) |
+               (perm_byte(a, b, sel >> 8) << 16) | (perm_byte(a, b, sel >> 12) << 24))
+
+
 def lane_regs(lane, key=None):
-    vid = lane if lane < len(EDGE) + 0 and lane < 8 else EDGE[lane - 8]
+    vid = lane
     if key is None:
         key = vid
     vgpr = {0: vid}
@@ -605,7 +646,8 @@ def exec_nodes(nodes, env, out):
                 return "continue"
             m = re.match(r"^uint (\w+) = (.*)$", text)
             if m:
-                eval_statement(env, (m.group(1), m.group(2)))
+                if not (re.fullmatch(r"v\d+", m.group(1)) and m.group(1) in env and m.group(2).strip() == "0u"):
+                    eval_statement(env, (m.group(1), m.group(2)))
                 steps = env.get("__steps", 0) + 1
                 if steps > STEP_CAP:
                     raise lift.Unsupported("hlsl_step_cap", 0)

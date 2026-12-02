@@ -56,10 +56,11 @@ Expected numbers on current `main`, for a quick sanity check:
 
 | Command | Expected |
 | --- | --- |
-| `vectors.py` | decoder 60/60, scc 10,752/10,752, per-op 4,411/4,411, programs, pair_ops, exec_ops and texture models all `fail=0` |
-| `python3 -m unittest discover -s tests` | 73 tests OK, 1 skipped (needs the runtime dump) |
+| `vectors.py` | decoder 63/63, scc 10,752/10,752, per-op 4,476/4,476, programs, pair_ops, exec, vop3/sendmsg and texture models all `fail=0` |
+| `python3 -m unittest discover -s tests` | 76 tests OK, 1 skipped (needs the runtime dump) |
 | `rpf9_shaders.py verify` | 26,503 records, 26,698 hardware stages, exit 0 |
-| `measure.py --count 100 --lanes 16` | compiles 30/100, equivalent 30/30, unsupported 70, 0 errors |
+| `measure.py --count 100 --lanes 16` | compiles 38/100, equivalent 38/38, unsupported 62, 0 errors |
+| `measure.py --count 100 --stage MS --lanes 16` | compiles 21/100, equivalent 21/21, unsupported 79, 0 errors |
 | `evidence/mtbuf-typed-fetch/mtbuf_sample.py <rpf> 100` | 178 typed loads in 78 records, 178 modelled, 0 refused |
 | `gpu/parity_run.py typed-compare` | 38 formats, hardware and emitted text, 0 mismatch both ways on the RX 6800 XT |
 | `evidence/mtbuf-typed-fetch/lift_compile.py <wd>` | 240/240 typed loads compile with dxc and pass dxv |

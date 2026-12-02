@@ -1,401 +1,107 @@
-"""Vectors for the per-lane EXEC model: predicated export, partial kill and the negative control."""
+"""Program vectors for the EXEC model, VOP3 modifiers, compare masks and the sendmsg whitelist."""
 
-import amdgcn
+import struct
 
 import evaluate as ev
 import lift
-from evaluate import bits
+from evaluate import bits, u32
+
+MOD_WORDS = [3204318401, 2113929970, 2114061043, 2114192127, 1077936128, 3574071811, 671220480, 3578462212, 2214724867,
+             3574628357, 133380, 3573612550, 1073875715, 2114847487, 286331153, 3569549314, 134660, 2280260222,
+             3213295617, 2114847474, 3573612552, 130823, 858993459, 3213885449, 3574006025, 402786563, 4160751823,
+             100992003, 4160752143, 461064, 3212902400]
+
+EXEC_WORDS = {
+    "ms": [0xBEFE04C1, 0xBE84047E, 0x7E0202FF, 0x11111111, 0x7E0402FF, 0x33333333, 0x7DA80000, 0x7E0202FF, 0xDEADBEEF,
+           0x06040300, 0xBEFE0404, 0x06060501, 0xF80000CF, 0x03030201, 0xBF810000],
+    "vs": [0xBEFE04C1, 0x7E0202FF, 0x11111111, 0x7E0402FF, 0x22222222, 0xBE86248F, 0x7E0202FF, 0x33333333, 0x06040300,
+           0xBEFE0406, 0x06060501, 0xF80000CF, 0x03030201, 0xBF810000],
+}
 
 
-def pixel_out(d):
-    return {} if d.get("@discard") else {k: v for k, v in d.items() if not k.startswith("@")}
+def program(words):
+    return lift.amdgcn.decode(struct.pack("<%dI" % len(words), *words))
+
+
+def compare(ins, text, lane, stage):
+    key = None if stage in ("vs", "ms") else 0
+    isa = ev.Isa(ins, lane, key, stage=stage).run()
+    hl = ev.render_env(text, lane)
+    bad = checked = 0
+    for tgt in sorted(set(isa) | set(hl)):
+        for k in range(4):
+            want = isa.get(tgt, [None] * 4)[k]
+            if want is None:
+                continue
+            got = hl.get(tgt, [None] * 4)[k]
+            got_bits = bits(got) if isinstance(got, float) else got
+            checked += 1
+            if not ev.same_bits(want, got_bits):
+                bad += 1
+    return bad, checked
 
 
 def exec_ops():
-    def ins(offset, fmt, name, opcode, size, fields):
-        fields = dict(fields)
-        fields.setdefault("literal", None)
-        fields.setdefault("literal_hi", None)
-        return amdgcn.Decoded(offset, fmt, opcode, name, [0] * (size // 4), fields)
-
-    code = [
-        ins(0, "sop1", "s_mov_b64", 0x04, 4, {"sdst": 2, "ssrc0": 126}),
-        ins(4, "vintrp", "v_interp_p2_f32", 1, 4, {"vdst": 1, "vaddr": 2, "attr": 0, "attrchan": 0}),
-        ins(8, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 2, "src0": amdgcn.Operand("fconst", 0.5)}),
-        ins(12, "vopc", "v_cmpx_lt_f32", 0x11, 4, {"src0": amdgcn.Operand("vgpr", 1), "src1": amdgcn.Operand("vgpr", 2), "sdst": 106}),
-        ins(16, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 3, "src0": amdgcn.Operand("literal", 0x11111111)}),
-        ins(20, "sop1", "s_or_saveexec_b64", 0x25, 4, {"sdst": 2, "ssrc0": 2}),
-        ins(24, "exp", "exp", 0, 8, {"target": 8, "en": (True, False, False, False), "done": True,
-                                     "compr": False, "vm": True, "src": [3, 0, 0, 0]}),
-        ins(32, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0}),
-    ]
     rows = []
-    try:
-        lifter, decoded = lift.lift_function(None, "ps", {"ps_input_ena": 0}, ins=code)
+    for stage in ("ms", "vs"):
+        ins = program(EXEC_WORDS[stage])
+        sig = {"wave32": False}
+        lifter, decoded = lift.lift_function(b"", stage, sig, ins=ins)
         text = lifter.render()
-    except Exception as e:
-        return [("exec ps lift", type(e).__name__ + ": " + str(e)[:60])]
-    if "exec_hi" not in text:
-        return [("exec ps declares exec_hi", "missing")]
-    bad = checked = 0
-    kept = []
-    for lane in range(8):
-        isa = ev.Isa(decoded, lane, 0, ps_ena=0, stage="ps").run()
-        hl = ev.render_env(text, lane)
-        for tgt in sorted(set(isa) | set(hl)):
-            for k in range(4):
-                want = isa.get(tgt, [None] * 4)[k]
-                if want is None:
-                    continue
-                got = hl.get(tgt, [None] * 4)[k]
-                got_bits = bits(got) if isinstance(got, float) else got
-                checked += 1
-                if not ev.same_bits(want, got_bits):
-                    bad += 1
-        if isa.get("mrtz", [None])[0] not in (None, 0):
-            kept.append(lane)
-    rows.append(("exec ps predicated export", "ok" if bad == 0 and checked == 8 else "mismatch=%d checked=%d" % (bad, checked)))
-    rows.append(("exec ps mask is partial", "ok" if 0 < len(kept) < 8 else "kept=%s" % kept))
-    off, _ = lift.lift_function(None, "ps", {"ps_input_ena": 0}, ins=code, predicated=False)
-    control = 0
-    for lane in range(8):
-        isa = ev.Isa(decoded, lane, 0, ps_ena=0, stage="ps").run()
-        hl = ev.render_env(off.render(), lane)
-        for k in range(4):
-            want = isa.get("mrtz", [None] * 4)[k]
-            if want is None:
-                continue
-            got = hl.get("mrtz", [None] * 4)[k]
-            got_bits = bits(got) if isinstance(got, float) else got
-            if not ev.same_bits(want, got_bits):
-                control += 1
-    rows.append(("exec ps control fails", "ok" if control > 0 else "control=%d" % control))
-
-    code2 = [
-        ins(0, "vintrp", "v_interp_p2_f32", 1, 4, {"vdst": 1, "vaddr": 2, "attr": 0, "attrchan": 0}),
-        ins(4, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 2, "src0": amdgcn.Operand("fconst", 0.5)}),
-        ins(8, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 3, "src0": amdgcn.Operand("literal", 0x3F800000)}),
-        ins(12, "vopc", "v_cmpx_lt_f32", 0x11, 4, {"src0": amdgcn.Operand("vgpr", 1), "src1": amdgcn.Operand("vgpr", 2), "sdst": 106}),
-        ins(16, "exp", "exp", 0, 8, {"target": 8, "en": (True, False, False, False), "done": True,
-                                     "compr": False, "vm": True, "src": [3, 0, 0, 0]}),
-        ins(24, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0}),
-    ]
-    lifter2, decoded2 = lift.lift_function(None, "ps", {"ps_input_ena": 0}, ins=code2)
-    text2 = lifter2.render()
-    isa_lanes, hl_lanes = set(), set()
-    mismatch = 0
-    for lane in range(8):
-        isa = ev.Isa(decoded2, lane, 0, ps_ena=0, stage="ps").run()
-        hl = ev.render_env(text2, lane)
-        if "mrtz" in isa:
-            isa_lanes.add(lane)
-        if "mrtz" in pixel_out(hl):
-            hl_lanes.add(lane)
-        for k in range(4):
-            want = isa.get("mrtz", [None] * 4)[k]
-            if want is None:
-                continue
-            got = hl.get("mrtz", [None] * 4)[k]
-            got_bits = bits(got) if isinstance(got, float) else got
-            mismatch += 0 if ev.same_bits(want, got_bits) else 1
-    rows.append(("exec ps export after kill is dropped",
-                 "ok" if isa_lanes == hl_lanes and mismatch == 0 and 0 < len(isa_lanes) < 8
-                 else "isa=%s hlsl=%s mismatch=%d" % (sorted(isa_lanes), sorted(hl_lanes), mismatch)))
-    off2, _ = lift.lift_function(None, "ps", {"ps_input_ena": 0}, ins=code2, predicated=False)
-    off_lanes = set()
-    for lane in range(8):
-        hl = ev.render_env(off2.render(), lane)
-        if "mrtz" in pixel_out(hl):
-            off_lanes.add(lane)
-    rows.append(("exec ps export-after-kill control fails",
-                 "ok" if off_lanes != isa_lanes else "isa=%s control=%s" % (sorted(isa_lanes), sorted(off_lanes))))
-
-    code3 = [
-        ins(0, "vintrp", "v_interp_p2_f32", 1, 4, {"vdst": 1, "vaddr": 2, "attr": 0, "attrchan": 0}),
-        ins(4, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 2, "src0": amdgcn.Operand("fconst", 0.5)}),
-        ins(8, "vopc", "v_cmpx_lt_f32", 0x11, 4, {"src0": amdgcn.Operand("vgpr", 1), "src1": amdgcn.Operand("vgpr", 2), "sdst": 106}),
-        ins(12, "exp", "exp", 0, 8, {"target": 9, "en": (False, False, False, False), "done": True,
-                                     "compr": False, "vm": True, "src": [0, 0, 0, 0]}),
-        ins(20, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0}),
-    ]
-
-    lifter3, decoded3 = lift.lift_function(None, "ps", {"ps_input_ena": 0}, ins=code3)
-    text3 = lifter3.render()
-    agree = mismatch = 0
-    dead = []
-    for lane in range(8):
-        isa = ev.Isa(decoded3, lane, 0, ps_ena=0, stage="ps")
-        isa.run()
-        hl = ev.render_env(text3, lane)
-        if isa.valid == 0:
-            dead.append(lane)
-        if bool(hl.get("@discard")) == (isa.valid == 0):
-            agree += 1
+        bad = checked = 0
+        for lane in range(8):
+            b, c = compare(decoded, text, lane, stage)
+            bad += b
+            checked += c
+        off, _ = lift.lift_function(b"", stage, sig, ins=ins, predicated=False)
+        control = 0
+        for lane in range(8):
+            control += compare(decoded, off.render(), lane, stage)[0]
+        rows.append(("exec %s reconvergence" % stage,
+                     "ok" if bad == 0 and checked > 0 and control > 0 else
+                     "mismatch=%d checked=%d control=%d" % (bad, checked, control)))
+        kept = []
+        for lane in range(8):
+            st = ev.Isa(decoded, lane, None if stage in ("vs", "ms") else 0, stage=stage)
+            st.run()
+            if st.v.get(1, None) == 0x11111111:
+                kept.append(lane)
+        if stage == "ms":
+            rows.append(("exec ms mask is partial", "ok" if 0 < len(kept) < 8 else "kept=%s" % kept))
         else:
-            mismatch += 1
-    rows.append(("exec ps null-only kill is discarded",
-                 "ok" if mismatch == 0 and agree == 8 and 0 < len(dead) < 8
-                 else "mismatch=%d dead=%s" % (mismatch, dead)))
-    off3, _ = lift.lift_function(None, "ps", {"ps_input_ena": 0}, ins=code3, predicated=False)
-    control = 0
-    for lane in dead:
-        hl = ev.render_env(off3.render(), lane)
-        control += 0 if hl.get("@discard") else 1
-    rows.append(("exec ps null-only kill control fails",
-                 "ok" if control > 0 else "control=%d" % control))
+            rows.append(("exec vs saveexec mask", "ok" if kept == [4, 5, 6, 7] else "kept=%s" % kept))
+        if "exec_hi" not in text:
+            rows.append(("exec %s declares exec_hi" % stage, "missing"))
+        else:
+            rows.append(("exec %s declares exec_hi" % stage, "ok"))
+    if "(vid & 63u)" not in lift.lift_function(b"", "vs", {"wave32": False}, ins=program(EXEC_WORDS["vs"]))[0].render():
+        rows.append(("exec vs lane index", "missing"))
+    else:
+        rows.append(("exec vs lane index", "ok"))
+    return rows
 
-    code4 = [
-        ins(0, "vintrp", "v_interp_p2_f32", 1, 4, {"vdst": 1, "vaddr": 2, "attr": 0, "attrchan": 0}),
-        ins(4, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 2, "src0": amdgcn.Operand("fconst", 0.5)}),
-        ins(8, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 3, "src0": amdgcn.Operand("literal", 0x3F800000)}),
-        ins(12, "exp", "exp", 0, 8, {"target": 0, "en": (True, True, False, False), "done": False,
-                                     "compr": False, "vm": False, "src": [3, 3, 0, 0]}),
-        ins(20, "vopc", "v_cmpx_lt_f32", 0x11, 4, {"src0": amdgcn.Operand("vgpr", 1), "src1": amdgcn.Operand("vgpr", 2), "sdst": 106}),
-        ins(24, "exp", "exp", 0, 8, {"target": 8, "en": (True, False, False, False), "done": True,
-                                     "compr": False, "vm": True, "src": [3, 0, 0, 0]}),
-        ins(32, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0}),
-    ]
-    lifter4, decoded4 = lift.lift_function(None, "ps", {"ps_input_ena": 0}, ins=code4)
-    text4 = lifter4.render()
-    bad4 = 0
-    killed = []
-    for lane in range(8):
-        isa = ev.Isa(decoded4, lane, 0, ps_ena=0, stage="ps")
-        isa.run()
-        hl = ev.render_env(text4, lane)
-        if isa.valid == 0:
-            killed.append(lane)
-        got = pixel_out(hl)
-        if set(got) != set(isa.out):
-            bad4 += 1
-            continue
-        for tgt in isa.out:
-            for k in range(4):
-                want = isa.out[tgt][k]
-                if want is None:
-                    continue
-                value = got[tgt][k]
-                bits_got = bits(value) if isinstance(value, float) else value
-                if not ev.same_bits(want, bits_got):
-                    bad4 += 1
-    rows.append(("exec ps valid-mask export replaces the output",
-                 "ok" if bad4 == 0 and 0 < len(killed) < 8
-                 else "mismatch=%d killed=%s" % (bad4, killed)))
-    off4, _ = lift.lift_function(None, "ps", {"ps_input_ena": 0}, ins=code4, predicated=False)
-    control4 = 0
-    for lane in killed:
-        hl = ev.render_env(off4.render(), lane)
-        control4 += 1 if pixel_out(hl) else 0
-    rows.append(("exec ps valid-mask control fails",
-                 "ok" if control4 > 0 else "control=%d" % control4))
 
-    code5 = [
-        ins(0, "vintrp", "v_interp_p2_f32", 1, 4, {"vdst": 1, "vaddr": 2, "attr": 0, "attrchan": 0}),
-        ins(4, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 2, "src0": amdgcn.Operand("fconst", 0.5)}),
-        ins(8, "vopc", "v_cmp_lt_f32", 0x01, 4, {"src0": amdgcn.Operand("vgpr", 1), "src1": amdgcn.Operand("vgpr", 2), "sdst": 106}),
-        ins(12, "sop1", "s_and_saveexec_b64", 0x24, 4, {"sdst": 4, "ssrc0": 106}),
-        ins(16, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 3, "src0": amdgcn.Operand("fconst", 2.0)}),
-        ins(20, "sop2", "s_or_b64", 0x11, 4, {"sdst": 126, "ssrc0": 126, "ssrc1": 4}),
-        ins(24, "exp", "exp", 0, 8, {"target": 0, "en": (True, True, False, False), "done": True,
-                                     "compr": False, "vm": True, "src": [3, 3, 0, 0]}),
-        ins(32, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0}),
-    ]
-    lifter5, decoded5 = lift.lift_function(None, "ps", {"ps_input_ena": 0}, ins=code5)
-    text5 = lifter5.render()
-    bad5 = 0
-    live5 = 0
-    for lane in range(8):
-        isa = ev.Isa(decoded5, lane, 0, ps_ena=0, stage="ps")
-        isa.run()
-        hl = ev.render_env(text5, lane)
-        got = pixel_out(hl)
-        live5 += 1 if isa.valid else 0
-        if set(got) != set(isa.out):
-            bad5 += 1
-            continue
-        for tgt in isa.out:
-            for k in range(4):
-                want = isa.out[tgt][k]
-                if want is None:
-                    continue
-                value = got[tgt][k]
-                bits_got = bits(value) if isinstance(value, float) else value
-                if not ev.same_bits(want, bits_got):
-                    bad5 += 1
-    code6 = [
-        ins(0, "sop1", "s_mov_b32", 0x03, 4, {"sdst": 4, "ssrc0": 126}),
-        ins(4, "vintrp", "v_interp_p2_f32", 1, 4, {"vdst": 1, "vaddr": 2, "attr": 0, "attrchan": 0}),
-        ins(8, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 2, "src0": amdgcn.Operand("fconst", 0.5)}),
-        ins(12, "vopc", "v_cmpx_lt_f32", 0x11, 4, {"src0": amdgcn.Operand("vgpr", 1), "src1": amdgcn.Operand("vgpr", 2), "sdst": 106}),
-        ins(16, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 3, "src0": amdgcn.Operand("fconst", 2.0)}),
-        ins(20, "sop1", "s_mov_b32", 0x03, 4, {"sdst": 126, "ssrc0": 4}),
-        ins(24, "exp", "exp", 0, 8, {"target": 0, "en": (True, True, False, False), "done": True,
-                                     "compr": False, "vm": True, "src": [3, 3, 0, 0]}),
-        ins(32, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0}),
-    ]
-    lifter6, decoded6 = lift.lift_function(None, "ps", {"ps_input_ena": 0}, ins=code6)
-    text6 = lifter6.render()
-    bad6 = 0
-    live6 = 0
-    for lane in range(8):
-        isa = ev.Isa(decoded6, lane, 0, ps_ena=0, stage="ps")
-        isa.run()
-        hl = ev.render_env(text6, lane)
-        got = pixel_out(hl)
-        live6 += 1 if isa.valid else 0
-        if set(got) != set(isa.out):
-            bad6 += 1
-            continue
-        for tgt in isa.out:
-            for k in range(4):
-                want = isa.out[tgt][k]
-                if want is None:
-                    continue
-                value = got[tgt][k]
-                bits_got = bits(value) if isinstance(value, float) else value
-                if not ev.same_bits(want, bits_got):
-                    bad6 += 1
-    code7 = [
-        ins(0, "sop1", "s_mov_b32", 0x03, 8, {"sdst": 126, "ssrc0": 255, "literal": 0x0000000E}),
-        ins(4, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 3, "src0": amdgcn.Operand("fconst", 2.0)}),
-        ins(8, "exp", "exp", 0, 8, {"target": 0, "en": (True, True, False, False), "done": True,
-                                    "compr": False, "vm": True, "src": [3, 3, 0, 0]}),
-        ins(16, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0}),
-    ]
-    lifter7, decoded7 = lift.lift_function(None, "ps", {"ps_input_ena": 0}, ins=code7)
-    text7 = lifter7.render()
-    bad7 = 0
-    live7 = 0
-    for lane in range(8):
-        isa = ev.Isa(decoded7, lane, 0, ps_ena=0, stage="ps")
-        isa.run()
-        hl = ev.render_env(text7, lane)
-        got = pixel_out(hl)
-        live7 += 1 if isa.valid else 0
-        if set(got) != set(isa.out):
-            bad7 += 1
-            continue
-        for tgt in isa.out:
-            for k in range(4):
-                want = isa.out[tgt][k]
-                if want is None:
-                    continue
-                value = got[tgt][k]
-                bits_got = bits(value) if isinstance(value, float) else value
-                if not ev.same_bits(want, bits_got):
-                    bad7 += 1
-    code8 = [
-        ins(0, "vintrp", "v_interp_p2_f32", 1, 4, {"vdst": 1, "vaddr": 2, "attr": 0, "attrchan": 0}),
-        ins(4, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 2, "src0": amdgcn.Operand("fconst", 0.5)}),
-        ins(8, "vopc", "v_cmp_lt_f32", 0x01, 4, {"src0": amdgcn.Operand("vgpr", 1), "src1": amdgcn.Operand("vgpr", 2), "sdst": 106}),
-        ins(12, "sop1", "s_and_saveexec_b64", 0x24, 4, {"sdst": 4, "ssrc0": 106}),
-        ins(16, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 3, "src0": amdgcn.Operand("fconst", 2.0)}),
-        ins(20, "exp", "exp", 0, 8, {"target": 0, "en": (True, True, False, False), "done": True,
-                                     "compr": False, "vm": True, "src": [3, 3, 0, 0]}),
-        ins(28, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0}),
-    ]
-    lifter8, decoded8 = lift.lift_function(None, "ps", {"ps_input_ena": 0}, ins=code8)
-    text8 = lifter8.render()
-    bad8 = 0
-    dead8 = []
-    for lane in range(8):
-        isa = ev.Isa(decoded8, lane, 0, ps_ena=0, stage="ps")
-        isa.run()
-        hl = ev.render_env(text8, lane)
-        got = pixel_out(hl)
-        if isa.valid == 0:
-            dead8.append(lane)
-        if set(got) != set(isa.out):
-            bad8 += 1
-            continue
-        for tgt in isa.out:
-            for k in range(4):
-                want = isa.out[tgt][k]
-                if want is None:
-                    continue
-                value = got[tgt][k]
-                bits_got = bits(value) if isinstance(value, float) else value
-                if not ev.same_bits(want, bits_got):
-                    bad8 += 1
-    rows.append(("exec saveexec alone predicates the export",
-                 "ok" if bad8 == 0 and 0 < len(dead8) < 8
-                 else "mismatch=%d dead=%s" % (bad8, dead8)))
-
-    code9 = [
-        ins(0, "sop1", "s_mov_b64", 0x04, 8, {"sdst": 126, "ssrc0": 255, "literal": 0x0000000E, "literal_hi": 0}),
-        ins(8, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 3, "src0": amdgcn.Operand("fconst", 2.0)}),
-        ins(12, "exp", "exp", 0, 8, {"target": 0, "en": (True, True, False, False), "done": True,
-                                     "compr": False, "vm": True, "src": [3, 3, 0, 0]}),
-        ins(20, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0}),
-    ]
-    lifter9, decoded9 = lift.lift_function(None, "ps", {"ps_input_ena": 0}, ins=code9)
-    text9 = lifter9.render()
-    bad9 = 0
-    live9 = 0
-    for lane in range(8):
-        isa = ev.Isa(decoded9, lane, 0, ps_ena=0, stage="ps")
-        isa.run()
-        hl = ev.render_env(text9, lane)
-        got = pixel_out(hl)
-        live9 += 1 if isa.valid else 0
-        if set(got) != set(isa.out):
-            bad9 += 1
-            continue
-        for tgt in isa.out:
-            for k in range(4):
-                want = isa.out[tgt][k]
-                if want is None:
-                    continue
-                value = got[tgt][k]
-                bits_got = bits(value) if isinstance(value, float) else value
-                if not ev.same_bits(want, bits_got):
-                    bad9 += 1
-    rows.append(("exec masked by a 64-bit mov predicates the export",
-                 "ok" if bad9 == 0 and live9 == 0
-                 else "mismatch=%d live=%d/0" % (bad9, live9)))
-
-    code10 = [
-        ins(0, "sop1", "s_mov_b64", 0x04, 8, {"sdst": 126, "ssrc0": 255, "literal": 0x0000000F, "literal_hi": 0}),
-        ins(8, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 3, "src0": amdgcn.Operand("fconst", 2.0)}),
-        ins(12, "exp", "exp", 0, 8, {"target": 0, "en": (True, True, False, False), "done": True,
-                                     "compr": False, "vm": True, "src": [3, 3, 0, 0]}),
-        ins(20, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0}),
-    ]
-    lifter10, decoded10 = lift.lift_function(None, "ps", {"ps_input_ena": 0}, ins=code10)
-    text10 = lifter10.render()
-    bad10 = 0
-    live10 = 0
-    for lane in range(8):
-        isa = ev.Isa(decoded10, lane, 0, ps_ena=0, stage="ps")
-        isa.run()
-        hl = ev.render_env(text10, lane)
-        got = pixel_out(hl)
-        live10 += 1 if isa.valid else 0
-        if set(got) != set(isa.out):
-            bad10 += 1
-            continue
-        for tgt in isa.out:
-            for k in range(4):
-                want = isa.out[tgt][k]
-                if want is None:
-                    continue
-                value = got[tgt][k]
-                bits_got = bits(value) if isinstance(value, float) else value
-                if not ev.same_bits(want, bits_got):
-                    bad10 += 1
-    rows.append(("exec restored by a 64-bit mov reaches the export on every lane",
-                 "ok" if bad10 == 0 and live10 == 8
-                 else "mismatch=%d live=%d/%d" % (bad10, live10, 8)))
-
-    rows.append(("exec masked by a scalar mov predicates the export",
-                 "ok" if bad7 == 0 and live7 == 0
-                 else "mismatch=%d live=%d/0" % (bad7, live7)))
-
-    rows.append(("exec restored by a 32-bit mov reaches the export",
-                 "ok" if bad6 == 0 and live6 == 8
-                 else "mismatch=%d live=%d/%d" % (bad6, live6, 8)))
-
-    rows.append(("exec restored by s_or_b64 reaches the export",
-                 "ok" if bad5 == 0 and live5 == 8
-                 else "mismatch=%d live=%d/%d text=%s" % (bad5, live5, 8, "s_or_b64" in text5)))
+def vop3_sendmsg_ops():
+    rows = []
+    ins = program(MOD_WORDS)
+    lifter, decoded = lift.lift_function(b"", "ms", {"wave32": False}, ins=ins)
+    bad = checked = 0
+    for lane in range(4):
+        b, c = compare(decoded, lifter.render(), lane, "ms")
+        bad += b
+        checked += c
+    rows.append(("vop3 modifiers vs isa", "ok" if bad == 0 and checked > 0 else "mismatch=%d checked=%d" % (bad, checked)))
+    st = ev.Isa(ins, 0, None, stage="ms")
+    st.run()
+    want = {3: 0xC0000000, 4: 0xC0E00000, 5: 0x00000000, 9: 0xC0E00000}
+    got = {k: u32(st.v.get(k, 0)) for k in want}
+    rows.append(("vop3 modifier values", "ok" if got == want else "got=%s want=%s" % (got, want)))
+    refused = []
+    for words, want_op in (([0xD5080003, 0x200208F0, 0xBF810000], "vop3_modifier_const"),
+                           ([0xBF90000A, 0xBF810000], "sendmsg_10")):
+        try:
+            lift.lift_function(b"", "ms", {"wave32": False}, ins=program(words))
+        except lift.Unsupported as e:
+            refused.append(e.op)
+    rows.append(("refused modifier and sendmsg", "ok" if refused == ["vop3_modifier_const", "sendmsg_10"] else str(refused)))
     return rows

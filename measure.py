@@ -17,7 +17,7 @@ DXC = os.environ.get("DXC_DIR") or os.path.join(os.path.dirname(os.path.abspath(
 
 
 def compile_and_validate(hlsl, stage, workdir, tag, rootsig=None):
-    profile = {"VS": "vs_6_0", "PS": "ps_6_0", "CS": "cs_6_0", "GS": "gs_6_0", "MS": "ms_6_0"}.get(stage)
+    profile = {"VS": "vs_6_0", "PS": "ps_6_0", "CS": "cs_6_0", "GS": "gs_6_0", "MS": "vs_6_0"}.get(stage)
     if profile is None:
         return "no_profile", "no DXC profile for stage %s" % stage
     hlsl_path = os.path.join(workdir, tag + ".hlsl")

@@ -204,6 +204,13 @@ def rcp(x):
     return flush_denormal_bits(f32bits(1.0 / v))
 
 
+def rcp_iflag(x):
+    b = u32(x)
+    if (b & 0x7F800000) == 0:
+        b &= 0x80000000
+    return rcp(b)
+
+
 def rsq(x):
     v = f32(flush_denormal_bits(u32(x)))
     if math.isnan(v):
