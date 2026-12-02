@@ -636,6 +636,8 @@ def texture_ops():
         ("image_sample_lz", coords(0) + [tex(8, "image_sample_lz", 39, 4, 2, 0xF), exp_mrt(16, [4, 5, 6, 7]), end(24)]),
         ("image_sample_l", coords(0) + [tex(8, "image_sample_l", 36, 4, 2, 0xF), exp_mrt(16, [4, 5, 6, 7]), end(24)]),
         ("image_sample_b", coords(0) + [tex(8, "image_sample_b", 37, 4, 2, 0xF), exp_mrt(16, [4, 5, 6, 7]), end(24)]),
+        ("image_sample_c_lz", coords(0) + [tex(8, "image_sample_c_lz", 47, 4, 2, 0xF), exp_mrt(16, [4, 5, 6, 7]), end(24)]),
+        ("image_sample_d", coords(0) + [tex(8, "image_sample_d", 34, 4, 2, 0xF), exp_mrt(16, [4, 5, 6, 7]), end(24)]),
         ("image_gather4_lz", coords(0) + [tex(8, "image_gather4_lz", 71, 4, 2, 0x2), exp_mrt(16, [4, 5, 6, 7]), end(24)]),
         ("image_sample_lz_a16", [ins(0, "vop1", "v_mov_b32", 1, 4, {"vdst": 2, "src0": amdgcn.Operand("sgpr", 4)}),
                                  tex(4, "image_sample_lz", 39, 4, 2, 0xF, a16=True), exp_mrt(12, [4, 5, 6, 7]), end(20)]),
