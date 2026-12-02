@@ -70,9 +70,7 @@ def gs_source(outs):
     stores = []
     for n, (tgt, sem) in enumerate(outs):
         fields.append("float4 f%d : %s;" % (n, sem))
-        for k in range(4):
-            stores.append("    g_out.Store(base + i * %du + %du, asuint(input[i].f%d.%s));"
-                          % (stride, n * 16 + k * 4, n, "xyzw"[k]))
+        stores.append("    g_out.Store4(base + i * %du + %du, asuint(input[i].f%d));" % (stride, n * 16, n))
     return ("RWByteAddressBuffer g_out : register(u0);\n"
             "struct GSIn { %s };\n"
             "struct GSOut { float4 p : TEXCOORD0; };\n"
@@ -81,6 +79,7 @@ def gs_source(outs):
             "  uint base = prim * %du;\n"
             "  [unroll] for (uint i = 0u; i < 3u; i++) {\n"
             "%s\n"
+            "    GSOut o; o.p = float4(0.0, 0.0, 0.0, 1.0); s.Append(o);\n"
             "  }\n"
             "}\n") % (" ".join(fields), 3 * stride, "\n".join(stores))
 
@@ -218,7 +217,7 @@ def prepare(args):
         f.write(struct.pack("<%dI" % words, *[evaluate.mem_word(4 * k) for k in range(words)]))
     with open(os.path.join(args.dir, "run.json"), "w") as f:
         json.dump({"denorm": args.denorm, "stage": args.stage, "count": args.count,
-                   "vertices": args.vertices}, indent=1)
+                   "vertices": args.vertices}, f, indent=1)
     counts = {}
     for r in rows:
         counts[r["status"]] = counts.get(r["status"], 0) + 1
@@ -314,10 +313,8 @@ def compare(args):
                         if want[k] is None:
                             continue
                         got = words[base + n * 4 + k]
-                        if args.nudge:
-                            got = vectors.ulp_from_key(vectors.ulp_key(got) + args.nudge)
                         budget = args.force_budget or (tgt_tol[k] if tgt_tol else 0)
-                        delta = vectors.ulp_distance(got, want[k])
+                        delta = 0 if same_word(got, want[k], 0) else 0xFFFFFFFF
                         checked += 1
                         if budget:
                             tolerated += 1
