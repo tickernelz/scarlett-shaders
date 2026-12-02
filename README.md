@@ -33,6 +33,9 @@ The repository ships code and measured evidence, not game data. `shaders.rpf`, t
 | `gpu_gate.py` | lifts the compute shaders with plan bindings and checks the root signature contract |
 | `parity_gate.py` | decodes a strided sample and compares names and operands against `llvm-mc` |
 | `corpus_census.py` | decode-only census of every hardware stage in the archive |
+| `blocker_census.py` | lifts every record, lists every refusal (not only the first), compiles the clean ones; writes `docs/coverage.md` |
+| `census_report.py` | blocker classes, unlock counts, greedy burn-down and the coverage page |
+| `tools/census-refresh.sh` | reruns the census when `main` moves and pushes it to the `coverage` branch |
 | `DESIGN.md` | the model and every measured number, section by section |
 
 ## `02 / status`
@@ -59,6 +62,7 @@ Expected numbers on current `main`, for a quick sanity check:
 | `exe_dxbc.py` | 10 containers, 10 compiles, 10 equivalent |
 | `parity_gate.py --stride 66` | 404/404 and 403/403 hardware stages identical, exit 0 |
 | `corpus_census.py` | 26,503 records, 26,698 stages, 44,407,042 instructions, 0 stages misaligned |
+| `blocker_census.py --jobs 4` | compiles 1,412/26,503, equivalent 1,359/1,403, 243 blocker classes, about 4 minutes |
 | `cs_gate.py` | dxc+dxv valid 42/42, workgroup equivalent 42/42, 0 plan mismatches |
 | `binding_plan.py verify` | prints `matches ...: True`, exit 0 |
 | `gpu_gate.py` | 42/42 valid, 0 binding mismatches |
@@ -94,7 +98,10 @@ python3 measure.py "$RPF_PATH" --count 100 --lanes 16 --workdir out/m --out out/
 python3 exe_dxbc.py /path/to/title.exe --workdir out/x --out out/x.json --lanes 16
 python3 parity_gate.py "$RPF_PATH" --stride 66
 python3 corpus_census.py "$RPF_PATH" --out out/census.json
+python3 blocker_census.py "$RPF_PATH" --jobs 4
 ```
+
+`blocker_census.py` writes [`docs/coverage.md`](docs/coverage.md) for the commit it ran on. `tools/census-refresh.sh` keeps a newer page: run from a timer with `CENSUS_REPO` (a clone used only by the job), `RPF_PATH` and `DXC_DIR`, it measures `origin/main` once per commit and pushes `coverage.md`, `coverage.json` and the burn-down history to the `coverage` branch. `CENSUS_RUNNER` prefixes the command (a job queue or `timeout`); `CENSUS_ARGS` adds census flags such as `--stride 200`.
 
 With game data and the runtime compute dump:
 
