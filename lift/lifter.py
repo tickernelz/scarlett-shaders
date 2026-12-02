@@ -12,6 +12,7 @@ from .lane import LaneOps
 from .image import ImageOps
 from .render import RenderOps
 from .vertex import VertexOps
+from .linkage import LinkageOps
 
 
 def mtb_field_expr(addr, bit, n):
@@ -58,7 +59,7 @@ def mtb_pad_expr(k, numfmt):
     return "1u" if numfmt in ("UINT", "SINT") else "0x3F800000u"
 
 
-class Lifter(LaneOps, ImageOps, RenderOps, VertexOps):
+class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
     def __init__(self, stage, sig=None, bindings=None):
         self.stage = stage
         self.gpu = bindings
