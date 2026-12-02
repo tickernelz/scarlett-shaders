@@ -8,6 +8,8 @@ uint _ld(uint a) { return g_mem.Load(a); }
 """
 PRELUDE_MATH = """uint _mix(uint x) { x = (x ^ (x >> 16)) * 0x7FEB352Du; x = (x ^ (x >> 15)) * 0x846CA68Bu; return x ^ (x >> 16); }
 uint _rc(uint v, uint k) { return _mix(v * 0xC2B2AE35u + k * 0x27D4EB2Fu); }
+uint mbcnt_lo(uint mask, uint base, uint lane) { uint m = (lane >= 32u) ? 0xFFFFFFFFu : ((1u << (lane & 31u)) - 1u); return base + countbits(mask & m); }
+uint mbcnt_hi(uint mask, uint base, uint lane) { uint m = (lane < 32u) ? 0u : ((1u << (lane & 31u)) - 1u); return base + countbits(mask & m); }
 uint f16_rtz(float x) { uint b = asuint(x); uint s = (b >> 16) & 0x8000u; uint e = (b >> 23) & 0xFFu; uint m = b & 0x7FFFFFu;
     if (e == 0xFFu) { return s | 0x7C00u | (m != 0u ? 0x200u : 0u); }
     int x16 = int(e) - 112;

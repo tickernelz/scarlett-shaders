@@ -272,6 +272,13 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
             return i.fields.get("sdst") in (126, 127)
         return False
 
+    def mbcnt(self, ins):
+        f = ins.fields
+        fn = "mbcnt_lo" if ins.name.endswith("_lo_u32_b32") else "mbcnt_hi"
+        if self.stage != "cs" and self.key != "vid":
+            raise Unsupported("mbcnt_lane_unknown", ins.offset)
+        self.vw(f["vdst"], "%s(%s, %s, %s)" % (fn, self.operand(f["src0"]), self.operand(f["src1"]), self.lane_expr()))
+
     @staticmethod
     def subst(template, values):
         out = []
@@ -602,6 +609,10 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
         if ins.format == "vop1":
             if name == "v_nop":
                 return
+            if name == "v_readfirstlane_b32":
+                dst = "m0" if f["sdst"] == 124 else self.s_dst(f["sdst"])
+                self.body.append("    %s = %s;" % (dst, self.operand(f["src0"])))
+                return
             if "vdst" not in f:
                 raise Unsupported(name, ins.offset)
             self.emit(f["vdst"], self.template(ALU1, name), {"a": self.operand(f["src0"])})
@@ -616,6 +627,9 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
                 raise Unsupported("vop3_modifier", ins.offset, "clamp=%s omod=%s neg=%s abs=%s op_sel=%s" % (f["clamp"], f["omod"], f["neg"], f["abs"], f["op_sel"]))
             if name in ("v_interp_p1ll_f16", "v_interp_p2_f16"):
                 self.interp16(ins)
+                return
+            if name in ("v_mbcnt_lo_u32_b32", "v_mbcnt_hi_u32_b32"):
+                self.mbcnt(ins)
                 return
             if name == "v_cndmask_b32":
                 self.emit(f["vdst"], ("((c & 1u) != 0u) ? b : a", U), {"a": self.operand(f["src0"]), "b": self.operand(f["src1"]), "c": self.operand(f["src2"])})
