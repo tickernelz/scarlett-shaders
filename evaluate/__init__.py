@@ -14,7 +14,7 @@ from .harness import (EDGE, INTERP_SEED, Lds, Mem, PRELUDE_EVAL, STEP_CAP, cond_
                       parse_block,
                       prelude_functions, ps_system_values, render_env, run_hlsl_cs, spec_args, tid_of,
                       vs_fetch_writes)
-from .isa import Isa
+from .isa import Isa, branch_divergence
 from .ops import (Interp, bfe, bfe_i, bfi, bits, dot2c, dot4c, f16_round, f16_to_f32, f2i, f2u, f32,
                   f32bits, firstbithigh, firstbitlow, fma_float, from_frac, funnelshift_r, hlsl_max,
                   hlsl_min, i24_value, i2f, i32, mad, med3, mul_i24, mul_u24, mulhi, mulhi_i,
@@ -22,7 +22,7 @@ from .ops import (Interp, bfe, bfe_i, bfi, bits, dot2c, dot4c, f16_round, f16_to
                   u32, unpack_i8, truthy)
 
 __all__ = ["EDGE", "INTERP_SEED", "Interp", "Isa", "Lds", "Mem", "PRELUDE_EVAL", "STEP_CAP", "amdgcn",
-           "bfe", "bfe_i", "bfi", "bits", "cond_value", "cs_env", "cs_regs", "cs_workgroup", "dot2c",
+           "bfe", "bfe_i", "bfi", "bits", "branch_divergence", "cond_value", "cs_env", "cs_regs", "cs_workgroup", "dot2c",
            "dot4c", "entry_lines", "eval_statement", "exec_nodes", "f16_round", "f16_rtz",
            "f16_rtz_pack", "f16_to_f32", "f2i", "f2u", "f32", "f32bits", "f32r", "firstbithigh",
            "firstbitlow", "fma_float", "from_frac", "funnelshift_r", "hlsl_max", "hlsl_min",

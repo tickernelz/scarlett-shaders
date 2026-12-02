@@ -488,3 +488,137 @@ def exec_ops():
                  "ok" if bad5 == 0 and live5 == 8
                  else "mismatch=%d live=%d/%d text=%s" % (bad5, live5, 8, "s_or_b64" in text5)))
     return rows
+
+
+def vcc_branch_ops():
+    def ins(offset, fmt, name, opcode, size, fields):
+        fields = dict(fields)
+        fields.setdefault("literal", None)
+        fields.setdefault("literal_hi", None)
+        return amdgcn.Decoded(offset, fmt, opcode, name, [0] * (size // 4), fields)
+
+    def branch(offset, name, target):
+        simm = (target - offset - 4) // 4
+        return ins(offset, "sopp", name, 0, 4, {"simm16": simm & 0xFFFF, "simm16_signed": simm})
+
+    def mov(offset, dst, src):
+        return ins(offset, "vop1", "v_mov_b32", 1, 4, {"vdst": dst, "src0": src})
+
+    def export(offset, src):
+        return ins(offset, "exp", "exp", 0, 8, {"target": 0, "en": (True, False, False, False), "done": True,
+                                                "compr": False, "vm": True, "src": [src, 0, 0, 0]})
+
+    def endpgm(offset):
+        return ins(offset, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0})
+
+    def vcc_from_scc(value):
+        return [ins(0, "sop1", "s_mov_b32", 3, 4, {"sdst": 0, "ssrc0": 128 + value}),
+                ins(4, "sopc", "s_cmp_eq_u32", 3, 4, {"ssrc0": 0, "ssrc1": 129}),
+                ins(8, "sop2", "s_cselect_b64", 0xB, 4, {"sdst": 106, "ssrc0": 126, "ssrc1": 255, "literal": 0})]
+
+    def two_way(head, branch_name, taken, other):
+        return head + [branch(12, branch_name, 32), mov(16, 1, amdgcn.Operand("iconst", other)), export(20, 1),
+                       branch(28, "s_branch", 44), mov(32, 1, amdgcn.Operand("iconst", taken)), export(36, 1), endpgm(44)]
+
+    def compare(text, ins_list, sig, lanes=8):
+        bad = checked = 0
+        values = []
+        for lane in range(lanes):
+            isa = ev.Isa(ins_list, lane, 0, ps_ena=sig.get("ps_input_ena"), stage="ps").run()
+            hl = ev.render_env(text, lane, ps_ena=sig.get("ps_input_ena"))
+            for tgt in sorted(set(isa) | set(hl)):
+                for k in range(4):
+                    want = isa.get(tgt, [None] * 4)[k]
+                    if want is None:
+                        continue
+                    got = hl.get(tgt, [None] * 4)[k]
+                    got_bits = bits(got) if isinstance(got, float) else got
+                    checked += 1
+                    if not ev.same_bits(want, got_bits):
+                        bad += 1
+            values.append(isa.get("mrt0", [None])[0])
+        return bad, checked, values
+
+    rows = []
+
+    def path_row(name, code, sig, want):
+        try:
+            lifter, ins_list = lift.lift_function(None, "ps", sig, ins=code)
+            text = lifter.render()
+        except Exception as e:
+            rows.append((name, type(e).__name__ + ": " + str(e)[:60]))
+            return
+        bad, checked, values = compare(text, ins_list, sig)
+        rows.append((name, "ok" if bad == 0 and checked == 8 and values == [want] * 8
+                     else "mismatch=%d checked=%d values=%s" % (bad, checked, [hex(v or 0) for v in values])))
+
+    path_row("vcc branch vccnz taken", two_way(vcc_from_scc(1), "s_cbranch_vccnz", 0x22222222, 0x11111111), {}, 0x22222222)
+    path_row("vcc branch vccnz falls through", two_way(vcc_from_scc(0), "s_cbranch_vccnz", 0x22222222, 0x11111111), {}, 0x11111111)
+    path_row("vcc branch vccz taken", two_way(vcc_from_scc(0), "s_cbranch_vccz", 0x22222222, 0x11111111), {}, 0x22222222)
+    path_row("vcc branch vccz falls through", two_way(vcc_from_scc(1), "s_cbranch_vccz", 0x22222222, 0x11111111), {}, 0x11111111)
+
+    pair = [ins(0, "sop1", "s_mov_b32", 3, 4, {"sdst": 0, "ssrc0": 129}),
+            ins(4, "sop1", "s_mov_b32", 3, 4, {"sdst": 1, "ssrc0": 128}),
+            ins(8, "sop1", "s_mov_b64", 4, 4, {"sdst": 106, "ssrc0": 0})]
+    path_row("vcc branch reads the pair write", two_way(pair, "s_cbranch_vccnz", 0xAAAA0002, 0xAAAA0001), {}, 0xAAAA0002)
+
+    exec_zero = [ins(0, "sop1", "s_mov_b64", 4, 4, {"sdst": 0, "ssrc0": 126}),
+                 ins(4, "sop1", "s_mov_b64", 4, 4, {"sdst": 126, "ssrc0": 128}),
+                 branch(8, "s_cbranch_execz", 24),
+                 ins(12, "sop1", "s_mov_b32", 3, 4, {"sdst": 2, "ssrc0": 129}),
+                 ins(16, "sopp", "s_nop", 128, 4, {"simm16": 0, "simm16_signed": 0}),
+                 ins(20, "sopp", "s_nop", 128, 4, {"simm16": 0, "simm16_signed": 0}),
+                 ins(24, "sop1", "s_mov_b64", 4, 4, {"sdst": 126, "ssrc0": 0}),
+                 mov(28, 1, amdgcn.Operand("sgpr", 2)),
+                 export(32, 1),
+                 endpgm(40)]
+    path_row("exec branch execz takes a cleared mask", exec_zero, {}, ev.mix32((2 * 0x27D4EB2F) & 0xFFFFFFFF))
+
+    def interp_branch(name, compare_code):
+        code = [ins(0, "vintrp", "v_interp_p2_f32", 1, 4, {"vdst": 1, "vaddr": 2, "attr": 0, "attrchan": 0}), compare_code,
+                branch(8, "s_cbranch_vccnz", 28), mov(12, 2, amdgcn.Operand("iconst", 0x11111111)),
+                export(16, 2), branch(24, "s_branch", 40), mov(28, 2, amdgcn.Operand("iconst", 0x22222222)),
+                export(32, 2), endpgm(40)]
+        sig = {"ps_input_ena": 0}
+        try:
+            lifter, ins_list = lift.lift_function(None, "ps", sig, ins=code)
+            text = lifter.render()
+        except Exception as e:
+            rows.append((name, type(e).__name__ + ": " + str(e)[:60]))
+            return
+        states = []
+        bad = 0
+        for lane in range(8):
+            st = ev.Isa(ins_list, lane, 0, ps_ena=0, stage="ps")
+            isa = st.run()
+            states.append(st)
+            hl = ev.render_env(text, lane, ps_ena=0)
+            want = isa.get("mrt0", [None])[0]
+            got = hl.get("mrt0", [None])[0]
+            got_bits = bits(got) if isinstance(got, float) else got
+            bad += 0 if ev.same_bits(want, got_bits) else 1
+        return states, bad
+
+    states, bad = interp_branch("vcc branch per-lane mask is refused",
+                                ins(4, "vopc", "v_cmp_lt_f32", 0x11, 4, {"src0": amdgcn.Operand("vgpr", 1),
+                                                                        "src1": amdgcn.Operand("fconst", 0.75), "sdst": 106}))
+    divergent = ev.branch_divergence(states)
+    rows.append(("vcc branch per-lane mask is refused",
+                 "ok" if bad == 0 and divergent == [8] else "mismatch=%d divergent=%s" % (bad, divergent)))
+
+    states, bad = interp_branch("vcc branch uniform mask is certified",
+                                ins(4, "vopc", "v_cmp_lt_f32", 0x11, 4, {"src0": amdgcn.Operand("fconst", 0.25),
+                                                                        "src1": amdgcn.Operand("fconst", 0.75), "sdst": 106}))
+    divergent = ev.branch_divergence(states)
+    rows.append(("vcc branch uniform mask is certified",
+                 "ok" if bad == 0 and divergent == [] else "mismatch=%d divergent=%s" % (bad, divergent)))
+    return rows
+
+
+def run_vcc_rows():
+    rows = vcc_branch_ops()
+    for name, status in rows:
+        print("vcc %-35s %s" % (name, status))
+    failed = sum(0 if status == "ok" else 1 for _, status in rows)
+    print("vcc_branch_ops fail=%d" % failed)
+    return failed
