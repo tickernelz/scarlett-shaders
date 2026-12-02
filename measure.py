@@ -58,22 +58,25 @@ def equivalence(code, stage, lanes, sig=None):
     vs_fetch = evaluate.vs_fetch_writes((sig or {}).get("in")) if stage == "vs" else None
     wave32 = (sig or {}).get("wave32")
     for lane in range(lanes):
-        isa = evaluate.Isa(ins, lane, key, ps_ena=ps_ena, vs_fetch=vs_fetch, stage=stage, wave32=wave32).run()
+        st = evaluate.Isa(ins, lane, key, ps_ena=ps_ena, vs_fetch=vs_fetch, stage=stage, wave32=wave32)
+        isa = st.run()
         hl = evaluate.render_env(text, lane, ps_ena=ps_ena)
-        live_isa = {t for t in targets if any(v is not None for v in isa.get(t, []))}
-        live_hl = {t for t in targets if any(v is not None for v in hl.get(t, []))}
-        checked += 1
-        if live_isa != live_hl:
-            bad += 1
-            if bad == 1:
-                first = "lane=%d exports isa=%s hlsl=%s" % (lane, sorted(live_isa), sorted(live_hl))
+        hl_discard = bool(hl.get("@discard"))
+        if hl_discard:
+            hl = {}
+        if stage == "ps" and not st.valid:
+            checked += 1
+            if not hl_discard:
+                if bad == 0:
+                    first = "lane=%d valid isa=0 hlsl=1 exports=%s" % (lane, sorted(hl))
+                bad += 1
             continue
-        for tgt in live_isa:
+        for tgt in isa:
             for k in range(4):
-                want = isa.get(tgt, [None] * 4)[k]
-                got = hl.get(tgt, [None] * 4)[k]
+                want = isa[tgt][k]
                 if want is None:
                     continue
+                got = hl.get(tgt, [None] * 4)[k]
                 got_bits = evaluate.bits(got) if isinstance(got, float) else got
                 checked += 1
                 if not evaluate.same_bits(want, got_bits):

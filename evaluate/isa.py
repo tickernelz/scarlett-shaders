@@ -22,8 +22,8 @@ class Isa(object):
             vid, self.v, self.s, self.vcc = lane_regs(lane, key)
             self.v[0] = vid
             if ps_ena is not None:
-                keep = lift.ps_input_vgprs(ps_ena)
-                self.v = {k: v for k, v in self.v.items() if k in keep}
+                express = {k for k, name in lift.ps_input_vgprs(ps_ena).items() if name in lift.PS_INPUT_HLSL}
+                self.v = {k: v for k, v in self.v.items() if k in express}
                 ps_system_values(lane, ps_ena, self.v)
         else:
             self.v, self.s, self.vcc = regs
@@ -33,6 +33,7 @@ class Isa(object):
         self.out = {}
         self.exec_lo = 0xFFFFFFFF
         self.exec_hi = 0 if wave32 else 0xFFFFFFFF
+        self.valid = 1
 
     def exec_bit(self):
         if self.lid < 32:
@@ -147,6 +148,8 @@ class Isa(object):
     def run(self):
         self.scc = 0
         self.run_to(0, frozenset())
+        if self.stage == "ps" and not self.valid:
+            self.out = {}
         return self.out
 
     def run_to(self, start, stop):
@@ -478,6 +481,8 @@ class Isa(object):
         elif i.format == "ds":
             self.ds(i)
         elif i.format == "exp":
+            if f["vm"] and self.stage == "ps":
+                self.valid = 1 if self.exec_bit() else 0
             if lift.EXP_TARGETS[f["target"]] == "null" or (self.stage != "cs" and not self.exec_bit()):
                 return None
             vals = [None] * 4

@@ -89,6 +89,8 @@ class RenderOps(object):
         for name in sorted(self.extra):
             if name == "exec_hi":
                 init = "0xFFFFFFFFu" if self.wave > 32 else "0u"
+            elif name == "valid":
+                init = "1u"
             else:
                 init = "0u"
             lines.append("    uint %s = %s;" % (name, init))
@@ -155,8 +157,8 @@ class RenderOps(object):
                     lines.append("    o.mrtz = %s;" % comps[0])
                 else:
                     lines.append("    o.%s = float4(%s);" % (tgt, ", ".join(comps)))
-            if self.stage == "ps" and self.predicated and self.export_flags:
-                lines.append("    if (%s) {" % " && ".join("!ef_" + t for t, _ in outs))
+            if self.stage == "ps" and self.predicated and self.valid_written:
+                lines.append("    if (!valid) {")
                 lines.append("        discard;")
                 lines.append("    }")
             lines.append("    return o;")

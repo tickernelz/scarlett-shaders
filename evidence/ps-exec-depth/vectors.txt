@@ -31,6 +31,10 @@ exec exec ps mask is partial  ok
 exec exec ps control fails    ok
 exec exec ps export after kill is dropped ok
 exec exec ps export-after-kill control fails ok
+exec exec ps null-only kill is discarded ok
+exec exec ps null-only kill control fails ok
+exec exec ps valid-mask export replaces the output ok
+exec exec ps valid-mask control fails ok
 exec_ops fail=0
 texture image_load             ok
 texture image_load_dmask_5     ok

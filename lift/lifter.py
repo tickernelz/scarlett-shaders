@@ -109,7 +109,7 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
         self.key = "vid" if stage in ("vs", "ms") else "0u"
         self.cs_returned = False
         self.predicated = False
-        self.export_flags = set()
+        self.valid_written = False
         self.wave = 32 if self.sig.get("wave32") else 64
         self.numthreads = tuple(self.sig.get("numthreads") or (8, 8, 1))
         self.user_sgpr, self.group_regs, self.tidig = cs_layout(self.sig.get("rsrc2")) if stage == "cs" else (0, (), 0)
@@ -199,16 +199,25 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
         self.need("exec_hi")
         return "((((%s) < 32u) ? exec_lo : exec_hi) >> ((%s) & 31u) & 1u) != 0u" % (lane, lane)
 
+    def dst_read(self, index):
+        if self.stage == "ps" and self.sig.get("ps_input_ena") is not None:
+            if ps_input_vgprs(self.sig["ps_input_ena"]).get(index) in PS_INPUT_HLSL:
+                return self.v(index)
+        return "v%d" % index
+
     def open_export(self, tgt):
         if self.predicated:
-            self.export_flags.add(tgt)
-            self.need("ef_" + tgt)
             self.body.append("    if (%s) {" % self.exec_test())
 
     def close_export(self, tgt):
         if self.predicated:
-            self.body.append("        ef_%s = 1u;" % tgt)
             self.body.append("    }")
+
+    def update_valid(self):
+        if self.stage == "ps" and self.predicated:
+            self.valid_written = True
+            self.need("valid")
+            self.body.append("    valid = %s;" % self.exec_test())
 
     def export_snapshot(self, name, value):
         if self.predicated:
@@ -543,7 +552,7 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
         if name is None:
             raise Unsupported("%s_op_0x%x" % (ins.format, ins.opcode or 0), ins.offset)
         if ins.format == "vop2":
-            self.emit(f["vdst"], self.template(ALU2, name), {"a": self.operand(f["src0"]), "b": self.operand(f["src1"]), "d": "v%d" % f["vdst"]})
+            self.emit(f["vdst"], self.template(ALU2, name), {"a": self.operand(f["src0"]), "b": self.operand(f["src1"]), "d": self.dst_read(f["vdst"])})
             return
         if ins.format == "vop1":
             if name == "v_nop":
@@ -563,7 +572,7 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
             if name == "v_cndmask_b32":
                 self.emit(f["vdst"], ("((c & 1u) != 0u) ? b : a", U), {"a": self.operand(f["src0"]), "b": self.operand(f["src1"]), "c": self.operand(f["src2"])})
                 return
-            self.emit(f["vdst"], self.template(ALU3, name), {"a": self.operand(f["src0"]), "b": self.operand(f["src1"]), "c": self.operand(f["src2"]), "d": "v%d" % f["vdst"]})
+            self.emit(f["vdst"], self.template(ALU3, name), {"a": self.operand(f["src0"]), "b": self.operand(f["src1"]), "c": self.operand(f["src2"]), "d": self.dst_read(f["vdst"])})
             return
         if ins.format == "vopc":
             if name.startswith("v_cmpx"):
@@ -657,10 +666,14 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
             if tgt == "null":
                 if any(f["en"]):
                     raise Unsupported("exp_null_components", ins.offset)
+                if f["vm"]:
+                    self.update_valid()
                 return
             if tgt == "mrtz":
                 if f["compr"] or any(f["en"][1:]):
                     raise Unsupported("exp_mrtz_flags", ins.offset)
+                if f["vm"]:
+                    self.update_valid()
                 if not f["en"][0]:
                     return
                 self.snapshots += 1
@@ -677,6 +690,8 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
                 self.close_export(tgt)
                 return
             comps = [None] * 4
+            if f["vm"]:
+                self.update_valid()
             self.open_export(tgt)
             if f["compr"]:
                 picks = {}

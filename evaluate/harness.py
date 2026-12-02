@@ -430,7 +430,7 @@ def render_env(text, lane, ps_ena=None):
         env["in%d" % idx] = tuple(word(interp_value(lane, idx, c)) for c in range(4))
     out = {}
     if exec_nodes(parse_block(entry_lines(text, entry), 0)[0], env, out) == "discard":
-        out.clear()
+        out["@discard"] = [1, None, None, None]
     return out
 
 
