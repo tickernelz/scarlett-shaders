@@ -15,3 +15,5 @@ nudge 1 with budget 1:
 nudge 2 with budget 1:
   plain: records=21 pass=9 words=1019 nan_both=624 decidable=395 mismatch=361 widest_ulp=2 first=vid=8 param0.x gpu=00000002 isa=00000000 ulp=2 budget=1
   Gis: records=21 pass=9 words=1019 nan_both=624 decidable=395 mismatch=361 widest_ulp=2 first=vid=8 param0.x gpu=00000002 isa=00000000 ulp=2 budget=1
+
+readback: q readback at merge commit bb61e82; compare refuses a readback whose DXIL sha differs.

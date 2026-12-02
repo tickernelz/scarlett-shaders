@@ -1,0 +1,19 @@
+command: python3 gpu/parity_run.py compare <rpf> --dir <old-dir> --denorm flush
+A readback produced before the merge was offered to compare on the merged lifter:
+
+{
+ "error": "stale readback",
+ "denorm": "flush",
+ "count": 42,
+ "hint": "the lifter emits different DXIL than the one the readback was made with; run prepare and the device jobs again",
+ "first": {
+  "index": 46,
+  "name": "MSNC_VS_Cable_Cascade_869aac04_Wrapped",
+  "variant": "plain",
+  "status": "stale_readback",
+  "prepared_dxil_sha256": "7ecf1fc05ffebe83",
+  "current_dxil_sha256": "892367006afb56b2"
+ }
+}
+
+exit status: 2, no parity file written.

@@ -13,6 +13,15 @@ DXC_DIR tools/dxc.
     copied to parity_flush.json). The file is {"denorm", "denorm_recorded", "results"},
     and the default name carries the mode.
 
+Readback provenance and the freshness rule:
+  the readback in this evidence was produced at merge commit bb61e82 (the lifter after
+  the MS integration) and the prepare in that same tree; each result row records the
+  DXIL sha256 prefix it compared against.
+  compare recompiles the current lift and refuses a readback whose DXIL sha256 differs
+  from the recorded one: {"error": "stale readback", ...}, exit 2, no parity file
+  (stale.txt). A readback made before the merge was refused this way (42 of 42 jobs
+  differ), which is why the gate below was re-run instead of reusing it.
+
 Coverage of the comparator:
   each record writes 63 vertices x 3 targets x 4 words = 756 words (16,632 for 21 records).
   compare checks 1,019 of them, but 624 of those are NaN on both sides, where same_word can

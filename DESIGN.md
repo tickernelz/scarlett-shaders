@@ -967,6 +967,10 @@ inputs give 0.
   `widest_ulp` 1 and `--nudge 2 --force-budget 1` fails 361 words with `widest_ulp` 2, so
   `ulp_distance` itself is exercised.
 - Guard: `compare --denorm preserve` against a `--denorm flush` directory prints
-  `{"error": "denorm mode mismatch", ...}` and exits 2 without writing a file.
+  `{"error": "denorm mode mismatch", ...}` and exits 2 without writing a file. A second
+  guard binds the readback to the lifter: compare recompiles the lift now and refuses a
+  readback whose recorded DXIL sha256 differs (`{"error": "stale readback", ...}`, exit 2,
+  `evidence/ms-gate/stale.txt`). The numbers above come from a readback made at merge
+  commit `bb61e82`, the same tree that produced this section.
 - `vectors.py` and `vectors.py --denorm preserve`: every section fail=0 including the denorm
   rows; `unittest discover -s tests`: 81 tests OK, 1 skipped.
