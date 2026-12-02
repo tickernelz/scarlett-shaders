@@ -169,14 +169,62 @@ def dxbc_signature(dxbc, fourcc):
             raise Rpf9Error("malformed %s chunk" % fourcc.decode())
         out = []
         for i in range(count):
-            _, name_off, index, system, ctype, register, mask = struct.unpack_from("<7I", dxbc, off + 16 + 32 * i)
+            _, name_off, index, system, ctype, register, mask, precision = struct.unpack_from("<8I", dxbc, off + 16 + 32 * i)
             start = off + 8 + name_off
             end = dxbc.index(b"\0", start)
             kind = SIG_SYSTEM.get(system, "sv_%d" % system)
             out.append({"semantic": kind if system else dxbc[start:end].decode("latin1"), "index": index,
                         "system": system, "type": SIG_COMPONENTS.get(ctype, "type_%d" % ctype),
-                        "register": register, "mask": mask & 0xFF, "rw": (mask >> 8) & 0xFF})
+                        "register": register, "mask": mask & 0xFF, "rw": (mask >> 8) & 0xFF,
+                        "min_precision": precision})
         return out
+    return None
+
+
+PSV_KIND = {1: "SV_VertexID", 2: "SV_InstanceID", 3: "SV_Position", 4: "SV_RenderTargetArrayIndex",
+            5: "SV_ViewportArrayIndex", 6: "SV_ClipDistance", 7: "SV_CullDistance", 10: "SV_PrimitiveID",
+            12: "SV_SampleIndex", 13: "SV_IsFrontFace", 14: "SV_Coverage", 15: "SV_InnerCoverage", 16: "SV_Target",
+            17: "SV_Depth"}
+PSV_RUNTIME_INFO1_LEN = 36
+PSV_SIG_COUNTS_AT = 28
+PSV_ELEMENT = "<IIBBBBBBBB"
+
+
+def psv_signature(dxbc):
+    """PSV0 signature elements in declaration order: {"in": [...], "out": [...]}, or None without them."""
+    for fourcc, off, size in dxbc_chunks(dxbc):
+        if fourcc != b"PSV0":
+            continue
+        psv = dxbc[off + 8:off + 8 + size]
+        info_len, = struct.unpack_from("<I", psv, 0)
+        if info_len < PSV_RUNTIME_INFO1_LEN:
+            return None
+        n_in, n_out = psv[4 + PSV_SIG_COUNTS_AT], psv[4 + PSV_SIG_COUNTS_AT + 1]
+        at = 4 + info_len
+        resources, = struct.unpack_from("<I", psv, at)
+        at += 4
+        if resources:
+            stride, = struct.unpack_from("<I", psv, at)
+            at += 4 + stride * resources
+        strings_len, = struct.unpack_from("<I", psv, at)
+        strings = psv[at + 4:at + 4 + strings_len]
+        at += 4 + strings_len
+        index_count, = struct.unpack_from("<I", psv, at)
+        indexes = struct.unpack_from("<%dI" % index_count, psv, at + 4)
+        at += 4 + 4 * index_count
+        if n_in + n_out == 0:
+            return {"in": [], "out": []}
+        stride, = struct.unpack_from("<I", psv, at)
+        at += 4
+        if at + stride * (n_in + n_out) > len(psv):
+            raise Rpf9Error("PSV0 signature elements run past the chunk")
+        elements = []
+        for i in range(n_in + n_out):
+            name_at, index_at, rows, row, cols, kind, ctype, interp, _, _ = struct.unpack_from(PSV_ELEMENT, psv, at + stride * i)
+            name = strings[name_at:strings.index(b"\0", name_at)].decode("latin1") or PSV_KIND.get(kind, "sv_kind_%d" % kind)
+            elements.append({"semantic": name, "indexes": list(indexes[index_at:index_at + rows]), "rows": rows, "row": row,
+                             "cols": cols & 0xF, "col": (cols >> 4) & 3, "kind": kind, "interp": interp})
+        return {"in": elements[:n_in], "out": elements[n_in:]}
     return None
 
 

@@ -77,6 +77,7 @@ class RenderOps(object):
                 if self.vs_instance:
                     params.append("uint iid : SV_InstanceID")
             lines = [PRELUDE, struct]
+        self.entry_params = params
         if cs:
             lines.append("[numthreads(%d, %d, %d)]" % tuple(self.numthreads))
             lines.append("void %s(%s) {" % (entry_name, ", ".join(params)))

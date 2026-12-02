@@ -14,7 +14,8 @@ FSSM_PS_INPUT_ENA = 0x248
 def stage_signature(dxbc_bytes):
     import rpf9_shaders
     return {"in": rpf9_shaders.dxbc_signature(dxbc_bytes, b"ISG1"),
-            "out": rpf9_shaders.dxbc_signature(dxbc_bytes, b"OSG1")}
+            "out": rpf9_shaders.dxbc_signature(dxbc_bytes, b"OSG1"),
+            "psv": rpf9_shaders.psv_signature(dxbc_bytes)}
 
 
 def record_signature(dxbc_bytes, stage, fssm):
@@ -28,13 +29,14 @@ def record_signature(dxbc_bytes, stage, fssm):
     return sig
 
 
-def render_record(dxbc_bytes, stage="vs", bindings=None):
+def render_record(dxbc_bytes, stage="vs", bindings=None, linked=False):
+    """Lifted HLSL of one record; linked wraps it in the record's own signature layout (VS and PS only)."""
     import rpf9_shaders
     stage_id, stages = rpf9_shaders.dxil_stages(dxbc_bytes)
     stage = (stage or rpf9_shaders.STAGE_ID.get(stage_id, "vs")).lower()
     lifter, _ = lift_function(stages[0]["code"], stage, record_signature(dxbc_bytes, stage, stages[0]["fssm"]),
                               bindings=bindings)
-    return lifter.render()
+    return lifter.render_linked() if linked and stage in ("vs", "ps") else lifter.render()
 
 
 def lift_function(code, stage="vs", sig=None, ins=None, bindings=None):
