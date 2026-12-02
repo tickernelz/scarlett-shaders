@@ -59,9 +59,7 @@ def gs_source(outs):
     stores = []
     for n, (tgt, sem) in enumerate(outs):
         fields.append("float4 f%d : %s;" % (n, sem))
-        for k in range(4):
-            stores.append("    g_out.Store(base + i * %du + %du, asuint(input[i].f%d.%s));"
-                          % (stride, n * 16 + k * 4, n, "xyzw"[k]))
+        stores.append("    g_out.Store4(base + i * %du + %du, asuint(input[i].f%d));" % (stride, n * 16, n))
     return ("RWByteAddressBuffer g_out : register(u0);\n"
             "struct GSIn { %s };\n"
             "struct GSOut { float4 p : TEXCOORD0; };\n"
@@ -70,6 +68,7 @@ def gs_source(outs):
             "  uint base = prim * %du;\n"
             "  [unroll] for (uint i = 0u; i < 3u; i++) {\n"
             "%s\n"
+            "    GSOut o; o.p = float4(0.0, 0.0, 0.0, 1.0); s.Append(o);\n"
             "  }\n"
             "}\n") % (" ".join(fields), 3 * stride, "\n".join(stores))
 
