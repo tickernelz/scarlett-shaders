@@ -612,7 +612,68 @@ def vcc_branch_ops():
     divergent = ev.branch_divergence(states)
     rows.append(("vcc branch uniform mask is certified",
                  "ok" if bad == 0 and divergent == [] else "mismatch=%d divergent=%s" % (bad, divergent)))
-    return rows
+
+    high = [ins(0, "sop1", "s_mov_b32", 3, 4, {"sdst": 0, "ssrc0": 128}),
+            ins(4, "sop1", "s_mov_b32", 3, 4, {"sdst": 1, "ssrc0": 129}),
+            ins(8, "sop1", "s_mov_b64", 4, 4, {"sdst": 106, "ssrc0": 0})]
+    path_row("vcc branch reads the high word", two_way(high, "s_cbranch_vccnz", 0x22222222, 0x11111111), {}, 0x22222222)
+
+    high_exec = [ins(0, "sop1", "s_mov_b64", 4, 4, {"sdst": 0, "ssrc0": 126}),
+                 ins(4, "sop1", "s_mov_b32", 3, 4, {"sdst": 126, "ssrc0": 128}),
+                 ins(8, "sop1", "s_mov_b32", 3, 4, {"sdst": 127, "ssrc0": 129}),
+                 branch(12, "s_cbranch_execnz", 28),
+                 ins(16, "sop1", "s_mov_b64", 4, 4, {"sdst": 126, "ssrc0": 0}),
+                 mov(20, 1, amdgcn.Operand("iconst", 0x11111111)),
+                 branch(24, "s_branch", 44),
+                 ins(28, "sop1", "s_mov_b64", 4, 4, {"sdst": 126, "ssrc0": 0}),
+                 mov(32, 1, amdgcn.Operand("iconst", 0x22222222)),
+                 export(36, 1),
+                 endpgm(44)]
+    path_row("exec branch reads the high word", high_exec, {}, 0x22222222)
+
+    decoded_rows = []
+
+    def decode_row(name, program, want):
+        try:
+            ins_list = amdgcn.decode(bytes(program))
+        except Exception as e:
+            decoded_rows.append((name, type(e).__name__ + ": " + str(e)[:60]))
+            return
+        compare = [i for i in ins_list if i.format == "vopc"]
+        if not compare or "sdst" in compare[0].fields:
+            decoded_rows.append((name, "vopc decoded a phantom sdst: %s" % (compare[0].fields if compare else "none")))
+            return
+        try:
+            lifter, lifted = lift.lift_function(None, "ps", {}, ins=ins_list)
+            text = lifter.render()
+        except Exception as e:
+            decoded_rows.append((name, type(e).__name__ + ": " + str(e)[:60]))
+            return
+        bad = checked = 0
+        values = []
+        for lane in range(8):
+            isa = ev.Isa(lifted, lane, 0, stage="ps").run()
+            hl = ev.render_env(text, lane)
+            for tgt in sorted(set(isa) | set(hl)):
+                for k in range(4):
+                    want_bits = isa.get(tgt, [None] * 4)[k]
+                    if want_bits is None:
+                        continue
+                    got = hl.get(tgt, [None] * 4)[k]
+                    got_bits = bits(got) if isinstance(got, float) else got
+                    checked += 1
+                    bad += 0 if ev.same_bits(want_bits, got_bits) else 1
+            values.append(isa.get("mrt0", [None])[0])
+        decoded_rows.append((name, "ok" if bad == 0 and checked == 8 and values == [want] * 8
+                             else "mismatch=%d checked=%d values=%s" % (bad, checked, [hex(v or 0) for v in values])))
+
+    decode_row("decoded bytes cndmask reads vcc",
+               [0xf2, 0x02, 0x02, 0x7e, 0xf0, 0x02, 0x02, 0x7c, 0x80, 0x02, 0x04, 0x02,
+                0x01, 0x18, 0x00, 0xf8, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x81, 0xbf], 0x3f800000)
+    decode_row("decoded bytes vccz reads vcc",
+               [0xf2, 0x02, 0x02, 0x7e, 0xf0, 0x02, 0x02, 0x7c, 0x01, 0x00, 0x86, 0xbf,
+                0xf4, 0x02, 0x02, 0x7e, 0x01, 0x18, 0x00, 0xf8, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x81, 0xbf], 0x40000000)
+    return rows + decoded_rows
 
 
 def run_vcc_rows():

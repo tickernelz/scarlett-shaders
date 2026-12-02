@@ -831,13 +831,18 @@ never taken), which is only right while a lane cannot reach them with its EXEC b
 **Storage.** VCC is one 64-bit register, the pair `s[106:107]`, and both models keep it that way
 now: a pair destination (`s_and_b64`, `s_or_b64`, `s_and_saveexec_b64`, `s_mov_b64`,
 `s_cselect_b64`) lands in `vcc_lo`/`vcc_hi`; a single-word destination 106 or 107 lands in the
-same two variables; every read of 106 or 107 reads the pair; and a VOPC compare writes the
-register its `sdst` field names (VCC for the ordinary `_e32` form, an SGPR pair for
-`v_cmp_*_e64 sN, ...`) instead of always writing VCC. Before this the two sides shared one wrong
-reading twice: a pair write to VCC landed in `s106`/`s107` while the branch read `vcc_lo`, and a
-compare with an explicit SGPR destination left that pair at its seed on both sides, so
-equivalence could see neither. VCC starts at 0 on both sides (`lane_regs`), the only initial
-value the emitted `uint vcc_lo = 0u;` can carry; the fuzz stays in the SGPRs that produce VCC.
+same two variables; every read of 106 or 107 reads the pair; and a VOPC compare writes VCC and
+nothing else. The e32 compare has no destination field, VCC is implicit; the decoder used to fill
+a phantom `sdst` from the src1 and opcode bits (`amdgcn.py`, `(w >> 15) & 0x7F`). It was harmless
+while nothing read it, and the first version of this slice read it, so every `v_cmp_*_e32` wrote
+`s[garbage]` while VCC stayed 0 (a `v_cmp_lt_f32` wrote `s4`), and the ISA model and the HLSL
+agreed on that wrong reading. The field is gone from the decode and both sides write
+`vcc_lo`/`vcc_hi`; the vectors rows that decode llvm-mc bytes were added for exactly this. The
+explicit-SGPR-destination form (`v_cmp_*_e64 sN, ...`) is still refused by the vop3 template
+class and has no dst path until it is lifted with its own row. Before the fix the two sides also
+shared one older wrong reading: a pair write to VCC landed in `s106`/`s107` while the branch read
+`vcc_lo`. VCC starts at 0 on both sides (`lane_regs`), the only initial value the emitted
+`uint vcc_lo = 0u;` can carry; the fuzz stays in the SGPRs that produce VCC.
 
 **Branch.** `s_cbranch_vccnz` is `(vcc_lo | vcc_hi) != 0`, `s_cbranch_vccz` is
 `(vcc_lo | vcc_hi) == 0`, and the two EXEC branches read `(exec_lo | exec_hi)` instead of a
@@ -853,9 +858,14 @@ sides, as divergent GPU threads do. Where that can change a live lane's observab
 record is not certified: `evaluate.branch_divergence` compares the branch log of every lane the
 census runs, and `measure.equivalence` returns `refused: live lanes take different sides at
 0x...` instead of a green result. A lane whose EXEC bit is clear is skipped by that comparison,
-because its writes are masked on both sides and it owns no exported state. No record in the
-corpus trips the refusal (every divergence found is dead-lane only), and the per-lane-mask
-vectors row pins the rule.
+because its writes are masked on both sides and it owns no exported state. **That argument has
+one precondition**: after the join, no lane reads a scalar (SALU) definition from a region the
+skipped lane missed. The compiler's structured output does not do that, and a shader that did
+would be the one case where the dead-lane exemption hides a wrong scalar. The EXEC branches keep
+the same boundary: a branch reached with zero live lanes is not distinguished from the all-one
+case, so its effect can only travel through a SALU write inside the skipped region, which the
+same precondition excludes. No record in the corpus trips the refusal (every divergence found is
+dead-lane only), and the per-lane-mask vectors row pins the rule.
 
 **Array-image prelude.** The graphics prelude had `img_sample2`/`img_load2`/`img_gather2` but not
 the 2D-array twins, so the seven lift-clean records that sample an array failed DXC with "use of
@@ -864,33 +874,43 @@ by the graphics and compute preludes, and the HLSL interpreter has the matching 
 entries.
 
 **Measured** (`evidence/scalar-vcc-branches`, before = `ae5ab38`, after = this commit), full
-census, 8 lanes, jobs 4:
-lift_clean 2,691 -> 2,700; compiles 2,684 -> 2,700; equivalent 2,479 -> 2,489 of 2,489
-checked, **0 not equivalent**; classes 239 -> 234; not checked 205 -> 211 (the five new ones are
-data-dependent loops that never leave the synthetic input set, so the reference interpreter hits
-`isa_branch_loop`). The class table loses `s_cbranch_vccnz` (19,646 blocked records),
-`s_cbranch_vccz` (7,564), `operand-vcc_hi` (3), `operand-exec_hi` (12) and "dxc: use of
-undeclared identifier '*'" (7). Nine records carried a VCC branch as their only blocker and lift
-now; the other seven new compiles were lift-clean records blocked only by the missing array
-helpers.
+census, 8 lanes, jobs 4, 170.6 s before and 187.2 s after:
+lift_clean 2,691 -> 2,700; compiles 2,684 -> 2,700; equivalent 2,479 -> 2,490 of 2,490
+checked, **0 not equivalent**; classes 239 -> 234; not checked 205 -> 210 (four of the five new
+ones are data-dependent loops that never leave the synthetic input set, so the reference
+interpreter hits `isa_branch_loop`). The class table loses `s_cbranch_vccnz` (19,646 blocked
+records), `s_cbranch_vccz` (7,564), `operand-vcc_hi` (3), `operand-exec_hi` (12) and "dxc: use
+of undeclared identifier '*'" (7). Nine records carried a VCC branch as their only blocker and
+lift now; the other seven new compiles were lift-clean records blocked only by the missing array
+helpers. The VOPC fix moved `PS_BoxBlur_967c2af5_Wrapped` from `isa_branch_loop` to equivalent:
+its loop condition reads VCC, which the phantom destination had left at 0.
 
-**Gates.** `vectors_exec.vcc_branch_ops`, eight rows:
+**Gates.** `vectors_exec.vcc_branch_ops`, twelve rows:
 - vccnz taken and vccnz falls through, vccz taken and vccz falls through: a uniform mask from
   `s_cmp` + `s_cselect_b64 vcc, exec, 0` selects one of two exported constants; the ISA and the
   rendered HLSL must agree on all 8 lanes and on the expected constant;
 - the pair write: `s_mov_b64 vcc, s[0:1]` with a nonzero pair must branch, which fails on the old
   code where the branch read the seed;
+- the high word: a VCC pair with `vcc_lo = 0` and `vcc_hi = 1` must branch, and a saved EXEC with
+  `exec_lo = 0` and `exec_hi = 1` must branch, so a reader that ignores the high half fails;
 - `s_mov_b64 exec, 0` then `s_cbranch_execz` must be taken, so the export keeps the seeded scalar
   (`0xcdd392c8`); the constant model exports `0x1` on every lane;
 - a per-lane mask that splits the lanes must be refused at that branch offset by
-  `branch_divergence`, and the same program with a uniform compare must be certified.
+  `branch_divergence`, and the same program with a uniform compare must be certified;
+- two rows decode llvm-mc bytes (`v_cmp_lt_f32_e32 vcc, 0.5, v1` = `f0 02 02 7c`) through
+  `amdgcn.decode` before lifting: the compare must decode with no `sdst` field, `v_cndmask_b32`
+  must return `0x3f800000` and the vccz program must export `0x40000000`. Both rows fail on the
+  reviewed commit, and `PS_BoxBlur` above is the corpus case they pin.
 
 `python3 vectors.py`: decoder 67/67, scc_expr 10,752/10,752, per-op 4,411/4,411, programs,
-pair_ops, exec_ops, vcc_branch_ops, texture and mtbuf models all fail=0. `python3 -m unittest
-discover -s tests`: 76 tests, OK (1 skipped). `check-comments.py` 0 findings,
+pair_ops, exec_ops, vcc_branch_ops (12 rows), texture and mtbuf models all fail=0. `python3 -m
+unittest discover -s tests`: 76 tests, OK (1 skipped). `check-comments.py` 0 findings,
 `check-file-size.sh` and `check-task-ids.sh` clean.
 
-**Not covered.** A compare with an SGPR-pair destination is modelled (any `sdst` but 124/126/127,
-which are refused); the `v_cmp_*_e64` form itself is still refused by the vop3 template class. A
-live-lane divergent branch is refused rather than modelled: a wave-wide decision needs a
-lockstep evaluator on both sides, and that is not this slice.
+**Not covered.** The `v_cmp_*_e64` form with an explicit SGPR destination is still refused by the
+vop3 template class; it gets a dst path and a decode row when it is lifted. A live-lane divergent
+branch is refused rather than modelled: a wave-wide decision needs a lockstep evaluator on both
+sides, and that is not this slice. An EXEC branch reached with zero live lanes is not refused
+when the skipped region contains a SALU or EXEC write; that is the follow-up the review named,
+together with running the dead-lane exemption through a shader that reads a skipped SALU def
+after the join.

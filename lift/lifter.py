@@ -670,17 +670,9 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
                 self.body.append("    }")
                 return
             cond = self.subst(self.template(CMP, name)[0], {"a": self.operand(f["src0"]), "b": self.operand(f["src1"])})
-            dst = 106 if f.get("sdst") is None else f["sdst"]
-            if dst in (124, 126, 127):
-                raise Unsupported("vopc_dst_%d" % dst, ins.offset)
-            if dst == 106:
-                self.need("vcc_hi")
-                self.body.append("    vcc_lo = (%s) ? 0xFFFFFFFFu : 0u;" % cond)
-                self.body.append("    vcc_hi = %s;" % ("0u" if self.wave <= 32 else "(%s) ? 0xFFFFFFFFu : 0u" % cond))
-                return
-            self.body.append("    s%d = (%s) ? 0xFFFFFFFFu : 0u;" % (dst, cond))
-            if self.wave > 32:
-                self.body.append("    s%d = (%s) ? 0xFFFFFFFFu : 0u;" % (dst + 1, cond))
+            self.need("vcc_hi")
+            self.body.append("    vcc_lo = (%s) ? 0xFFFFFFFFu : 0u;" % cond)
+            self.body.append("    vcc_hi = %s;" % ("0u" if self.wave <= 32 else "(%s) ? 0xFFFFFFFFu : 0u" % cond))
             return
         if ins.format == "sop2":
             if "b64" in name:

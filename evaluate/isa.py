@@ -466,17 +466,9 @@ class Isa(object):
                     else:
                         self.exec_hi = (self.exec_hi & ~(1 << (self.lid - 32))) & 0xFFFFFFFF
                 return None
-            dst = 106 if f.get("sdst") is None else f["sdst"]
-            if dst in (124, 126, 127):
-                raise lift.Unsupported("isa-vopc_dst_%d" % dst, i.offset)
             mask = 0xFFFFFFFF if cond else 0
-            if dst == 106:
-                self.vcc = mask
-                self.vcc_hi = 0 if self.wave32 else mask
-            else:
-                self.s[dst] = mask
-                if not self.wave32:
-                    self.s[dst + 1] = mask
+            self.vcc = mask
+            self.vcc_hi = 0 if self.wave32 else mask
         elif i.format == "sop2":
             if n.endswith("_b64"):
                 self.sop2_b64(n, f)
