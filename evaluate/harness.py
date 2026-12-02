@@ -30,6 +30,15 @@ def prelude_functions():
     return out
 
 
+def sqrt_twin(x):
+    u = f32(flush_denormal_bits(u32(x)))
+    if math.isnan(u):
+        return (u32(x) & 0x80000000) | 0x7FC00000
+    if u < 0.0:
+        return 0xFFC00000
+    return flush_denormal_bits(f32bits(math.sqrt(u)))
+
+
 def make_env():
     def F(fn):
         return lambda *a: fn(*[f32(x) for x in a])
@@ -40,7 +49,7 @@ def make_env():
         "min": lambda a, b: (f32bits(hlsl_min(f32(a), f32(b))) if isinstance(a, float) or isinstance(b, float) else u32(min(int(a), int(b)))),
         "max": lambda a, b: (f32bits(hlsl_max(f32(a), f32(b))) if isinstance(a, float) or isinstance(b, float) else u32(max(int(a), int(b)))),
         "abs": lambda x: (f32bits(abs(f32(x))) if isinstance(x, float) else u32(abs(i32(x)))),
-        "sqrt": lambda x: flush_denormal_bits(f32bits(math.sqrt(u))) if (u := f32(flush_denormal_bits(u32(x)))) >= 0.0 else 0x7FC00000,
+        "sqrt": sqrt_twin,
         "floor": F(lambda v: v if not math.isfinite(v) else float(math.copysign(math.floor(v), v))), "ceil": F(lambda v: v if not math.isfinite(v) else float(math.copysign(math.ceil(v), v))),
         "trunc": F(lambda v: v if not math.isfinite(v) else float(math.copysign(math.trunc(v), v))),
         "round": F(lambda v: v if not math.isfinite(v) else float(math.copysign(math.floor(v + 0.5) if v >= 0 else math.ceil(v - 0.5), v))),
