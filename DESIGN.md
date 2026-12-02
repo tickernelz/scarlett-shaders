@@ -389,7 +389,11 @@ can be read from the instruction stream alone.
   (TEXCOORD1 = .xy, TEXCOORD5 = .zw) are therefore one interpolant, which is what the ISG1 in `PS_Cable_*` shows.
   `v_interp_mov_f32` and `v_interp_p2_f32` return the lane's value from `evaluate.interp_value`; `v_interp_p1_f32`
   returns zero. The model has no barycentric coordinates and a zero slope, so a p1/p2 pair yields the vertex-0 value.
-  The lift emits the natural HLSL for that model: p1 -> `0u`, p2 -> `asuint(inN.chan)`. Parameters are declared
+  The lift emits the natural HLSL for that model: p1 -> `0u`, p2 -> `asuint(inN.chan)`. The 16-bit pair
+  `v_interp_p1ll_f16` / `v_interp_p2_f16` follows the same model with one addition: p2 writes the low half only
+  (`(dst & 0xFFFF0000u) | f32tof16(inN.chan)`) and leaves the high half as it was, because the corpus reads the
+  result through low-half consumers (`v_cvt_f32_f16` 12,293 times, `v_cmp_*_f16`, `v_pack_b32_f16` 1,543) and packs
+  pairs explicitly; the `high` form of p2 does not occur in the corpus and stays refused. Parameters are declared
   `float4`; a split register is declared once, with the first row's semantic, which is a signature deviation the
   pipeline stage must resolve against the game's ISG1 mask.
 - Image unit. T# is `srsrc` (sgpr index, `w1[20:16] * 4`); base = low dword of the descriptor, width =
