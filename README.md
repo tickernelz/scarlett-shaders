@@ -108,9 +108,12 @@ ends with exit 2 and one line `[rpf9_shaders] <reason>`; no traceback and no pat
        table, then root constants), the parsed root signatures and the 32-byte table slots each shader loads (DESIGN.md section 16)
 
     python3 gpu_gate.py <compute dump dir> <path-to-shaders.rpf> $SCRATCH/gpu $SCRATCH/gpu.json
-    -> GPU path of the same 42 compute shaders: no g_mem/g_out, resources declared per slot from the plan, dxc+dxv valid 42/42,
-       root signature of each shader parsed back and compared with the game's (0 binding mismatches, 30 shaders widen a range);
-       a slot relabelled cbv makes the lifter refuse that shader, 41/42 (DESIGN.md section 17, evidence/zha8665/gpu_gate.json)
+    -> GPU path of the same 42 compute shaders: no g_mem/g_out, one declared resource per plan slot, dxc+dxv valid 42/42 with
+       that shader's root signature attached (-setrootsignature: one range per ISA slot, offset = slot). The blob is parsed
+       back and checked per slot (0 binding mismatches); vs the game signature the kinds/order, per-kind base register, space
+       and b502 match, while the 22 static samplers are dropped and 30 shaders split a count-1 range per slot (reported).
+       --mutate-blob shifts every offset: 42/42 binding_mismatch; a slot relabelled cbv: 41/42
+       (DESIGN.md section 17, evidence/zha8665/)
 
     python3 measure.py <path-to-shaders.rpf> --count 100 --stage PS --lanes 16 --workdir $SCRATCH/p --out $SCRATCH/p.json
     -> 100 PS records: compiles 1, equivalent 1/1, unsupported 99 (81 v_interp_p1_f32, 10 image_load, 4 v_pack_b32_f16,

@@ -17,8 +17,9 @@ import measure
 import rpf9_shaders
 
 DUMP, RPF, WORK, OUT = sys.argv[1:5]
-ONLY = sys.argv[5] if len(sys.argv) > 5 else ""
-PLAN = sys.argv[6] if len(sys.argv) > 6 else gpu_bindings.PLAN
+ONLY = sys.argv[5] if len(sys.argv) > 5 and not sys.argv[5].startswith("--") else ""
+SHIFT = 1 if "--mutate-blob" in sys.argv else 0
+PLAN = next((a for a in sys.argv[6:] if not a.startswith("--")), gpu_bindings.PLAN)
 
 
 def tsv(name, cols):
@@ -84,7 +85,9 @@ for c in calls:
             rows.append(row)
             continue
         game = plan["root_signatures"][rec["rs_sha256"]]
-        problems = gpu_bindings.problems(game, lay)
+        blob = gpu_bindings.signature(lay, SHIFT)
+        problems = gpu_bindings.problems(game, lay) + gpu_bindings.signature_matches(blob, lay)
+        row["differences"] = gpu_bindings.differences(game, lay)
         declared = declarations_of(hlsl)
         expected = {"%s%d" % (entry["kind"], entry["index"]): (entry["register"], entry["space"])
                     for entry in lay["slots"].values()}
@@ -100,7 +103,10 @@ for c in calls:
         path = os.path.join(WORK, "cs_gpu_%s.hlsl" % sha[:16])
         with open(path, "w") as fh:
             fh.write(hlsl)
-        status, detail = measure.compile_and_validate(hlsl, "CS", WORK, "gpu" + sha[:8])
+        rootsig = os.path.join(WORK, "rs_%s.rts0" % sha[:16])
+        with open(rootsig, "wb") as fh:
+            fh.write(blob)
+        status, detail = measure.compile_and_validate(hlsl, "CS", WORK, "gpu" + sha[:8], rootsig=rootsig)
         row["status"] = status if not problems else "binding_mismatch"
         row["detail"] = "; ".join(problems)[:200] if problems else detail
     except binding_plan.PlanError as e:

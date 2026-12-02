@@ -40,7 +40,7 @@
     ],
     "tidig": 3
    },
-   "lift_ms": 1.056,
+   "lift_ms": 0.605,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -72,7 +72,7 @@
     ],
     "tidig": 3
    },
-   "lift_ms": 0.655,
+   "lift_ms": 0.661,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -104,7 +104,7 @@
     ],
     "tidig": 3
    },
-   "lift_ms": 0.803,
+   "lift_ms": 0.817,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -136,7 +136,7 @@
     ],
     "tidig": 3
    },
-   "lift_ms": 1.177,
+   "lift_ms": 1.001,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -168,7 +168,7 @@
     ],
     "tidig": 3
    },
-   "lift_ms": 0.429,
+   "lift_ms": 0.763,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -200,7 +200,7 @@
     ],
     "tidig": 3
    },
-   "lift_ms": 0.697,
+   "lift_ms": 1.21,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -232,7 +232,7 @@
     ],
     "tidig": 3
    },
-   "lift_ms": 0.941,
+   "lift_ms": 1.627,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -264,7 +264,7 @@
     ],
     "tidig": 3
    },
-   "lift_ms": 1.436,
+   "lift_ms": 1.228,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -296,7 +296,7 @@
     ],
     "tidig": 3
    },
-   "lift_ms": 0.455,
+   "lift_ms": 0.439,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -328,7 +328,7 @@
     ],
     "tidig": 3
    },
-   "lift_ms": 0.733,
+   "lift_ms": 0.762,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -360,7 +360,7 @@
     ],
     "tidig": 3
    },
-   "lift_ms": 1.203,
+   "lift_ms": 1.096,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -392,7 +392,7 @@
     ],
     "tidig": 3
    },
-   "lift_ms": 2.506,
+   "lift_ms": 1.441,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -424,7 +424,7 @@
     ],
     "tidig": 3
    },
-   "lift_ms": 0.788,
+   "lift_ms": 0.469,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -456,7 +456,7 @@
     ],
     "tidig": 3
    },
-   "lift_ms": 1.649,
+   "lift_ms": 0.787,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -488,7 +488,7 @@
     ],
     "tidig": 3
    },
-   "lift_ms": 1.238,
+   "lift_ms": 1.375,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -520,7 +520,7 @@
     ],
     "tidig": 3
    },
-   "lift_ms": 2.9,
+   "lift_ms": 2.369,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -551,7 +551,7 @@
     ],
     "tidig": 2
    },
-   "lift_ms": 0.473,
+   "lift_ms": 0.431,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -582,7 +582,7 @@
     ],
     "tidig": 2
    },
-   "lift_ms": 0.585,
+   "lift_ms": 0.658,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -613,7 +613,7 @@
     ],
     "tidig": 2
    },
-   "lift_ms": 0.79,
+   "lift_ms": 0.774,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -644,7 +644,7 @@
     ],
     "tidig": 2
    },
-   "lift_ms": 0.946,
+   "lift_ms": 0.94,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -675,7 +675,7 @@
     ],
     "tidig": 2
    },
-   "lift_ms": 0.706,
+   "lift_ms": 0.423,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -706,7 +706,7 @@
     ],
     "tidig": 2
    },
-   "lift_ms": 1.158,
+   "lift_ms": 0.734,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -737,7 +737,7 @@
     ],
     "tidig": 2
    },
-   "lift_ms": 1.612,
+   "lift_ms": 0.899,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -768,7 +768,7 @@
     ],
     "tidig": 2
    },
-   "lift_ms": 2.161,
+   "lift_ms": 1.156,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -799,7 +799,7 @@
     ],
     "tidig": 2
    },
-   "lift_ms": 0.435,
+   "lift_ms": 0.415,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -830,7 +830,7 @@
     ],
     "tidig": 2
    },
-   "lift_ms": 0.868,
+   "lift_ms": 0.705,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -861,7 +861,7 @@
     ],
     "tidig": 2
    },
-   "lift_ms": 1.021,
+   "lift_ms": 1.023,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -892,7 +892,7 @@
     ],
     "tidig": 2
    },
-   "lift_ms": 1.505,
+   "lift_ms": 1.705,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -923,7 +923,7 @@
     ],
     "tidig": 2
    },
-   "lift_ms": 0.429,
+   "lift_ms": 0.733,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -954,7 +954,7 @@
     ],
     "tidig": 2
    },
-   "lift_ms": 0.779,
+   "lift_ms": 1.337,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -985,7 +985,7 @@
     ],
     "tidig": 2
    },
-   "lift_ms": 1.226,
+   "lift_ms": 2.092,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -1016,7 +1016,7 @@
     ],
     "tidig": 2
    },
-   "lift_ms": 1.659,
+   "lift_ms": 1.622,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -1047,7 +1047,7 @@
     ],
     "tidig": 2
    },
-   "lift_ms": 0.519,
+   "lift_ms": 0.329,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -1078,7 +1078,7 @@
     ],
     "tidig": 2
    },
-   "lift_ms": 0.709,
+   "lift_ms": 0.801,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -1109,7 +1109,7 @@
     ],
     "tidig": 2
    },
-   "lift_ms": 1.082,
+   "lift_ms": 0.62,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -1140,7 +1140,7 @@
     ],
     "tidig": 2
    },
-   "lift_ms": 0.82,
+   "lift_ms": 0.748,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -1171,7 +1171,7 @@
     ],
     "tidig": 2
    },
-   "lift_ms": 1.427,
+   "lift_ms": 1.013,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -1202,7 +1202,7 @@
     ],
     "tidig": 2
    },
-   "lift_ms": 1.18,
+   "lift_ms": 1.063,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -1233,7 +1233,7 @@
     ],
     "tidig": 2
    },
-   "lift_ms": 0.563,
+   "lift_ms": 0.78,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -1264,7 +1264,7 @@
     ],
     "tidig": 2
    },
-   "lift_ms": 0.787,
+   "lift_ms": 0.772,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -1295,7 +1295,7 @@
     ],
     "tidig": 2
    },
-   "lift_ms": 1.414,
+   "lift_ms": 0.818,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -1326,7 +1326,7 @@
     ],
     "tidig": 2
    },
-   "lift_ms": 0.473,
+   "lift_ms": 0.431,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,

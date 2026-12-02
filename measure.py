@@ -16,7 +16,7 @@ import lift
 DXC = os.environ.get("DXC_DIR") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "dxc")
 
 
-def compile_and_validate(hlsl, stage, workdir, tag):
+def compile_and_validate(hlsl, stage, workdir, tag, rootsig=None):
     profile = {"VS": "vs_6_0", "PS": "ps_6_0", "CS": "cs_6_0", "GS": "gs_6_0", "MS": "ms_6_0"}.get(stage)
     if profile is None:
         return "no_profile", "no DXC profile for stage %s" % stage
@@ -24,8 +24,10 @@ def compile_and_validate(hlsl, stage, workdir, tag):
     dxil_path = os.path.join(workdir, tag + ".dxil")
     with open(hlsl_path, "w") as fp:
         fp.write(hlsl)
-    p = subprocess.run([os.path.join(DXC, "bin", "dxc"), "-T", profile, "-E", "main", "-Gis", "-Fo", dxil_path, hlsl_path],
-                       capture_output=True, text=True, timeout=120)
+    command = [os.path.join(DXC, "bin", "dxc"), "-T", profile, "-E", "main", "-Gis", "-Fo", dxil_path]
+    if rootsig is not None:
+        command += ["-setrootsignature", rootsig]
+    p = subprocess.run(command + [hlsl_path], capture_output=True, text=True, timeout=120)
     if p.returncode != 0:
         os.remove(hlsl_path)
         return "dxc_error", (p.stdout + p.stderr).strip().splitlines()[0][:200]
