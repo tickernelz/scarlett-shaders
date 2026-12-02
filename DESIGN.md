@@ -823,7 +823,7 @@ readback stage (section 6) is where that cost gets measured.
 ## 21. Integration of the MS lift: mask branches, SDWA, VOP3 modifiers, indexed loads and the denormal mode
 
 This branch starts from `main` after PR #29 and #31 and adds only the features that lived on
-`zha8744-b4`, one commit per feature. Where both sides modelled the same thing the main model
+the M8 branch, one commit per feature. Where both sides modelled the same thing the main model
 stays: the per-lane EXEC predicate, the `s_and_saveexec_b64` destination register, the `uint vK`
 seed declarations, and the PS/VS/MIMG work already in main.
 

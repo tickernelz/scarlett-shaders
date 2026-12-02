@@ -1,4 +1,4 @@
-MS gate on the RX 6800 XT (vkd3d-proton under Wine), 2026-12-03, branch zha8869-integration.
+MS gate on the RX 6800 XT (vkd3d-proton under Wine), 2026-12-03.
 
 All commands from the repository root, <rpf> = /mnt/d/Games/GTAVI-xbox/games/GTA6.Xbox.v1.0.2.1/shaders.rpf,
 DXC_DIR tools/dxc.
