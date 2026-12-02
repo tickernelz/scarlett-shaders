@@ -54,3 +54,8 @@ Measured and left unchanged
 
 Files
   prepare.json, jobs.txt, parity.json, gpu.log
+
+  Preserve-denormal reference (negative control for the flush):
+  vectors.py with the SP flush in _call and fma_ref removed, compared against this same readback:
+    plain 18/21, Gis 18/21, 3 mismatched words, one each in the three TransformSkinEntityMask records.
+    Record 46 still passes, so the flush and the fused signed-zero rule are separate causes.
