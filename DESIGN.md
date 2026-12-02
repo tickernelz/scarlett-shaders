@@ -22,7 +22,7 @@ shaders.rpf --RPF9 reader--> DXBC (SFI0 ISG1 OSG1 PSV0 HASH DXIL PRIV)
                                            v
                 binding plan (root signature + ISG1/OSG1 + ABI VGPR)
                                            v
-                          HLSL (kit/shaders/lift.py)
+                          HLSL (kit/shaders/lift/)
                                            v
                dxc -T <stage>_6_x  ->  DXIL blob  ->  dxv (validator)
                                            v
@@ -33,7 +33,7 @@ Two paths, one lifter (reasonable because `TuxBox docs/SHADERS.md:147`: "a reque
 signature can't be translated offline" - proven again here: 47/100 MS records of TuxBox refuse with
 `mesh root signature missing`):
 
-1. **Offline bulk** - `measure.py` -> `lift.py` for all 26,503 records whose root signature is in the PS-cache/record.
+1. **Offline bulk** - `measure.py` -> `lift/` for all 26,503 records whose root signature is in the PS-cache/record.
 2. **At pipeline creation** - `M2 (d3d12_xs) CreatePipelineState` calls the same lifter with the root signature from the `D3D12X`
    pipeline desc; the result goes into the disk + memory cache. The interface is in section 5.
 
@@ -199,7 +199,7 @@ available (path 2) and its cache key changes. Cache: disk (`<cache>/<key>.dxil` 
 
 "Done" (module rule): the validator **and** a readback on the RX 6800 XT return the expected words.
 Recorded risks:
-- `lift.py` renders `v_fma_f32` as DXIL `mad()`; DXIL does not guarantee fusion (one rounding) while the evaluator models `mad` as a*b+c with
+- `lift/` renders `v_fma_f32` as DXIL `mad()`; DXIL does not guarantee fusion (one rounding) while the evaluator models `mad` as a*b+c with
   one rounding. The readback gate proves it; on failure the lifter must render an explicit `fma` or re-evaluate denormal/flush behaviour.
 - **Ambiguous target ops** (`lift.AMBIGUOUS_TARGET`: `v_mad_f32`, `v_mac_f32`, `v_madak_f32`, `v_madmk_f32`, `v_fma_legacy_f32`,
   `v_fmac_legacy_f32`): the same word carries a fused name on gfx1030 and an unfused (two-rounding) name on gfx1010. The lifter refuses them

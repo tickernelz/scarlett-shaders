@@ -22,7 +22,7 @@ The repository ships code and measured evidence, not game data. `shaders.rpf`, t
 | `rpf9_shaders.py` | RPF9 archive reader: records, names, DEFLATE payload, DXBC/FSSM parse, cache |
 | `shader_pack.py` | reads the engine pipeline cache in the archive tail and joins its compute entries to the records |
 | `amdgcn.py` | GFX10 instruction decoder (fields, operands, encoding format) |
-| `lift.py` | RDNA2 to HLSL template; the only place that renders shader code |
+| `lift/` | RDNA2 to HLSL template; the only place that renders shader code |
 | `evaluate.py` | CPU evaluator for ISA reference and lifted HLSL, used for equivalence |
 | `vectors.py` | per-op test vectors: ISA reference against the rendered HLSL |
 | `measure.py` | lifts N records, compiles with DXC, validates with dxv, compares on the CPU |
