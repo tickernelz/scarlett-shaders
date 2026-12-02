@@ -28,6 +28,15 @@ jobs:
             | grep -E '^\+\s*#' \
             | grep -v -E '^\+\s*#!' || true)
           [ -z "$added" ] || { echo "$added"; exit 1; }
+      - name: No internal task ids
+        run: |
+          hits=$(git grep -inE 'zha[-_]?[0-9]{3,}' || true)
+          [ -z "$hits" ] || { echo "$hits"; exit 1; }
+      - name: File size cap (2,000 lines)
+        run: |
+          bad=$(git ls-files -z '*.py' '*.md' '*.yml' '*.yaml' '*.hlsl' \
+            | xargs -0 wc -l | awk '$1 > 2000 && $2 != "total"')
+          [ -z "$bad" ] || { echo "$bad"; exit 1; }
       - name: Decoder, lifter and evaluator vectors
         run: python3 vectors.py
       - name: Unit tests

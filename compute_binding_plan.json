@@ -1,6 +1,6 @@
 {
  "label": "user SGPR -> root parameter per compute PSO. s0..s3 are driver-owned and no shader reads them before writing; root parameters follow from s4 in parameter order (descriptor table = 1 SGPR, a 32-bit pointer whose high word the shader zeroes; constants = 1 SGPR per 32-bit value); group-id SGPRs follow the user SGPRs. isa.table_slots: 32-byte table slots the shader loads, kind from the op that consumes the descriptor (image_read = image_load only: SRV or read-only UAV)",
- "generator": "python3 binding_plan.py build <compute dump dir> --names evidence/zha8633/cs_gate.json",
+ "generator": "python3 binding_plan.py build <compute dump dir> --names evidence/compute-lift/cs_gate.json",
  "root_signatures": {
   "16a3165714a35eea5d1771e8f422d254fe331dd9b8a262faf6d70c5b1134849d": {
    "version": "1.1",
