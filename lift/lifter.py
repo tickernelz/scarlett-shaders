@@ -228,8 +228,6 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
 
     def interp16(self, ins):
         f = ins.fields
-        if self.stage != "ps":
-            raise Unsupported("vintrp_in_%s" % self.stage, ins.offset)
         if f["high"]:
             raise Unsupported("vintrp_high", ins.offset)
         self.interp_check(f["attr"], f["attrchan"], ins)
