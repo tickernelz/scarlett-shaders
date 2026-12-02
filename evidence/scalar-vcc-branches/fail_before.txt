@@ -1,0 +1,30 @@
+vccnz Unsupported: s_cbranch_vccnz at byte 12 
+execz LIFTED
+execz exported ['0x1', '0x1', '0x1', '0x1', '0x1', '0x1', '0x1', '0x1'] seed 0xcdd392c8
+execz row FAIL
+per-lane mask program LIFTED
+rc=0
+
+== f366853: vcc rows
+vcc branch vccnz taken                   ok
+vcc branch vccnz falls through           ok
+vcc branch vccz taken                    ok
+vcc branch vccz falls through            ok
+vcc branch reads the pair write          ok
+exec branch execz takes a cleared mask   ok
+vcc branch per-lane mask is refused      ok
+vcc branch uniform mask is certified     ok
+vcc branch reads the high word           ok
+exec branch reads the high word          ok
+decoded bytes cndmask reads vcc          vopc decoded a phantom sdst: {'op': 1, 'sdst': 4, 'src0': <amdgcn.Operand object at 0x7f7bbeffa440>, 'src1': <amdgcn.Operand object at 0x7f7bbeff9780>}
+decoded bytes vccz reads vcc             vopc decoded a phantom sdst: {'op': 1, 'sdst': 4, 'src0': <amdgcn.Operand object at 0x7f7bbeff9440>, 'src1': <amdgcn.Operand object at 0x7f7bbeff9f40>}
+
+== f366853: decoded byte values
+cndmask decode: [('v_cmp_lt_f32', 'vopc', 4)]
+   hlsl: uint vcc_lo = 0u; uint exec_lo = 0xFFFFFFFFu; uint scc = 0u; uint m0 = 0u;
+   hlsl: v2 = (vcc_lo ? v1 : 0x00000000u);
+   lane0-1 isa/hlsl: [('0x0', '0x0'), ('0x0', '0x0')]
+vccz decode: [('v_cmp_lt_f32', 'vopc', 4)]
+   hlsl: uint vcc_lo = 0u; uint exec_lo = 0xFFFFFFFFu; uint scc = 0u; uint m0 = 0u;
+   hlsl: if ((vcc_lo | vcc_hi) != 0u) {
+   lane0-1 isa/hlsl: [('0x3f800000', '0x3f800000'), ('0x3f800000', '0x3f800000')]

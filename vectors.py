@@ -933,6 +933,7 @@ def run():
             exec_fail += 1
     print("exec_ops fail=%d" % exec_fail)
     total_fail += exec_fail
+    total_fail += vectors_exec.run_vcc_rows()
     tex_fail = 0
     for name, status in texture_ops():
         print("texture %-22s %s" % (name, status))

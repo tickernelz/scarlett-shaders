@@ -10,6 +10,16 @@ from .harness import (img_addr2, img_addr3, img_gather2, img_gather2m, img_gathe
                       interp_value, lane_regs, mem_word, mtb_conv, mtb_field, mtb_pad, ps_system_values, spec_args)
 
 
+def branch_divergence(states):
+    """Offsets where two live lanes take different sides of the same scalar branch."""
+    seen = {}
+    for lane, st in enumerate(states):
+        for offset, taken, live in st.branches:
+            seen.setdefault(offset, {})[lane] = (taken, live)
+    return [offset for offset in sorted(seen)
+            if len({taken for taken, live in seen[offset].values() if live}) > 1]
+
+
 class Isa(object):
     """Reference semantics per op (vectors.REF, from the RDNA2 ISA) driven by the decoder's operands."""
 
@@ -21,6 +31,7 @@ class Isa(object):
         self.vs_fetch = vs_fetch
         if regs is None:
             vid, self.v, self.s, self.vcc = lane_regs(lane, key)
+            self.vcc_hi = 0
             self.v[0] = vid
             if ps_ena is not None:
                 express = {k for k, name in lift.ps_input_vgprs(ps_ena).items() if name in lift.PS_INPUT_HLSL}
@@ -28,6 +39,9 @@ class Isa(object):
                 ps_system_values(lane, ps_ena, self.v)
         else:
             self.v, self.s, self.vcc = regs
+            self.vcc_hi = 0
+        self.wave32 = bool(wave32)
+        self.branches = []
         self.mem = mem
         self.lds = lds
         self.ins = ins
@@ -37,7 +51,11 @@ class Isa(object):
         self.valid = 1
 
     def wr_s(self, dst, value):
-        if dst == 126:
+        if dst == 106:
+            self.vcc = u32(value)
+        elif dst == 107:
+            self.vcc_hi = u32(value)
+        elif dst == 126:
             self.exec_lo = u32(value)
         elif dst == 127:
             self.exec_hi = u32(value)
@@ -45,7 +63,12 @@ class Isa(object):
             self.s[dst] = u32(value)
 
     def wr_pair(self, dst, lo, hi):
-        if dst == 126:
+        if dst == 106:
+            self.vcc = u32(lo)
+            self.vcc_hi = u32(hi)
+        elif dst == 107:
+            raise lift.Unsupported("isa-vcc_hi_pair", 0)
+        elif dst == 126:
             self.exec_lo = u32(lo)
             self.exec_hi = u32(hi)
         elif dst == 127:
@@ -74,6 +97,12 @@ class Isa(object):
             return f32bits(op.value)
         if op.kind == "vcc_lo":
             return self.vcc
+        if op.kind == "vcc_hi":
+            return self.vcc_hi
+        if op.kind == "exec_lo":
+            return self.exec_lo
+        if op.kind == "exec_hi":
+            return self.exec_hi
         raise lift.Unsupported("eval-" + op.kind, 0)
 
     def ssrc(self, raw, literal):
@@ -81,11 +110,13 @@ class Isa(object):
             return u32(literal if literal is not None else 0)
         if raw == 106:
             return self.vcc
+        if raw == 107:
+            return self.vcc_hi
         if raw == 126:
             return self.exec_lo
         if raw == 127:
             return self.exec_hi
-        if raw in (107, 124):
+        if raw == 124:
             return 0
         if 128 <= raw <= 192:
             return raw - 128
@@ -99,7 +130,7 @@ class Isa(object):
         if raw == 255:
             return u32(literal or 0), u32(literal_hi or 0)
         if raw == 106:
-            return self.vcc, 0
+            return self.vcc, self.vcc_hi
         if raw == 126:
             return self.exec_lo, self.exec_hi
         if raw in (107, 124, 127):
@@ -201,10 +232,16 @@ class Isa(object):
         return ("end", pc)
 
     def branch_taken(self, name):
-        if name in ("s_branch", "s_cbranch_execnz"):
+        if name == "s_branch":
             return True
+        if name == "s_cbranch_vccnz":
+            return (self.vcc | self.vcc_hi) != 0
+        if name == "s_cbranch_vccz":
+            return (self.vcc | self.vcc_hi) == 0
+        if name == "s_cbranch_execnz":
+            return (self.exec_lo | self.exec_hi) != 0
         if name == "s_cbranch_execz":
-            return False
+            return (self.exec_lo | self.exec_hi) == 0
         if name == "s_cbranch_scc1":
             return self.scc == 1
         if name == "s_cbranch_scc0":
@@ -429,7 +466,9 @@ class Isa(object):
                     else:
                         self.exec_hi = (self.exec_hi & ~(1 << (self.lid - 32))) & 0xFFFFFFFF
                 return None
-            self.vcc = 0xFFFFFFFF if cond else 0
+            mask = 0xFFFFFFFF if cond else 0
+            self.vcc = mask
+            self.vcc_hi = 0 if self.wave32 else mask
         elif i.format == "sop2":
             if n.endswith("_b64"):
                 self.sop2_b64(n, f)
@@ -525,9 +564,9 @@ class Isa(object):
             if n == "s_endpgm":
                 return "end"
             if n in lift.SCALAR_BRANCHES:
-                return self.jump(pc, i) if self.branch_taken(n) else None
-            if n in ("s_cbranch_vccz", "s_cbranch_vccnz"):
-                raise lift.Unsupported("isa-" + n, i.offset)
+                taken = self.branch_taken(n)
+                self.branches.append((i.offset, taken, self.stage == "cs" or self.exec_bit() != 0))
+                return self.jump(pc, i) if taken else None
             return None
         elif i.format == "mimg":
             self.image(i)

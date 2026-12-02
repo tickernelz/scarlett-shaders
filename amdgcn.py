@@ -544,7 +544,7 @@ def decode_at(words, pos):
         name = OPCODES.get((fmt, opcode))
     elif fmt == "vopc":
         opcode = ((w >> 17) & 0x7F) | (0x80 if (w >> 24) & 1 else 0)
-        fields = {"op": opcode, "sdst": (w >> 15) & 0x7F, "src0": src8(w & 0xFF, bool((w >> 8) & 1), w1 if n == 2 else None),
+        fields = {"op": opcode, "src0": src8(w & 0xFF, bool((w >> 8) & 1), w1 if n == 2 else None),
                   "src1": Operand("vgpr", (w >> 9) & 0xFF)}
         name = OPCODES.get((fmt, opcode))
     elif fmt in ("vop3", "vop3p"):
