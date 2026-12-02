@@ -1,4 +1,6 @@
-MS gate, device run (2026-12-03), branch zha8744-b3 after the readback and denormal fixes.
+MS gate, device run (2026-12-03), branch zha8862-ms-gate: the MS-gate fixes rebased onto main e0ee918 after the
+package split, replacing PR #30. Same exe sha256 c7bbcd38 as the pre-rebase branch. Two runs in a row, both logs here
+(gpu.log, gpu2.log).
 
 All commands run from the repository root with <rpf> = /mnt/d/Games/GTAVI-xbox/games/GTA6.Xbox.v1.0.2.1/shaders.rpf,
 DXC_DIR tools/dxc (dxc 1.9). The device is the RX 6800 XT through vkd3d-proton under Wine.
@@ -6,21 +8,23 @@ DXC_DIR tools/dxc (dxc 1.9). The device is the RX 6800 XT through vkd3d-proton u
   python3 gpu/parity_run.py prepare <rpf> --count 167 --stage MS --path-prefix Z: --dir <d>
     21 MS records lift and validate (dxc vs_6_0 -Gis + dxv), 42 jobs (21 x plain/Gis), 63 vertices each.
   wine ./parity_gpu.exe --jobs <d>/jobs.txt --indices <d>/indices.bin --mem <d>/mem.bin --out-dir <d>/so
-    "pgpu: done jobs=42 failed=0" (gpu.log); the output buffer is filled with 0xCDCDCDCD before the draw,
+    "pgpu: done jobs=42 failed=0" twice; the output buffer is filled with 0xCDCDCDCD before the draw,
     so a job fails when any word is not written by the shader.
   python3 gpu/parity_run.py compare <rpf> --dir <d>
     before (zha8801-residual.md, same readback): plain 16/21 (13 words), Gis 15/21 (23 words), 6 records rejected needs_wave.
-    after: plain 21/21, Gis 21/21, 0 of 11,151 words mismatched in each variant (parity.json). Two runs in a row both.
+    after: plain 21/21, Gis 21/21, 0 of 11,151 words mismatched in each variant (parity.json), two runs in a row.
   python3 vectors.py; python3 -m unittest discover -s tests
-    vectors 4476/4476, every section fail=0; 51 tests OK, 1 skipped.
+    vectors 4,476/4,476 per op plus decoder 63 and scc 10,752, every section fail=0; 76 tests OK, 1 skipped.
   python3 measure.py <rpf> --count 100 --lanes 16 and --stage MS
-    mixed compiles 32, equivalent 32/32; MS compiles 21, equivalent 21/21.
+    mixed compiles 38, equivalent 38/38; MS compiles 21, equivalent 21/21.
 
 Negative controls
   - One bit flipped in the readback of record 46 (word 0, sign bit): compare reports plain 20/21 with one
     mismatched word in that record; the corrupted file was then restored and re-compared to 21/21.
   - compare --nudge and the mem window offset do not reach the oracle (vectors has no ulp_from_key/ulp_key
     and evaluate.mem_word is not the function the interpreter reads), so they are not valid controls here.
+  - The preserve-denormal negative control below was measured on the pre-rebase tree; the device gate here
+    re-confirms the flush result on the rebased tree (21/21 both variants, 0 words).
 
 What the 6 rejections were
   1. Harness, not shader: the exporting geometry shader stored each component as a separate dword. On this
@@ -44,6 +48,14 @@ What the 6 rejections were
   4. vectors.py duplicated evaluate's f2i/f2u conversion helpers; the REF entries now use evaluate's,
      one definition, same values as before.
 
+Rebase note
+  PR #30 could not merge: the branch predated the evaluate/ and lift/ package split and #19-#29 landed
+  overlapping work on main. This branch carries only the commits main lacked (git cherry marks all ten as
+  absent), with the later main rules kept where both sides modelled the same feature, plus three harness
+  corrections the port needed: EXP gating stays PS-only (the devicematched ISA values for masked VS/MS
+  lanes), the interpreter keeps the seeded VGPR value over an emitted "uint vK = 0u" prologue declaration
+  (while honouring real initialisers), and vid is the lane index instead of the EDGE seed for lanes 8..15.
+
 Measured and left unchanged
   DXIL float-to-uint/float-to-int conversions on this device give 0 for NaN and for negative inputs
   (measured: (uint)asfloat(0x7FC00000) = 0x00000000, (uint)(-1.0) = 0), while the ISA reference gives
@@ -53,9 +65,9 @@ Measured and left unchanged
   The console denormal mode and float-to-integer conversion results remain unproven on console hardware.
 
 Files
-  prepare.json, jobs.txt, parity.json, gpu.log
+  prepare.json, jobs.txt, parity.json, gpu.log (run 1), gpu2.log (run 2)
 
-  Preserve-denormal reference (negative control for the flush):
-  vectors.py with the SP flush in _call and fma_ref removed, compared against this same readback:
+  Preserve-denormal reference (negative control for the flush, pre-rebase tree):
+  vectors.py with the SP flush in _call and fma_ref removed, compared against the same readback:
     plain 18/21, Gis 18/21, 3 mismatched words, one each in the three TransformSkinEntityMask records.
     Record 46 still passes, so the flush and the fused signed-zero rule are separate causes.

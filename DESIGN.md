@@ -882,11 +882,14 @@ class section 18 refuses offline.
   and the reference `sdwa_src`/`sdwa_dst` compute them). For VOPC the SDWA word additionally carries the destination SGPR in
   [14:8] and the source kinds in bits 23 and 31 (measured by assembling variants with llvm-mc and by disassembling the records).
   `sext`/`neg`/`abs` in SDWA are refused (`sdwa_mod_*`); none appear in a 120-record MS sample.
-- **Initial VGPR values.** `render_env` now seeds `v0` from `lane_regs` as well, and the HLSL interpreter treats the emitted
-  `uint vK = 0u;` declaration of a VGPR as a declaration rather than an assignment, so the harness's input registers survive
-  into the interpreted HLSL. Without it, a shader whose first read of an input register is masked off by EXEC (the MS prologue
-  reads `v5` through `v_readfirstlane_b32`) silently compared a zero against the seeded value. This is the same treatment the
-  SGPRs already get through the `_rc` initializer.
+- **Initial VGPR values.** `render_env` seeds VGPRs and SGPRs from `lane_regs`, and the HLSL interpreter keeps the seeded value
+  when the lifted code emits the prologue declaration `uint vK = 0u;` (only that exact zero declaration is skipped; any real
+  initialiser still runs), so a shader whose first read of an input register is masked off by EXEC (the MS prologue reads `v5`
+  through `v_readfirstlane_b32`) sees the hardware-seeded value instead of zero. `vid` is the lane index, not the EDGE pattern:
+  the EDGE words seed uninitialised registers only, and an EDGE `vid` for lanes 8..15 made `v_mbcnt_*` and the lane expression
+  disagree with the ISA and with the device (measured: fixing it moves mixed-100 and MS-100 CPU equivalence from 30/38 and 0/21
+  to 38/38 and 21/21). The ISA reference exports for vs/ms/cs are not gated by EXEC (the device gate matched the ISA values for
+  masked VS/MS lanes); PS keeps the measured valid/vm rule.
 
 **Not covered.** The `mul_legacy` FTZ model and `v_rcp_iflag_f32` remain model-only (section 2's device gate is the arbiter);
 the omod+clamp order (above); divergent wave masks in general; `v_madak_f32`, `v_mac_f32`, `v_mad_f32` and `v_madmk_f32` (the
