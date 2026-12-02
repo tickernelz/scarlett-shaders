@@ -7,6 +7,7 @@ import amdgcn
 from .tables import (ALU1, ALU2, ALU3, CMP, EXP_TARGETS, F, MUBUF_DWORD_LOADS, MUBUF_NULL_SOFFSET,
                      NOP_SOPP, SCALAR_BRANCHES, SCC_EXPR, SENDMSG_NO_EFFECT, SMEM_DWORD_LOADS,
                      SMEM_NULL_SOFFSET, SOP1, SOP2, SOPC, TAKEN, TESTED, U, Unsupported)
+from . import modifiers
 from .prelude import PS_INPUT_HLSL, cs_layout, ps_input_vgprs
 from .lane import LaneOps
 from .image import ImageOps
@@ -177,14 +178,36 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
             return "exec_lo"
         raise Unsupported("operand-" + op.kind, self.offset, op.kind)
 
-    def emit(self, dst, spec, values):
+    def emit(self, dst, spec, values, mods=None):
         expr, kind = spec
         expr = self.subst(expr, values)
+        if mods is not None:
+            expr = modifiers.hlsl_result(expr, mods[0], mods[1])
         if kind == F:
             expr = "asuint(%s)" % expr
         if expr == "Unsupported":
             raise Unsupported("template_unverified", self.offset)
         self.vw(dst, expr)
+
+    def vop3_src(self, f, k):
+        op = (f["src0"], f["src1"], f["src2"])[k]
+        neg, ab = f["neg"][k], f["abs"][k]
+        if not (neg or ab):
+            return self.operand(op)
+        if op.kind in ("literal", "iconst", "fconst"):
+            raise Unsupported("vop3_modifier_const", self.offset, "%s on %s %r" % ("neg" if neg else "abs", op.kind, op.value))
+        return modifiers.hlsl_source(self.operand(op), neg, ab)
+
+    def vop3_cmp(self, ins):
+        f = ins.fields
+        if f["vdst"] > 106:
+            raise Unsupported("vop3_cmp_sdst_%d" % f["vdst"], ins.offset)
+        modifiers.check(f, ins.offset, F, sources=(1, 1, 0), result=False)
+        cond = self.subst(self.template(CMP, ins.name)[0], {"a": self.vop3_src(f, 0), "b": self.vop3_src(f, 1)})
+        self.temps += 1
+        mask = "p%d" % self.temps
+        self.body.append("    uint %s = (%s) ? 0xFFFFFFFFu : 0u;" % (mask, cond))
+        self.store_pair(f["vdst"], mask, "0u")
 
     def lane_expr(self):
         if self.stage == "cs":
@@ -694,20 +717,32 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
             if name == "v_readlane_b32":
                 if self.stage != "cs":
                     raise Unsupported(name, ins.offset)
+                if modifiers.any_set(f):
+                    raise Unsupported("vop3_modifier", ins.offset, name)
                 self.readlane(ins)
                 return
-            if f["clamp"] or f["omod"] or any(f["neg"]) or any(f["abs"]) or any(f["op_sel"]):
-                raise Unsupported("vop3_modifier", ins.offset, "clamp=%s omod=%s neg=%s abs=%s op_sel=%s" % (f["clamp"], f["omod"], f["neg"], f["abs"], f["op_sel"]))
             if name in ("v_interp_p1ll_f16", "v_interp_p2_f16"):
+                if modifiers.any_set(f):
+                    raise Unsupported("vop3_modifier", ins.offset, name)
                 self.interp16(ins)
                 return
             if name in ("v_mbcnt_lo_u32_b32", "v_mbcnt_hi_u32_b32"):
+                if modifiers.any_set(f):
+                    raise Unsupported("vop3_modifier", ins.offset, name)
                 self.mbcnt(ins)
                 return
-            if name == "v_cndmask_b32":
-                self.emit(f["vdst"], ("((c & 1u) != 0u) ? b : a", U), {"a": self.operand(f["src0"]), "b": self.operand(f["src1"]), "c": self.operand(f["src2"])})
+            if name and name.startswith("v_cmp") and not name.startswith("v_cmpx"):
+                self.vop3_cmp(ins)
                 return
-            self.emit(f["vdst"], self.template(ALU3, name), {"a": self.operand(f["src0"]), "b": self.operand(f["src1"]), "c": self.operand(f["src2"]), "d": self.dst_read(f["vdst"])})
+            if name == "v_cndmask_b32":
+                modifiers.check(f, ins.offset, U, sources=(1, 1, 0), result=False)
+                self.emit(f["vdst"], ("((c & 1u) != 0u) ? b : a", U),
+                          {"a": self.vop3_src(f, 0), "b": self.vop3_src(f, 1), "c": self.operand(f["src2"])})
+                return
+            spec = self.template(ALU3, name)
+            mods = modifiers.check(f, ins.offset, spec[1], sources=(1, 1, 1 if modifiers.uses_c(spec) else 0))
+            self.emit(f["vdst"], spec, {"a": self.vop3_src(f, 0), "b": self.vop3_src(f, 1),
+                                        "c": self.vop3_src(f, 2), "d": self.dst_read(f["vdst"])}, mods)
             return
         if ins.format == "vopc":
             if name.startswith("v_cmpx"):
