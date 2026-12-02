@@ -4,7 +4,7 @@ from .tables import Unsupported
 
 
 PRELUDE_HEAD = """ByteAddressBuffer g_mem : register(t0);
-uint _ld(uint a) { return g_mem.Load(a); }
+uint _ld(uint a) { return g_mem.Load(a & 0x3FFFCu); }
 """
 PRELUDE_MATH = """float rcp_iflag(float a) { return 1.0 / asfloat(((asuint(a) & 0x7F800000u) == 0u) ? (asuint(a) & 0x80000000u) : asuint(a)); }
 uint ftz_bits(uint x) { return ((x & 0x7F800000u) == 0u) ? (x & 0x80000000u) : x; }
