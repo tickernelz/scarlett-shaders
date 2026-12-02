@@ -145,6 +145,7 @@ SCC_EXPR = {
 }
 AMBIGUOUS_TARGET = {"v_mad_f32", "v_mac_f32", "v_madak_f32", "v_madmk_f32", "v_fma_legacy_f32", "v_fmac_legacy_f32"}
 NOP_SOPP = {"s_nop", "s_waitcnt", "s_barrier", "s_inst_prefetch", "s_clause", "s_code_end"}
+SENDMSG_NO_EFFECT = {9}
 SMEM_DWORD_LOADS = {"s_buffer_load_dword": 1, "s_buffer_load_dwordx2": 2, "s_buffer_load_dwordx4": 4,
                     "s_buffer_load_dwordx8": 8, "s_buffer_load_dwordx16": 16,
                     "s_load_dword": 1, "s_load_dwordx2": 2, "s_load_dwordx4": 4,

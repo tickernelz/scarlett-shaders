@@ -5,8 +5,8 @@ import struct
 import amdgcn
 
 from .tables import (ALU1, ALU2, ALU3, CMP, EXP_TARGETS, F, MUBUF_DWORD_LOADS, MUBUF_NULL_SOFFSET,
-                     NOP_SOPP, SCALAR_BRANCHES, SCC_EXPR, SMEM_DWORD_LOADS, SMEM_NULL_SOFFSET, SOP1, SOP2,
-                     SOPC, TAKEN, TESTED, U, Unsupported)
+                     NOP_SOPP, SCALAR_BRANCHES, SCC_EXPR, SENDMSG_NO_EFFECT, SMEM_DWORD_LOADS,
+                     SMEM_NULL_SOFFSET, SOP1, SOP2, SOPC, TAKEN, TESTED, U, Unsupported)
 from .prelude import PS_INPUT_HLSL, cs_layout, ps_input_vgprs
 from .lane import LaneOps
 from .image import ImageOps
@@ -705,6 +705,10 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
                     if self.cs_returned:
                         raise Unsupported("cs_barrier_after_return", ins.offset)
                     self.body.append("    _bar();")
+                return
+            if name == "s_sendmsg":
+                if f["simm16"] not in SENDMSG_NO_EFFECT:
+                    raise Unsupported("sendmsg_%d" % f["simm16"], ins.offset)
                 return
             raise Unsupported(name, ins.offset)
         if ins.format == "exp":
