@@ -22,6 +22,7 @@ class Isa(object):
         else:
             vid = regs[0][0] if regs and 0 in regs[0] else lane
             self.v, self.s, self.vcc = regs
+        self.vcc_hi = 0
         self.lid = 0 if stage == "ps" else (vid & (self.wave - 1))
         self.mem = mem
         self.lds = lds
@@ -56,6 +57,7 @@ class Isa(object):
             return
         if dst == 106:
             self.vcc = u32(lo)
+            self.vcc_hi = u32(hi)
             return
         self.s[dst] = u32(lo)
         self.s[dst + 1] = u32(hi)
@@ -78,7 +80,9 @@ class Isa(object):
             return u32(literal if literal is not None else 0)
         if raw == 106:
             return self.vcc
-        if raw in (107, 124, 126, 127):
+        if raw == 107:
+            return self.vcc_hi
+        if raw in (124, 126, 127):
             return 0
         if 128 <= raw <= 192:
             return raw - 128
@@ -92,7 +96,7 @@ class Isa(object):
         if raw == 255:
             return u32(literal or 0), u32(literal_hi or 0)
         if raw == 106:
-            return self.vcc, 0
+            return self.vcc, self.vcc_hi
         if raw == 126:
             return self.exec_lo, self.exec_hi
         if raw in (107, 124, 127):
@@ -178,8 +182,12 @@ class Isa(object):
             raise lift.Unsupported("isa-" + str(i.name), i.offset)
         lift.modifiers.check(f, i.offset, "f", sources=(1, 1, 0), result=False)
         cond = bool(ref(self.modified_src(i, 0), self.modified_src(i, 1)))
-        self.s[f["vdst"]] = 0xFFFFFFFF if cond else 0
-        self.s[f["vdst"] + 1] = 0
+        if f["vdst"] == 106:
+            self.vcc = 0xFFFFFFFF if cond else 0
+            self.vcc_hi = 0
+        else:
+            self.s[f["vdst"]] = 0xFFFFFFFF if cond else 0
+            self.s[f["vdst"] + 1] = 0
 
     def interp(self, attr, chan):
         return interp_value(self.lane, attr, chan)
@@ -401,10 +409,14 @@ class Isa(object):
                         else:
                             self.exec_hi = (self.exec_hi & ~(1 << (self.lid - 32))) & 0xFFFFFFFF
                     return None
-                if f["sdst"] > 104:
+                if f["sdst"] > 106:
                     raise lift.Unsupported("isa-sdwa_cmp_sdst_%d" % f["sdst"], i.offset)
-                self.s[f["sdst"]] = 0xFFFFFFFF if cond else 0
-                self.s[f["sdst"] + 1] = 0
+                if f["sdst"] == 106:
+                    self.vcc = 0xFFFFFFFF if cond else 0
+                    self.vcc_hi = 0
+                else:
+                    self.s[f["sdst"]] = 0xFFFFFFFF if cond else 0
+                    self.s[f["sdst"] + 1] = 0
                 return None
             if i.format not in ("vop1", "vop2") or ref is None:
                 raise lift.Unsupported("isa-sdwa_" + str(n), i.offset)
@@ -469,6 +481,7 @@ class Isa(object):
                         self.exec_hi = (self.exec_hi & ~(1 << (self.lid - 32))) & 0xFFFFFFFF
                 return None
             self.vcc = 0xFFFFFFFF if cond else 0
+            self.vcc_hi = 0
         elif i.format == "sop2":
             if n.endswith("_b64"):
                 self.sop2_b64(n, f)
