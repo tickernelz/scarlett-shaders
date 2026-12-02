@@ -265,7 +265,7 @@ def build(dump, names):
                      "word the shader zeroes; constants = 1 SGPR per 32-bit value); group-id SGPRs follow the user SGPRs. "
                      "isa.table_slots: 32-byte table slots the shader loads, kind from the op that consumes the descriptor "
                      "(image_read = image_load only: SRV or read-only UAV)",
-            "generator": "python3 binding_plan.py build <compute dump dir> --names evidence/zha8633/cs_gate.json",
+            "generator": "python3 binding_plan.py build <compute dump dir> --names evidence/compute-lift/cs_gate.json",
             "root_signatures": dict(sorted(signatures.items())), "shaders": shaders}
 
 

@@ -1,4 +1,4 @@
-"""PC resource bindings for the compute lifter, derived from compute_binding_plan.json (ZHA-8665)."""
+"""PC resource bindings for the compute lifter, derived from compute_binding_plan.json."""
 import json
 import os
 import struct
