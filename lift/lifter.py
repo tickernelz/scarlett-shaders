@@ -800,7 +800,7 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
                 return
             src = self.sop_src(f["ssrc0"], f["literal"])
             dst = "m0" if f["sdst"] == 124 else self.s_dst(f["sdst"])
-            self.body.append("%s = %s;" % (dst, self.subst(self.template(SOP1, name)[0], {"a": src})))
+            self.body.append("%s = %s;" % (dst, self.subst(self.template(SOP1, name)[0], {"a": src, "d": dst})))
             if name not in ("s_mov_b32", "s_mov_b64"):
                 self.scc_known = False
             return
