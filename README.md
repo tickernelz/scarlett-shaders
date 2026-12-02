@@ -121,7 +121,7 @@ Every JSON in `evidence/` is written by the command named next to it in `DESIGN.
 
 ## `05 / contributing`
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md); pull requests use [.github/pull_request_template.md](.github/pull_request_template.md). On every push and pull request, CI runs: no commented-out source lines in a pull request diff, no internal task ids anywhere in the tree, the file-size check, `vectors.py`, and the unit tests. See `.github/workflows/ci.yml`.
+Read [CONTRIBUTING.md](CONTRIBUTING.md); pull requests use [.github/pull_request_template.md](.github/pull_request_template.md). On every push and pull request, CI runs: no commented-out source lines in a pull request diff, no internal task ids anywhere in the tree, the bloated-comment check, the file-size check, `vectors.py`, and the unit tests. See `.github/workflows/ci.yml`.
 
 Where help is wanted:
 

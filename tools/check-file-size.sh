@@ -27,7 +27,12 @@ fi
 is_allowed() {
   local real=$1 a
   for a in "${allowed[@]:-}"; do
-    [ -n "$a" ] && [ "$a" = "$real" ] && return 0
+    [ -n "$a" ] || continue
+    if [ "${a%/}" != "$a" ]; then
+      case "$real" in "${a%/}"/*) return 0 ;; esac
+    elif [ "$a" = "$real" ]; then
+      return 0
+    fi
   done
   return 1
 }

@@ -34,13 +34,12 @@ jobs:
           python3 tools/test_check_comments.py
       - name: No internal task ids
         run: |
-          hits=$(git grep -inE 'zha[-_]?[0-9]{3,}' || true)
-          [ -z "$hits" ] || { echo "$hits"; exit 1; }
+          bash tools/check-task-ids.sh .
           tmp=$(mktemp -d)
           git -C "$tmp" init -q
-          printf 'Z%sA-999\n' H > "$tmp/control.txt"
-          git -C "$tmp" add control.txt
-          git -C "$tmp" grep -inE 'zha[-_]?[0-9]{3,}' >/dev/null || { echo 'negative control: a task id must fail the check'; exit 1; }
+          printf 'see Z%sA-999\n' H > "$tmp/planted.md"
+          git -C "$tmp" add planted.md
+          if bash tools/check-task-ids.sh "$tmp" >/dev/null; then echo 'negative control: a planted task id must fail the check'; exit 1; fi
       - name: File size budget
         run: bash tools/check-file-size.sh
       - name: File size budget negative control
