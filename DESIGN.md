@@ -854,12 +854,15 @@ inputs give 0.
 - `measure.py --count 100 --lanes 16 --stage MS`: compiles 21, equivalent 21/21 (main: 0 compiles).
 - `gpu/parity_run.py prepare ... --stage MS --denorm flush`: 21 lifted, 42 jobs; the device runs
   all 42 with no unwritten word.
-- `compare --denorm flush`: plain 21/21 and Gis 21/21, 0 of 1,019 words mismatched.
+- `compare --denorm flush`: plain 21/21 and Gis 21/21, 0 of 1,019 words mismatched. The
+  comparator checks 1,019 of the 16,632 words the device wrote (6.1%) because a lane outside the
+  record's EXEC mask leaves no expected value; each row and the summary now report the ratio.
 - `compare --denorm preserve` on a readback whose DXIL sha256 is identical to the flush readback:
   also 21/21. Under these seeds the 21 records do not hit a denormal arithmetic path, so the
   preserve mode does not separate here; the mode itself is exercised by vectors.py.
-- Negative control: one bit flipped in the readback of record 46 gives plain 20/21 with one
-  mismatched word.
+- Negative controls: one bit flipped in the readback of record 46 gives plain 20/21 with one
+  mismatched word; one ulp added to every compared word (`--nudge 1`) gives plain 9/21 and
+  Gis 9/21 with 395 mismatched words.
 - Guard: `compare --denorm preserve` against a `--denorm flush` directory prints
   `{"error": "denorm mode mismatch", ...}` and exits 2 without writing a file.
 - `vectors.py` and `vectors.py --denorm preserve`: every section fail=0 including the denorm

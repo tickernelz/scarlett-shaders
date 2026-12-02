@@ -193,4 +193,3 @@ TESTED = {
     "v_sin_f32", "v_sqrt_f32", "v_sub_f32", "v_sub_i32", "v_sub_nc_u32", "v_sub_u32", "v_subrev_f32",
     "v_subrev_i32", "v_subrev_nc_u32", "v_subrev_u32", "v_trunc_f32", "v_xad_u32", "v_xnor_b32", "v_xor3_b32",
     "v_xor_b32", "v_perm_b32", "v_rcp_iflag_f32", "s_bitset1_b32", "v_cvt_f16_f32"}
-

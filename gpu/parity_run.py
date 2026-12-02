@@ -238,6 +238,13 @@ def same_word(a, b, ulps=0):
     return ulps > 0 and vectors.ulp_distance(a, b) <= ulps
 
 
+def nudge_word(word, steps):
+    w = word & 0xFFFFFFFF
+    if is_nan_bits(w):
+        return w
+    return (w & 0x80000000) | (((w & 0x7FFFFFFF) + steps) & 0x7FFFFFFF)
+
+
 ULP_TABLE_PATH = os.path.join(HERE, "ulp_table.json")
 
 
@@ -313,6 +320,8 @@ def compare(args):
                         if want[k] is None:
                             continue
                         got = words[base + n * 4 + k]
+                        if args.nudge:
+                            got = nudge_word(got, args.nudge)
                         budget = args.force_budget or (tgt_tol[k] if tgt_tol else 0)
                         delta = 0 if same_word(got, want[k], 0) else 0xFFFFFFFF
                         checked += 1
@@ -326,22 +335,25 @@ def compare(args):
                                 first = "vid=%d %s.%s gpu=%08x isa=%08x ulp=%d budget=%d" % (
                                     vid, tgt, "xyzw"[k], got, want[k] & 0xFFFFFFFF, delta, budget)
             results.append({"index": i, "name": row["name"], "variant": tag, "status": "ok",
-                            "vertices": per_vertex, "words": checked, "mismatch": bad, "first": first,
+                            "vertices": per_vertex, "words": checked, "written": per_vertex * len(targets) * 4,
+                            "mismatch": bad, "first": first,
                             "targets": targets, "dxil_sha256": info["sha256"],
                             "tolerated_words": tolerated, "widest_ulp": widest})
-    name = "parity.json" if (args.vid_offset == 0 and args.mem_offset == 0 and args.nudge == 0 and not args.force_budget) else \
-        "parity_vid_offset%d_mem_offset%d_nudge%d_budget%d.json" % (
-            args.vid_offset, args.mem_offset, args.nudge, args.force_budget)
+    name = "parity_denorm_%s.json" % args.denorm if (args.vid_offset == 0 and args.mem_offset == 0 and args.nudge == 0 and not args.force_budget) else \
+        "parity_vid_offset%d_mem_offset%d_nudge%d_budget%d_denorm_%s.json" % (
+            args.vid_offset, args.mem_offset, args.nudge, args.force_budget, args.denorm)
     with open(os.path.join(args.dir, name), "w") as f:
-        json.dump(results, f, indent=1)
+        json.dump({"denorm": args.denorm, "denorm_recorded": recorded, "results": results}, f, indent=1)
     ok_variants = [r for r in results if r["status"] == "ok"]
     for tag in ("plain", "Gis"):
         sel = [r for r in ok_variants if r["variant"] == tag]
         passed = [r for r in sel if r["mismatch"] == 0]
         words = sum(r["words"] for r in sel)
+        written = sum(r.get("written", 0) for r in sel)
         mism = sum(r["mismatch"] for r in sel)
-        print(json.dumps({"variant": tag, "records": len(sel), "pass": len(passed),
-                          "words": words, "mismatch": mism,
+        print(json.dumps({"variant": tag, "denorm": args.denorm, "records": len(sel), "pass": len(passed),
+                          "words": words, "written": written,
+                          "coverage": round(words / written, 4) if written else None, "mismatch": mism,
                           "tolerated_words": sum(r["tolerated_words"] for r in sel),
                           "widest_ulp": max([r["widest_ulp"] for r in sel] or [0]),
                           "failing": [r["name"] for r in sel if r["mismatch"]][:8]}, indent=1))

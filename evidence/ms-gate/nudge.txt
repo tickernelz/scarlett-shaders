@@ -1,0 +1,5 @@
+command: python3 gpu/parity_run.py compare <rpf> --dir <d> --denorm flush --nudge 1
+file: parity_vid_offset0_mem_offset0_nudge1_budget0_denorm_flush.json
+denorm=flush denorm_recorded=flush
+plain records=21 pass=9 mismatch=395 first=vid=8 pos0.x gpu=ff800001 isa=ff800000 ulp=4294967295 budget=0
+Gis records=21 pass=9 mismatch=395 first=vid=8 pos0.x gpu=ff800001 isa=ff800000 ulp=4294967295 budget=0

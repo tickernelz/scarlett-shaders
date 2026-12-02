@@ -9,7 +9,20 @@ DXC_DIR tools/dxc.
     "pgpu: done jobs=42 failed=0"; the output buffer is filled with 0xCDCDCDCD first, so a job fails
     when any word is left unwritten (0 here).
   python3 gpu/parity_run.py compare <rpf> --dir <d> --denorm flush
-    plain 21/21 and Gis 21/21, 0 of 1,019 words mismatched (parity_flush.json).
+    plain 21/21 and Gis 21/21, 0 of 1,019 words mismatched (parity_denorm_flush.json,
+    copied to parity_flush.json). The file is {"denorm", "denorm_recorded", "results"},
+    and the default name carries the mode.
+
+Coverage of the comparator:
+  each record writes 63 vertices x 3 targets x 4 words = 756 words (16,632 for 21 records),
+  and compare checks 1,019 of them (6.1%). The gap is the EXEC gate in the reference: a lane
+  outside the record's EXEC mask writes no register, so the ISA has no expected value and the
+  word is skipped. Record 46 checks 48 words across 6 of 63 vertices. Every result row now
+  carries "words" and "written", and the summary prints "coverage", so the ratio is auditable.
+  At this coverage the device preserve control cannot separate flush from preserve; its own
+  numbers are in the preserve section. Whether device coverage must be restored (expected
+  value for inactive lanes) or vectors.py alone carries the mode is an open decision on the
+  parent issue.
 
 Preserve mode:
   python3 gpu/parity_run.py prepare ... --denorm preserve, then compare --denorm preserve on a readback
@@ -22,6 +35,10 @@ Controls:
     mismatched word, Gis 21/21; the corrupt copy was deleted afterwards.
   - compare --denorm preserve against the flush directory: {"error": "denorm mode mismatch",
     "recorded": "flush", "run": "preserve"}, exit 2, no file written (guard.txt).
+  - one ulp added to every compared word: compare --nudge 1 on the flush readback gives plain
+    9/21 and Gis 9/21 with 395 mismatched words (first: vid=8 pos0.x gpu=ff800001
+    isa=ff800000); before this change the flag only renamed the output and moved nothing
+    (nudge.txt).
 
 Other gates on the same tree:
   python3 vectors.py                                   every section fail=0, denorm fail=0
