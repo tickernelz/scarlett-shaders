@@ -28,6 +28,7 @@ class Isa(object):
                 ps_system_values(lane, ps_ena, self.v)
         else:
             self.v, self.s, self.vcc = regs
+        self.vcc_hi = 0
         self.mem = mem
         self.lds = lds
         self.ins = ins
@@ -50,6 +51,9 @@ class Isa(object):
             self.exec_hi = u32(hi)
         elif dst == 127:
             raise lift.Unsupported("isa-exec_hi_pair", 0)
+        elif dst == 106:
+            self.vcc = u32(lo)
+            self.vcc_hi = u32(hi)
         else:
             self.s[dst] = u32(lo)
             self.s[dst + 1] = u32(hi)
@@ -81,11 +85,13 @@ class Isa(object):
             return u32(literal if literal is not None else 0)
         if raw == 106:
             return self.vcc
+        if raw == 107:
+            return self.vcc_hi
         if raw == 126:
             return self.exec_lo
         if raw == 127:
             return self.exec_hi
-        if raw in (107, 124):
+        if raw == 124:
             return 0
         if 128 <= raw <= 192:
             return raw - 128
@@ -99,7 +105,7 @@ class Isa(object):
         if raw == 255:
             return u32(literal or 0), u32(literal_hi or 0)
         if raw == 106:
-            return self.vcc, 0
+            return self.vcc, self.vcc_hi
         if raw == 126:
             return self.exec_lo, self.exec_hi
         if raw in (107, 124, 127):
@@ -417,6 +423,7 @@ class Isa(object):
                         self.exec_hi = (self.exec_hi & ~(1 << (self.lid - 32))) & 0xFFFFFFFF
                 return None
             self.vcc = 0xFFFFFFFF if cond else 0
+            self.vcc_hi = 0
         elif i.format == "sop2":
             if n.endswith("_b64"):
                 self.sop2_b64(n, f)
