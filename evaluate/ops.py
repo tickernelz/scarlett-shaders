@@ -52,13 +52,13 @@ def fma_float(a, b, c):
     fa, fb, fc = f32(a), f32(b), f32(c)
     for value in (fa, fb, fc):
         if math.isnan(value):
-            return value
+            return f32(0x7FC00000 | (f32bits(value) & 0x80000000))
     if math.isinf(fa) or math.isinf(fb):
         if fa == 0.0 or fb == 0.0:
-            return math.nan
+            return f32(0xFFC00000)
         sgn = math.copysign(1.0, fa) * math.copysign(1.0, fb)
         if math.isinf(fc) and math.copysign(1.0, fc) != sgn:
-            return math.nan
+            return f32(0xFFC00000)
         return math.inf if sgn > 0 else -math.inf
     if math.isinf(fc):
         return fc
@@ -182,7 +182,7 @@ def flush_denormal_bits(b):
 def rcp(x):
     v = f32(flush_denormal_bits(u32(x)))
     if math.isnan(v):
-        return 0x7FC00000
+        return (u32(x) & 0x80000000) | 0x7FC00000
     if v == 0.0:
         return 0x7F800000 if math.copysign(1, v) > 0 else 0xFF800000
     if math.isinf(v):
@@ -192,8 +192,10 @@ def rcp(x):
 
 def rsq(x):
     v = f32(flush_denormal_bits(u32(x)))
-    if math.isnan(v) or v < 0.0:
-        return 0x7FC00000
+    if math.isnan(v):
+        return (u32(x) & 0x80000000) | 0x7FC00000
+    if v < 0.0:
+        return 0xFFC00000
     if v == 0.0:
         return 0x7F800000
     if math.isinf(v):
@@ -203,8 +205,10 @@ def rsq(x):
 
 def sqrt_(x):
     v = f32(flush_denormal_bits(u32(x)))
-    if math.isnan(v) or v < 0.0:
-        return 0x7FC00000
+    if math.isnan(v):
+        return (u32(x) & 0x80000000) | 0x7FC00000
+    if v < 0.0:
+        return 0xFFC00000
     return flush_denormal_bits(f32bits(math.sqrt(v)))
 
 
