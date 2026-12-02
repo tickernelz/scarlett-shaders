@@ -226,6 +226,29 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
         else:
             self.body.append("uint %s = %s;" % (name, value))
 
+    def interp16(self, ins):
+        f = ins.fields
+        if self.stage != "ps":
+            raise Unsupported("vintrp_in_%s" % self.stage, ins.offset)
+        if f["high"]:
+            raise Unsupported("vintrp_high", ins.offset)
+        self.interp_check(f["attr"], f["attrchan"], ins)
+        if ins.name == "v_interp_p1ll_f16":
+            self.vw(f["vdst"], "0u")
+            return
+        self.vw(f["vdst"], "(%s & 0xFFFF0000u) | f32tof16(in%d.%s)"
+                % (self.dst_read(f["vdst"]), f["attr"], "xyzw"[f["attrchan"]]))
+
+    def interp_check(self, attr, chan, ins):
+        if self.stage != "ps":
+            raise Unsupported("vintrp_in_%s" % self.stage, ins.offset)
+        if self.sig_regs:
+            if attr >= len(self.sig_regs):
+                raise Unsupported("interp_attr_%d_not_in_ISG1" % attr, ins.offset)
+            if not (1 << chan) & self.sig_regs[attr]["mask"]:
+                raise Unsupported("interp_chan_outside_ISG1_mask", ins.offset)
+        self.interp_attrs.add(attr)
+
     def vw(self, idx, expr):
         if self.predicated:
             self.body.append("    v%d = (%s) ? %s : v%d;" % (idx, self.exec_test(), expr, idx))
@@ -585,6 +608,9 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
                 return
             if f["clamp"] or f["omod"] or any(f["neg"]) or any(f["abs"]) or any(f["op_sel"]):
                 raise Unsupported("vop3_modifier", ins.offset, "clamp=%s omod=%s neg=%s abs=%s op_sel=%s" % (f["clamp"], f["omod"], f["neg"], f["abs"], f["op_sel"]))
+            if name in ("v_interp_p1ll_f16", "v_interp_p2_f16"):
+                self.interp16(ins)
+                return
             if name == "v_cndmask_b32":
                 self.emit(f["vdst"], ("((c & 1u) != 0u) ? b : a", U), {"a": self.operand(f["src0"]), "b": self.operand(f["src1"]), "c": self.operand(f["src2"])})
                 return
@@ -747,14 +773,7 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
                     raise Unsupported("vintrp_%s_%d" % (str(name), f["vaddr"]), ins.offset)
             elif name not in ("v_interp_p1_f32", "v_interp_p2_f32"):
                 raise Unsupported("vintrp_%s_%d" % (str(name), f["vaddr"]), ins.offset)
-            if self.stage != "ps":
-                raise Unsupported("vintrp_in_%s" % self.stage, ins.offset)
-            if self.sig_regs:
-                if f["attr"] >= len(self.sig_regs):
-                    raise Unsupported("interp_attr_%d_not_in_ISG1" % f["attr"], ins.offset)
-                if not (1 << f["attrchan"]) & self.sig_regs[f["attr"]]["mask"]:
-                    raise Unsupported("interp_chan_outside_ISG1_mask", ins.offset)
-            self.interp_attrs.add(f["attr"])
+            self.interp_check(f["attr"], f["attrchan"], ins)
             if name == "v_interp_p1_f32":
                 self.vw(f["vdst"], "0u")
             else:

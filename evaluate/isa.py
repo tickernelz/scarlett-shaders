@@ -3,7 +3,7 @@
 import amdgcn
 import lift
 
-from .ops import f16_to_f32, f32, f32bits, i32, u32
+from .ops import f16_round, f16_to_f32, f32, f32bits, i32, u32
 from .harness import (img_addr2, img_addr3, img_gather2, img_gather2m, img_gather3, img_gather3s, img_int,
                       img_load3s, img_sample3s,
                       img_load2, img_load2m, img_load3, img_sample2, img_sample2m, img_sample3,
@@ -380,6 +380,15 @@ class Isa(object):
                 args.append(self.v.get(f["vdst"], 0))
             self.wr(f["vdst"], ref(*args))
         elif i.format == "vop3":
+            if n in ("v_interp_p1ll_f16", "v_interp_p2_f16"):
+                if f["high"]:
+                    raise lift.Unsupported("isa-vintrp_high", i.offset)
+                if n == "v_interp_p1ll_f16":
+                    self.wr(f["vdst"], 0)
+                else:
+                    self.wr(f["vdst"], (self.v.get(f["vdst"], 0) & 0xFFFF0000)
+                            | f16_round(f32(self.interp(f["attr"], f["attrchan"]))))
+                return None
             if n == "v_cndmask_b32":
                 self.wr(f["vdst"], self.val(f["src1"]) if (self.val(f["src2"]) & 1) else self.val(f["src0"]))
                 return None

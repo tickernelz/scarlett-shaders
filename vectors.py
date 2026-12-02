@@ -562,6 +562,12 @@ def texture_ops():
     def interp(offset, name, opcode, vdst, vaddr, chan):
         return ins(offset, "vintrp", name, opcode, 4, {"op": opcode, "vdst": vdst, "vaddr": vaddr, "attr": 0, "attrchan": chan})
 
+    def interp16(offset, name, opcode, vdst, chan, src1=0, high=False):
+        return ins(offset, "vop3", name, opcode, 8,
+                   {"op": opcode, "vdst": vdst, "attr": 2, "attrchan": chan, "high": high,
+                    "clamp": False, "omod": 0, "neg": (0, 0, 0), "abs": (0, 0, 0), "op_sel": (0, 0, 0, 0),
+                    "src1": amdgcn.Operand("vgpr", src1), "src2": amdgcn.Operand("vgpr", 0)})
+
     def exp_mrt(offset, srcs):
         return ins(offset, "exp", "exp", 0, 8, {"target": 0, "en": (True, True, True, True), "done": True, "compr": False, "vm": True, "src": list(srcs)})
 
@@ -584,6 +590,14 @@ def texture_ops():
         ("image_sample_lz_nsa", coords(0) + [ins(8, "vop1", "v_mov_b32", 1, 4, {"vdst": 9, "src0": amdgcn.Operand("sgpr", 6)}),
                                              tex(12, "image_sample_lz", 39, 4, 2, 0xF, nsa=1, vaddr_hi=[9, 0, 0]),
                                              exp_mrt(24, [4, 5, 6, 7]), end(32)]),
+        ("interp_pair_f16", [ins(0, "vop1", "v_mov_b32", 1, 4, {"vdst": 6, "src0": amdgcn.Operand("fconst", 2.0)}),
+                             interp16(4, "v_interp_p1ll_f16", 0x742, 4, 1),
+                             interp16(12, "v_interp_p2_f16", 0x75A, 6, 1, src1=1),
+                             exp_mrt(20, [6, 6, 6, 6]), end(28)]),
+        ("interp_p2_f16_keeps_the_high_half", [ins(0, "vop1", "v_mov_b32", 1, 4, {"vdst": 6, "src0": amdgcn.Operand("fconst", 2.0)}),
+                                               interp16(4, "v_interp_p1ll_f16", 0x742, 4, 2),
+                                               interp16(12, "v_interp_p2_f16", 0x75A, 6, 2, src1=1),
+                                               exp_mrt(20, [6, 6, 6, 6]), end(28)]),
         ("interp_pair", [interp(0, "v_interp_p1_f32", 0, 2, 0, 0), interp(4, "v_interp_p1_f32", 0, 3, 0, 1),
                          interp(8, "v_interp_p2_f32", 1, 2, 1, 0), interp(12, "v_interp_p2_f32", 1, 3, 1, 1),
                          tex(16, "image_sample_lz", 39, 4, 2, 0xF), exp_mrt(24, [4, 5, 6, 7]), end(32)]),
