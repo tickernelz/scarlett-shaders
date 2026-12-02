@@ -133,8 +133,8 @@ def f16_round(x):
     mant = b & 0x7FFFFF
     if ((b >> 23) & 0xFF) == 0xFF:
         return sign | 0x7C00 | (0x200 if mant else 0)
-    if exp >= 31:
-        return sign | 0x7C00
+    if exp >= 0x1F:
+        return sign | 0x7BFF
     if exp <= 0:
         if exp < -10:
             return sign
@@ -150,6 +150,8 @@ def f16_round(x):
     rem = mant & 0x1FFF
     if rem > 0x1000 or (rem == 0x1000 and (r & 1)):
         r += 1
+    if r >= 0x7C00:
+        r = 0x7BFF
     return sign | r
 
 

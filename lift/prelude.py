@@ -15,6 +15,16 @@ uint f16_rtz(float x) { uint b = asuint(x); uint s = (b >> 16) & 0x8000u; uint e
     if (x16 <= 0) { if (x16 < -10) { return s; } return s | ((m | 0x800000u) >> uint(14 - x16)); }
     return s | (uint(x16) << 10) | (m >> 13); }
 uint f16_rtz_pack(float a, float b) { return f16_rtz(a) | (f16_rtz(b) << 16); }
+uint f16_rne(float x) { uint b = asuint(x); uint s = (b >> 16) & 0x8000u; uint e = (b >> 23) & 0xFFu; uint m = b & 0x7FFFFFu;
+    if (e == 0xFFu) { return s | 0x7C00u | (m != 0u ? 0x200u : 0u); }
+    int x16 = int(e) - 112;
+    if (x16 >= 0x1F) { return s | 0x7BFFu; }
+    if (x16 <= 0) { if (x16 < -10) { return s; } uint w = m | 0x800000u; uint sh = uint(14 - x16); uint r2 = w >> sh; uint rem = w & ((1u << sh) - 1u); uint half = 1u << (sh - 1u); if (rem > half || (rem == half && (r2 & 1u) != 0u)) { r2 += 1u; } return s | r2; }
+    uint r = (uint(x16) << 10) | (m >> 13);
+    uint rem = m & 0x1FFFu;
+    if (rem > 0x1000u || (rem == 0x1000u && (r & 1u) != 0u)) { r += 1u; }
+    if (r >= 0x7C00u) { r = 0x7BFFu; }
+    return s | r; }
 uint mulhi(uint a, uint b) { return uint(((uint64_t(a) * uint64_t(b)) >> 32) & 0xFFFFFFFFu); }
 uint mulhi_i(int a, int b) { return asuint(int((int64_t(a) * int64_t(b)) >> 32)); }
 uint mul_u24(uint a, uint b) { return (a & 0xFFFFFFu) * (b & 0xFFFFFFu); }
@@ -23,7 +33,7 @@ uint mul_i24(int a, int b) { return asuint(sx24(a) * sx24(b)); }
 uint mulhi_u24(uint a, uint b) { return mulhi(a & 0xFFFFFFu, b & 0xFFFFFFu); }
 uint mulhi_i24(int a, int b) { return mulhi_i(sx24(a), sx24(b)); }
 uint bfe(uint src, uint off, uint len) { uint m = (len >= 32u) ? 0xFFFFFFFFu : ((1u << len) - 1u); return (src >> (off & 31u)) & m; }
-uint bfe_i(uint src, uint off, uint len) { uint sh = (off & 31u) + len; return (len == 0u) ? 0u : asuint(asint(src << (32u - sh)) >> (32u - len)); }
+uint bfe_i(uint src, uint off, uint len) { off &= 31u; if (len == 0u) { return 0u; } uint v = (src >> off) & ((len >= 32u) ? 0xFFFFFFFFu : ((1u << len) - 1u)); if (len < 32u && ((v >> (len - 1u)) & 1u) != 0u) { v |= 0xFFFFFFFFu << len; } return v; }
 uint bfi(uint src0, uint src1, uint src2) { return (src0 & src2) | (src1 & ~src2); }
 float med3(float a, float b, float c) { return max(min(a, b), min(max(a, b), c)); }
 float rcp(float a) { return 1.0 / a; }
