@@ -130,6 +130,29 @@ Where help is wanted:
 - Capture root signatures for graphics pipelines, so graphics shaders can be lifted with their real bindings.
 - Explain the fields the decoder still guesses: the FSSM closing frame, the record entry table, the shader pack graphics entries.
 
-## `06 / license`
+## `06 / compared with other projects`
+
+Ports that translate at first use do it inside the game process. This repository lifts offline in bulk and again at pipeline creation, and it checks the result against an ISA reference instead of the validator alone. The public lifter measured here is [TuxBox](https://github.com/brcly/TuxBox) `tools/shader-compiler`: 47 of the 100 records, all mesh shaders, are refused there because a request without a root signature cannot be lifted offline (`DESIGN.md` section 3).
+
+| | TuxBox `tools/shader-compiler` `f7afdd1` | scarlett-shaders |
+| --- | --- | --- |
+| When | offline, per recorded request | offline in bulk, and again at `CreatePipelineState` |
+| Output | HLSL, then `dxc` | HLSL, then `dxc` and `dxv` |
+| Checked against | the validator | the validator plus a CPU evaluator over an ISA reference (`evaluate.py`, `parity_gate.py`) |
+| Bindings | required in the request | planned per PSO by `binding_plan.py`, contract-checked by `gpu_gate.py` |
+
+Two honest points. TuxBox's compiler is ahead of ours on completeness today: 53 of its 100 records pass the validator on the same sample against 23 of ours, and all 23 of ours also pass there (`DESIGN.md` section 3). And a passing number here is not a picture: the GPU readback stage does not exist yet, the kit has not presented a frame, so translating offline instead of at run time is a design argument until an A/B run, not a measured win.
+
+## `07 / credits`
+
+| Project | License | Used for |
+| --- | --- | --- |
+| [LLVM](https://github.com/llvm/llvm-project) `llvm-mc` | Apache-2.0 with LLVM exceptions | the opcode name tables are generated from assembled words, and `parity_gate.py` compares whole stages against its disassembly |
+| [DirectXShaderCompiler](https://github.com/microsoft/DirectXShaderCompiler) v1.9 | University of Illinois/NCSA | `dxc` turns the lifted HLSL into DXIL and `dxv` validates it; external toolchain, not in this repository |
+| [TuxBox](https://github.com/brcly/TuxBox) `tools/shader-compiler` `f7afdd1` | Apache-2.0 | the comparison baseline in `DESIGN.md` section 3; the CLI was read, no code copied |
+
+GPL sources are read as facts only. `shaders.rpf`, the title executable and the runtime compute dump are external inputs and are not part of this repository.
+
+## `08 / license`
 
 MIT, see [LICENSE](LICENSE). The repository ships code and measured evidence, not game data.

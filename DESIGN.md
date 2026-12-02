@@ -247,7 +247,7 @@ The title executable carries 10 DXBC containers (`evidence/exe_dxbc/`): one VS a
 `evidence/exe-dxbc/rounds.md` holds the per-round numbers and raw summary blocks, and `python3 exe_dxbc.py <exe> --workdir <dir>
 --out <json> --lanes 16` reproduces them (10/10 compiles, 10/10 equivalent).
 
-Facts the model is built on, each measured or read from a permissive source (no code copied):
+Facts the model is built on, read as facts from the sources named; the lifter sources are GPL-3.0, no code copied:
 - **Buffer descriptor** (4 dwords): base = dword0 | (dword1[15:0] << 32), stride = dword1[29:16], records = dword2, flags = dword3
   (bits 28-29 = out-of-bounds mode). Read as a fact from VIctory `victory-shader/src/resource.rs:1486-1531` ("the stride (dword 1 bits
   16-29) cleared, the record count times max(stride, 1)") and `emit/lower.rs:11817-11835` for the address composition.
