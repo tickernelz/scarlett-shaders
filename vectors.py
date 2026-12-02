@@ -10,7 +10,8 @@ import evaluate as ev
 import lift
 import vectors_exec
 import vectors_mtbuf
-from evaluate import bits, f16_round, f16_to_f32, f2i, f2u, f32, f32bits, i2f, i32, u2f, u32, u32 as U32
+from evaluate import (bits, f16_round, f16_to_f32, f2i, f2u, f32, f32bits, flushed, ftz_of, i2f, i32, set_flush, u2f, u32,
+                      u32 as U32)
 
 
 def bfe(src, off, ln):
@@ -37,8 +38,9 @@ def fsh(a, b, c):
     return u32(a) if sh == 0 else u32((u32(b) << (32 - sh)) | (u32(a) >> sh))
 
 
-def med3(a, b, c):
-    return f32bits(max(min(f32(a), f32(b)), min(max(f32(a), f32(b)), f32(c))))
+def med3(a, b, c, ftz=None):
+    fa, fb, fc = flushed(f32(a), ftz), flushed(f32(b), ftz), flushed(f32(c), ftz)
+    return f32bits(max(min(fa, fb), min(max(fa, fb), fc)))
 
 
 def i24(x):
@@ -49,28 +51,30 @@ def fb(x):
     return f32bits(float(x))
 
 
-def _call(fn, *a):
-    flush = lambda v: f32(flush_denormal_bits(f32bits(v)))
+def _call(fn, *a, ftz=None):
+    flush = lambda v: f32(flush_denormal_bits(f32bits(v), ftz))
     try:
-        return flush_denormal_bits(f32bits(fn(*[flush(v) for v in a])))
+        return flush_denormal_bits(f32bits(fn(*[flush(v) for v in a])), ftz)
     except (OverflowError, ValueError):
         return 0xFFC00000
 
 
-def flush_denormal_bits(b):
+def flush_denormal_bits(b, ftz=None):
     b = u32(b)
+    if not ftz_of(ftz):
+        return b
     return (b & 0x80000000) if (b & 0x7F800000) == 0 else b
 
 
 def ref_rcp(x):
-    v = f32(flush_denormal_bits(u32(x)))
+    v = f32(flush_denormal_bits(u32(x), True))
     if math.isnan(v):
         return (u32(x) & 0x80000000) | 0x7FC00000
     if v == 0.0:
         return 0x7F800000 if math.copysign(1.0, v) > 0 else 0xFF800000
     if math.isinf(v):
         return 0 if v > 0 else 0x80000000
-    return flush_denormal_bits(f32bits(1.0 / v))
+    return flush_denormal_bits(f32bits(1.0 / v), True)
 
 
 def ref_rcp_iflag(x):
@@ -81,7 +85,7 @@ def ref_rcp_iflag(x):
 
 
 def ref_rsq(x):
-    v = f32(flush_denormal_bits(u32(x)))
+    v = f32(flush_denormal_bits(u32(x), True))
     if math.isnan(v):
         return (u32(x) & 0x80000000) | 0x7FC00000
     if v < 0.0:
@@ -90,21 +94,21 @@ def ref_rsq(x):
         return 0x7F800000
     if math.isinf(v):
         return 0
-    return flush_denormal_bits(f32bits(1.0 / math.sqrt(v)))
+    return flush_denormal_bits(f32bits(1.0 / math.sqrt(v)), True)
 
 
 def ref_sqrt(x):
-    v = f32(flush_denormal_bits(u32(x)))
+    v = f32(flush_denormal_bits(u32(x), True))
     if math.isnan(v):
         return (u32(x) & 0x80000000) | 0x7FC00000
     if v < 0.0:
         return 0xFFC00000
-    return flush_denormal_bits(f32bits(math.sqrt(v)))
+    return flush_denormal_bits(f32bits(math.sqrt(v)), True)
 
 
-def ref_sat(x):
-    v = f32(x)
-    return 0 if math.isnan(v) else f32bits(min(max(v, 0.0), 1.0))
+def ref_sat(x, ftz=None):
+    v = flushed(f32(x), ftz)
+    return 0 if math.isnan(v) else flush_denormal_bits(f32bits(min(max(v, 0.0), 1.0)), ftz)
 
 
 def ref_mulhi(a, b):
@@ -221,8 +225,8 @@ def from_frac(fr):
     return sign | q
 
 
-def fma_ref(a, b, c):
-    a, b, c = flush_denormal_bits(u32(a)), flush_denormal_bits(u32(b)), flush_denormal_bits(u32(c))
+def fma_ref(a, b, c, ftz=None):
+    a, b, c = flush_denormal_bits(u32(a), ftz), flush_denormal_bits(u32(b), ftz), flush_denormal_bits(u32(c), ftz)
     fa, fb, fc = f32(a), f32(b), f32(c)
     if math.isnan(fa) or math.isnan(fb) or math.isnan(fc):
         sig = f32bits(fa) if math.isnan(fa) else (f32bits(fb) if math.isnan(fb) else f32bits(fc))
@@ -243,7 +247,7 @@ def fma_ref(a, b, c):
         if product_zero and product_negative and math.copysign(1.0, fc) < 0.0:
             return 0x80000000
         return 0
-    return flush_denormal_bits(from_frac(res))
+    return flush_denormal_bits(from_frac(res), ftz)
 
 def ff(fn):
     return lambda a: _call(fn, f32(a))
@@ -662,13 +666,97 @@ def texture_model():
     return rows
 
 
+def required_args(fn):
+    code = getattr(fn, "__code__", None)
+    return None if code is None else code.co_argcount - len(fn.__defaults__ or ())
+
+
 def arity_of(spec):
     expr = spec[0]
     return max([len(set(ch for ch in expr if ch in "abcd"))] + [1])
 
 
+def legacy_f2i(x):
+    v = f32(x)
+    if math.isnan(v) or v < -2147483648.0:
+        return 0x80000000
+    if v >= 2147483648.0:
+        return 0x7FFFFFFF
+    return u32(int(v))
+
+
+def legacy_f2u(x):
+    v = f32(x)
+    if math.isnan(v) or v >= 4294967296.0 or v < 0.0:
+        return 0xFFFFFFFF
+    return u32(int(v))
+
+
+def legacy_div(a, b):
+    fa, fb = f32(a), f32(b)
+    return f32bits(fa / fb if fb != 0.0 else math.copysign(math.inf, fa) * math.copysign(1.0, fb))
+
+
+def denorm_ops():
+    env = lambda ftz: ev.make_env(ftz)
+    cases = [
+        ("sat_denorm_in", lambda ftz: env(ftz)["saturate"](f32(0x00000001)), 0x00000000, 0x00000001, None),
+        ("sat_normal_small", lambda ftz: env(ftz)["saturate"](f32(0x37800000)), 0x37800000, 0x37800000, None),
+        ("abs_denorm_in", lambda ftz: env(ftz)["abs"](f32(0x80000001)), 0x00000000, 0x00000001, None),
+        ("exp2_denorm_out", lambda ftz: env(ftz)["exp2"](-140.0), 0x00000000, 0x00000200, None),
+        ("log2_denorm_in", lambda ftz: env(ftz)["log2"](f32(0x00000001)), 0xFF800000, 0xC3150000, None),
+        ("f16_rne_denorm_in", lambda ftz: env(ftz)["f16_rne"](f32(0x00000001)), 0x00000000, 0x00000000, None),
+        ("f16tof32_denorm_f16", lambda ftz: env(ftz)["f16tof32"](0x0001), 0x33800000, 0x33800000, None),
+        ("fma_denorm_prod", lambda ftz: f32bits(ev.fma_float(f32(0x00000001), 2.0, 0.0, ftz)), 0x00000000, 0x00000002, None),
+        ("mul_denorm_prod", lambda ftz: ev.Interp({"a": f32(0x00000001), "b": 2.0}, ftz).run("a * b"), 0x00000000, 0x00000002, None),
+        ("min_denorm", lambda ftz: env(ftz)["min"](f32(0x00000001), f32(0x3F800000)), 0x00000000, 0x00000001, None),
+        ("med3_denorm", lambda ftz: env(ftz)["med3"](f32(0x00000001), f32(0x40000000), f32(0x00000000)), 0x00000000, 0x00000001, None),
+        ("div_zero_over_zero", lambda ftz: ev.Interp({"a": 0.0, "b": -0.0}, ftz).run("a / b"), 0x7FC00000, 0x7FC00000,
+         legacy_div(0.0, -0.0)),
+        ("div_one_over_zero", lambda ftz: ev.Interp({"a": 1.0, "b": 0.0}, ftz).run("a / b"), 0x7F800000, 0x7F800000, None),
+        ("f2i_nan", lambda ftz: ev.f2i(f32(0x7FC00000), ftz), 0x00000000, 0x00000000, legacy_f2i(f32(0x7FC00000))),
+        ("f2u_nan", lambda ftz: ev.f2u(f32(0x7FC00000), ftz), 0x00000000, 0x00000000, legacy_f2u(f32(0x7FC00000))),
+        ("f2u_negative", lambda ftz: ev.f2u(-1.0, ftz), 0x00000000, 0x00000000, legacy_f2u(-1.0)),
+        ("f2i_negative", lambda ftz: ev.f2i(-1.0, ftz), 0xFFFFFFFF, 0xFFFFFFFF, None),
+        ("f2i_high", lambda ftz: ev.f2i(3.4e38, ftz), 0x7FFFFFFF, 0x7FFFFFFF, None),
+        ("f2u_high", lambda ftz: ev.f2u(3.4e38, ftz), 0xFFFFFFFF, 0xFFFFFFFF, None),
+        ("f2i_low", lambda ftz: ev.f2i(-3.4e38, ftz), 0x80000000, 0x80000000, None),
+        ("f2u_low", lambda ftz: ev.f2u(-3.4e38, ftz), 0x00000000, 0x00000000, None),
+        ("f2u_max_finite", lambda ftz: ev.f2u(4294967040.0, ftz), 0xFFFFFF00, 0xFFFFFF00, None),
+    ]
+    rows = []
+    for name, fn, flush_want, preserve_want, legacy in cases:
+        got = u32(fn(True))
+        other = u32(fn(False))
+        bad = []
+        if got != u32(flush_want):
+            bad.append("flush=%08x want=%08x" % (got, u32(flush_want)))
+        if other != u32(preserve_want):
+            bad.append("preserve=%08x want=%08x" % (other, u32(preserve_want)))
+        if legacy is not None and u32(legacy) == u32(flush_want):
+            bad.append("legacy=%08x equals the fixed word" % u32(legacy))
+        if bad:
+            rows.append((name, "; ".join(bad)))
+        else:
+            rows.append((name, "ok flush=%08x noflush=%08x" % (got, other)))
+    return rows
+
+
+def denorm_mode():
+    if "--denorm" not in sys.argv:
+        return "flush"
+    i = sys.argv.index("--denorm")
+    mode = sys.argv[i + 1] if i + 1 < len(sys.argv) else ""
+    if mode not in ("flush", "preserve"):
+        raise SystemExit("--denorm takes flush or preserve")
+    return mode
+
+
 def run():
     tables = {"vop2": lift.ALU2, "vop1": lift.ALU1, "vop3": lift.ALU3, "vopc": lift.CMP, "sop2": lift.SOP2, "sop1": lift.SOP1, "sopc": lift.SOPC}
+    mode = denorm_mode()
+    set_flush(mode == "flush")
+    print("denorm=%s" % mode)
     total_pass = total_fail = 0
     report = []
     template_ops = set()
@@ -681,7 +769,7 @@ def run():
             if ref is None or spec[0] == "Unsupported":
                 report.append((op, "no reference (must be Unsupported)"))
                 continue
-            arity = ref.__code__.co_argcount if hasattr(ref, "__code__") else (len(set(ch for ch in spec[0] if ch in "abcd")) + (1 if "f(d)" in spec[0] else 0))
+            arity = required_args(ref) or (len(set(ch for ch in spec[0] if ch in "abcd")) + (1 if "f(d)" in spec[0] else 0))
             passed = failed = 0
             for inputs in inputs_for(op, arity):
                 env = ev.make_env()
@@ -694,8 +782,6 @@ def run():
                     env["scc"] = inputs[2] & 1
                 if "vcc_lo" in spec[0] and len(inputs) == 3:
                     env["vcc_lo"] = 0xFFFFFFFF if inputs[2] else 0
-                if op.startswith("v_cvt_") and any(isinstance(x, float) and not math.isfinite(x) for x in inputs):
-                    continue
                 want = u32(ref(*inputs))
                 try:
                     got = ev.Interp(env).run(spec[0])
@@ -880,6 +966,13 @@ def run():
         if not line.startswith("pass=") or "fail=0" not in line:
             print("%-28s %s" % (op, line))
     print("ops with vectors=%d pass=%d fail=%d" % (sum(1 for o, l in report if l.startswith("pass=")), total_pass, total_fail))
+    denorm_fail = 0
+    for name, status in denorm_ops():
+        print("denorm %-22s %s" % (name, status))
+        if not status.startswith("ok"):
+            denorm_fail += 1
+    print("denorm fail=%d" % denorm_fail)
+    total_fail += denorm_fail
     prog_fail = 0
     for name, status in program_cases():
         print("program %-10s %s" % (name, status))

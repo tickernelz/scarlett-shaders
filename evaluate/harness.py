@@ -5,9 +5,9 @@ import re
 
 import lift
 
-from .ops import (Interp, bfe, bfe_i, bfi, bits, dot2c, dot4c, f16_round, f16_to_f32, f32, f32bits, flush_denormal_bits, flushed,
-                  firstbithigh, firstbitlow, fma_float, funnelshift_r, hlsl_max, hlsl_min, i32,
-                  mul_i24, mul_u24, mulhi, mulhi_i, mulhi_i24, mulhi_u24, rcp, rcp_iflag, reversebits,
+from .ops import (FTZ_KEY, Interp, bfe, bfe_i, bfi, bits, dot2c, dot4c, f16_round, f16_to_f32, f32, f32bits,
+                  flush_denormal_bits, flushed, firstbithigh, firstbitlow, fma_float, ftz_of, funnelshift_r, hlsl_max,
+                  hlsl_min, i32, med3, mul_i24, mul_u24, mulhi, mulhi_i, mulhi_i24, mulhi_u24, rcp, rcp_iflag, reversebits,
                   rsq, sat, u32, unpack_i8)
 
 
@@ -31,37 +31,40 @@ def prelude_functions():
 
 
 def sqrt_twin(x):
-    u = f32(flush_denormal_bits(u32(x)))
+    u = f32(flush_denormal_bits(u32(x), True))
     if math.isnan(u):
         return (u32(x) & 0x80000000) | 0x7FC00000
     if u < 0.0:
         return 0xFFC00000
-    return flush_denormal_bits(f32bits(math.sqrt(u)))
+    return flush_denormal_bits(f32bits(math.sqrt(u)), True)
 
 
-def make_env():
+def make_env(ftz=None):
+    ftz = ftz_of(ftz)
+
     def F(fn):
-        return lambda *a: fn(*[flushed(f32(x)) for x in a])
+        return lambda *a: f32(flush_denormal_bits(f32bits(fn(*[flushed(f32(x), ftz) for x in a])), ftz))
+
     env = {
         "asuint": lambda x: bits(x) if isinstance(x, float) else u32(x),
         "scc": 0,
         "asfloat": f32, "asint": lambda x: i32(x),
-        "min": lambda a, b: (f32bits(hlsl_min(flushed(f32(a)), flushed(f32(b)))) if isinstance(a, float) or isinstance(b, float) else u32(min(int(a), int(b)))),
-        "max": lambda a, b: (f32bits(hlsl_max(flushed(f32(a)), flushed(f32(b)))) if isinstance(a, float) or isinstance(b, float) else u32(max(int(a), int(b)))),
-        "abs": lambda x: (f32bits(abs(f32(x))) if isinstance(x, float) else u32(abs(i32(x)))),
+        "min": lambda a, b: (flush_denormal_bits(f32bits(hlsl_min(flushed(f32(a), ftz), flushed(f32(b), ftz))), ftz) if isinstance(a, float) or isinstance(b, float) else u32(min(int(a), int(b)))),
+        "max": lambda a, b: (flush_denormal_bits(f32bits(hlsl_max(flushed(f32(a), ftz), flushed(f32(b), ftz))), ftz) if isinstance(a, float) or isinstance(b, float) else u32(max(int(a), int(b)))),
+        "abs": lambda x: (f32bits(abs(flushed(f32(x), ftz))) if isinstance(x, float) else u32(abs(i32(x)))),
         "sqrt": sqrt_twin,
         "floor": F(lambda v: v if not math.isfinite(v) else float(math.copysign(math.floor(v), v))), "ceil": F(lambda v: v if not math.isfinite(v) else float(math.copysign(math.ceil(v), v))),
         "trunc": F(lambda v: v if not math.isfinite(v) else float(math.copysign(math.trunc(v), v))),
         "round": F(lambda v: v if not math.isfinite(v) else float(math.copysign(math.floor(v + 0.5) if v >= 0 else math.ceil(v - 0.5), v))),
         "frac": F(lambda v: math.nan if not math.isfinite(v) else v - float(math.floor(v))),
         "exp2": F(lambda v: math.nan if math.isnan(v) else (2.0 ** v if -150 < v < 128 else (0.0 if v < 0 else math.inf))), "log2": F(lambda v: math.log2(v) if v > 0 else (-math.inf if v == 0 else math.nan)),
-        "sin": F(lambda v: math.sin(v) if math.isfinite(v) else math.nan), "cos": F(lambda v: math.cos(v) if math.isfinite(v) else math.nan), "saturate": sat, "reversebits": reversebits,
+        "sin": F(lambda v: math.sin(v) if math.isfinite(v) else math.nan), "cos": F(lambda v: math.cos(v) if math.isfinite(v) else math.nan), "saturate": lambda x: sat(x, ftz), "reversebits": reversebits,
         "firstbithigh": firstbithigh, "firstbitlow": firstbitlow,
-        "f16_rne": f16_round, "f16tof32": f16_to_f32, "countbits": lambda x: bin(u32(x)).count("1"),
+        "f16_rne": lambda x: f16_round(flushed(f32(x), ftz)), "f16tof32": f16_to_f32, "countbits": lambda x: bin(u32(x)).count("1"),
         "isnan": lambda x: 1 if math.isnan(f32(x)) else 0,
         "mulhi": mulhi, "mulhi_i": mulhi_i, "mul_u24": mul_u24, "mul_i24": mul_i24, "mulhi_u24": mulhi_u24, "mulhi_i24": mulhi_i24,
         "bfe": bfe, "bfe_i": bfe_i, "bfi": bfi,
-        "med3": lambda a, b, c: f32bits(max(min(flushed(f32(a)), flushed(f32(b))), min(max(flushed(f32(a)), flushed(f32(b))), flushed(f32(c))))), "rcp": rcp, "rsqrt": rsq, "rcp_iflag": rcp_iflag,
+        "med3": lambda a, b, c: med3(a, b, c, ftz), "rcp": rcp, "rsqrt": rsq, "rcp_iflag": rcp_iflag,
         "sdwa_src": lambda v, sel: sdwa_src(v, u32(sel)),
         "sdwa_dst": lambda old, res, sel, unused: sdwa_dst(old, res, u32(sel), u32(unused)),
         "mbcnt_lo": lambda mask, base, lane: u32(u32(base) + bin(u32(mask) & ((0xFFFFFFFF if u32(lane) >= 32 else ((1 << (u32(lane) & 31)) - 1)))).count("1")),
@@ -81,10 +84,11 @@ def make_env():
         "img_load2": lambda b, w, h, s, t, c: img_load2(b, u32(w), u32(h), s, t, u32(c)),
         "img_sample2": lambda b, w, h, s, t, c: img_sample2(b, u32(w), u32(h), s, t, u32(c)),
         "img_gather2": lambda b, w, h, s, t, c, k: img_gather2(b, u32(w), u32(h), s, t, u32(c), u32(k)),
-        "mad": fma_float,
-        "fma": fma_float,
+        "mad": lambda a, b, c: fma_float(a, b, c, ftz),
+        "fma": lambda a, b, c: fma_float(a, b, c, ftz),
         "dot": lambda a, b: f32bits(sum(f32(x) * f32(y) for x, y in zip(a, b))) if isinstance(a[0], int) is False else u32(sum(int(x) * int(y) for x, y in zip(a, b))),
     }
+    env[FTZ_KEY] = ftz
     for name, (decl, expr) in prelude_functions().items():
         if name not in PRELUDE_EVAL:
             continue
@@ -425,8 +429,8 @@ def cs_regs(lane, numthreads, gid, key=0, layout=None):
     return vgpr, sgpr, 0
 
 
-def render_env(text, lane):
-    env = make_env()
+def render_env(text, lane, ftz=None):
+    env = make_env(ftz)
     vid, vgpr, sgpr, vcc = lane_regs(lane)
     env.update({"vcc_lo": vcc, "exec_lo": 0xFFFFFFFF, "scc": 0, "vid": vid})
     env.update({"v%d" % k: v for k, v in vgpr.items() })
@@ -456,8 +460,8 @@ def entry_lines(text, entry):
     return lines
 
 
-def cs_env(lane, numthreads, gid, key, mem, lds, swz=None, layout=None):
-    env = make_env()
+def cs_env(lane, numthreads, gid, key, mem, lds, swz=None, layout=None, ftz=None):
+    env = make_env(ftz)
     vgpr, sgpr, vcc = cs_regs(lane, numthreads, gid, key, layout)
     env.update({"vcc_lo": vcc, "exec_lo": 0xFFFFFFFF, "scc": 0})
     env.update({"v%d" % k: v for k, v in vgpr.items() if k})
@@ -485,7 +489,7 @@ def cs_env(lane, numthreads, gid, key, mem, lds, swz=None, layout=None):
     return env
 
 
-def run_hlsl_cs(text, numthreads, gid, key, mem, lds, layout=None):
+def run_hlsl_cs(text, numthreads, gid, key, mem, lds, layout=None, ftz=None):
     entry = re.search(r"^\[numthreads[^\]]*\]\s*void \w+\(([^)]*)\)", text, re.M)
     segments = [[]]
     depth = 0
@@ -502,7 +506,7 @@ def run_hlsl_cs(text, numthreads, gid, key, mem, lds, layout=None):
         segments[-1].append(line)
     threads = numthreads[0] * numthreads[1] * numthreads[2]
     swz = Lds()
-    envs = [cs_env(lane, numthreads, gid, key, mem, lds, swz, layout) for lane in range(threads)]
+    envs = [cs_env(lane, numthreads, gid, key, mem, lds, swz, layout, ftz) for lane in range(threads)]
     gone = set()
     for segment in segments:
         nodes = parse_block(segment, 0)[0]

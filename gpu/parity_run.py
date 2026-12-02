@@ -109,6 +109,7 @@ def memory_uses(text):
 
 
 def prepare(args):
+    evaluate.set_flush(args.denorm == "flush")
     os.makedirs(args.dir, exist_ok=True)
     for sub in ("hlsl", "dxil", "gs", "so", "logs"):
         os.makedirs(os.path.join(args.dir, sub), exist_ok=True)
@@ -202,8 +203,11 @@ def prepare(args):
     counts = {}
     for r in rows:
         counts[r["status"]] = counts.get(r["status"], 0) + 1
+    with open(os.path.join(args.dir, "run.json"), "w") as f:
+        json.dump({"denorm": args.denorm, "stage": args.stage, "count": args.count,
+                   "vertices": args.vertices}, f, indent=1)
     print(json.dumps({"records": len(rows), "status": counts, "jobs": len(manifest),
-                      "vertices": args.vertices}, indent=1))
+                      "vertices": args.vertices, "denorm": args.denorm}, indent=1))
     return 0
 
 
@@ -231,7 +235,26 @@ def ulp_table():
     return {op: int(v["budget"]) for op, v in doc["ops"].items() if int(v["budget"]) > 0}
 
 
+def run_record(dirname):
+    path = os.path.join(dirname, "run.json")
+    if not os.path.exists(path):
+        return {}
+    with open(path) as f:
+        return json.load(f)
+
+
+def mode_guard(dirname, mode):
+    recorded = run_record(dirname).get("denorm")
+    return recorded, (2 if recorded and recorded != mode else 0)
+
+
 def compare(args):
+    evaluate.set_flush(args.denorm == "flush")
+    recorded, refused = mode_guard(args.dir, args.denorm)
+    if refused:
+        print(json.dumps({"error": "denorm mode mismatch", "recorded": recorded, "run": args.denorm,
+                          "hint": "re-run prepare and the device jobs in this mode"}, indent=1))
+        return refused
     if args.mem_offset:
         mem_word_orig = evaluate.mem_word
         evaluate.mem_word = lambda a: mem_word_orig(a + args.mem_offset)
@@ -301,18 +324,19 @@ def compare(args):
                             "vertices": per_vertex, "words": checked, "mismatch": bad, "first": first,
                             "targets": targets, "dxil_sha256": info["sha256"],
                             "tolerated_words": tolerated, "widest_ulp": widest})
-    name = "parity.json" if (args.vid_offset == 0 and args.mem_offset == 0 and args.nudge == 0 and not args.force_budget) else \
-        "parity_vid_offset%d_mem_offset%d_nudge%d_budget%d.json" % (
-            args.vid_offset, args.mem_offset, args.nudge, args.force_budget)
+    name = "parity.json" if (args.vid_offset == 0 and args.mem_offset == 0 and args.nudge == 0 and
+                              not args.force_budget and args.denorm == "flush") else \
+        "parity_vid_offset%d_mem_offset%d_nudge%d_budget%d_denorm_%s.json" % (
+            args.vid_offset, args.mem_offset, args.nudge, args.force_budget, args.denorm)
     with open(os.path.join(args.dir, name), "w") as f:
-        json.dump(results, f, indent=1)
+        json.dump({"denorm": args.denorm, "denorm_recorded": recorded, "results": results}, f, indent=1)
     ok_variants = [r for r in results if r["status"] == "ok"]
     for tag in ("plain", "Gis"):
         sel = [r for r in ok_variants if r["variant"] == tag]
         passed = [r for r in sel if r["mismatch"] == 0]
         words = sum(r["words"] for r in sel)
         mism = sum(r["mismatch"] for r in sel)
-        print(json.dumps({"variant": tag, "records": len(sel), "pass": len(passed),
+        print(json.dumps({"variant": tag, "denorm": args.denorm, "records": len(sel), "pass": len(passed),
                           "words": words, "mismatch": mism,
                           "tolerated_words": sum(r["tolerated_words"] for r in sel),
                           "widest_ulp": max([r["widest_ulp"] for r in sel] or [0]),
@@ -822,6 +846,7 @@ def main():
     p.add_argument("--stage", default="VS")
     p.add_argument("--vertices", type=int, default=63)
     p.add_argument("--path-prefix", default="")
+    p.add_argument("--denorm", choices=("flush", "preserve"), default="flush")
     p.set_defaults(fn=prepare)
     pr = sub.add_parser("probe")
     pr.add_argument("--dir", required=True)
@@ -851,6 +876,8 @@ def main():
     c.add_argument("--mem-offset", type=int, default=0)
     c.add_argument("--nudge", type=int, default=0, help="add N ulps to every compared word: negative control for the tolerance")
     c.add_argument("--force-budget", type=int, default=0, help="override the per-word budget: comparator control on real readback")
+    c.add_argument("--denorm", choices=("flush", "preserve"), default="flush",
+                   help="denormal mode of the ISA oracle; compare refuses a dir prepared in another mode")
     c.set_defaults(fn=compare)
     args = ap.parse_args()
     return args.fn(args)
