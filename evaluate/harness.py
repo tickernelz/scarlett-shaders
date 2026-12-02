@@ -131,7 +131,7 @@ def interp_value(lane, attr, chan):
 
 
 def mem_word(addr):
-    return mix32((addr & 0xFFFFFFFC) * 0x9E3779B1)
+    return mix32((addr & 0x3FFFC) * 0x9E3779B1)
 
 
 def mem_byte(addr):
