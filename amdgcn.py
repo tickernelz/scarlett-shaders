@@ -312,7 +312,10 @@ FLAT_OPS = {
             0x1E: "flat_store_dwordx4", 0x1F: "flat_store_dwordx3",}
 MTBUF_OPS = {
             0x00: "tbuffer_load_format_x", 0x01: "tbuffer_load_format_xy", 0x02: "tbuffer_load_format_xyz", 0x03: "tbuffer_load_format_xyzw",
-            0x04: "tbuffer_store_format_x", 0x05: "tbuffer_store_format_xy", 0x06: "tbuffer_store_format_xyz", 0x07: "tbuffer_store_format_xyzw",}
+            0x04: "tbuffer_store_format_x", 0x05: "tbuffer_store_format_xy", 0x06: "tbuffer_store_format_xyz", 0x07: "tbuffer_store_format_xyzw",
+            0x08: "tbuffer_load_format_d16_x", 0x09: "tbuffer_load_format_d16_xy", 0x0A: "tbuffer_load_format_d16_xyz",
+            0x0B: "tbuffer_load_format_d16_xyzw", 0x0C: "tbuffer_store_format_d16_x", 0x0D: "tbuffer_store_format_d16_xy",
+            0x0E: "tbuffer_store_format_d16_xyz", 0x0F: "tbuffer_store_format_d16_xyzw",}
 MTBUF_FORMATS = dict(enumerate((
             "8_UNORM 8_SNORM 8_USCALED 8_SSCALED 8_UINT 8_SINT 16_UNORM 16_SNORM 16_USCALED 16_SSCALED 16_UINT 16_SINT 16_FLOAT "
             "8_8_UNORM 8_8_SNORM 8_8_USCALED 8_8_SSCALED 8_8_UINT 8_8_SINT 32_UINT 32_SINT 32_FLOAT 16_16_UNORM 16_16_SNORM "
@@ -576,7 +579,7 @@ def decode_at(words, pos):
                   "slc": bool((w1 >> 22) & 1), "tfe": bool((w1 >> 23) & 1)}
         name = MUBUF_OPS.get(opcode)
     elif fmt == "mtbuf":
-        opcode = (w >> 16) & 0x7
+        opcode = ((w >> 16) & 0x7) | (((w1 >> 21) & 1) << 3)
         fields = {"op": opcode, "vdst": (w1 >> 8) & 0xFF, "vaddr": w1 & 0xFF,
                   "srsrc": ((w1 >> 16) & 0x1F) * 4, "soffset": (w1 >> 24) & 0xFF,
                   "idxen": bool((w >> 13) & 1), "offen": bool((w >> 12) & 1),

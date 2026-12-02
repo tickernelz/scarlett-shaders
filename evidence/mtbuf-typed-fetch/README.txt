@@ -31,6 +31,10 @@ Files
   typed_prepare.json                   python3 gpu/parity_run.py typed-prepare --dir <wd>/typed --path-prefix Z:
   typed_jobs.txt                       the manifest the device run consumed (format, element size, count)
   typed_compare.json                   python3 gpu/parity_run.py typed-compare --dir <wd>/typed
+                                       (each format has two jobs: the hardware typed SRV and the emitted
+                                       prelude reading the same bytes; both are compared with the model and
+                                       with each other)
+  negative_controls.txt                the three negative controls and their raw numbers
   gpu_typed.log                        WINEPREFIX=<pfx> WINEDLLPATH=<dlls> wine ./parity_gpu.exe
                                        --typed Z:<typed_jobs.txt> --out-dir Z:<wd>/typed/out
   vectors_gate.txt                     python3 vectors.py (the mtbuf and conversion lines of the same tree)
@@ -42,16 +46,20 @@ Numbers
   Sample (100 MS records): 78 records carry 178 MTBUF loads. Encoded formats: 8_8_8_8_UNORM 82,
   16_16_SNORM 49, 8_8_8_8_UINT 37, 2_10_10_10_UNORM 10. Every one of the 178 lifts with a modelled
   conversion: 0 refused (before this change all 178 were refused as format_conversion/mtbuf_*).
+  The normalised formats are built with integer arithmetic (see DESIGN section 18), because a float
+  division by 2^n-1 is 1 ULP off the exact quotient on the device for 126 of 256 codes of 8_8_8_8_UNORM
+  and 512 of 65536 codes of 16_16_16_16_UNORM, while the hardware typed SRV gives the exact quotient.
   Whole-record lift on the same sample is unchanged at 0 of 100, and the stop set is unchanged
   (v_mbcnt_lo_u32_b32 61, v_readfirstlane_b32 39): those records stop before they reach a MTBUF load,
   so the typed fetch is not the gate for them. This is the honest reading of these two numbers.
-  Device probe: 38 formats (every modelled MTBUF format that has a DXGI counterpart), 275,456 converted
-  words, 0 mismatch, whole run 0.83 s wall. Each element's bytes are bound as the typed SRV of the
-  matching DXGI format (R8G8B8A8_UNORM for 8_8_8_8_UNORM, R16G16_SNORM for 16_16_SNORM,
-  R10G10B10A2_UNORM for 2_10_10_10_UNORM, ...), read as float4/uint4 and stored dword for dword; the
-  comparison recomputes the model from the same bytes. The read-back also covers the padding rule
-  (components the format does not have: x/y/z 0, w 1) and the R10G10B10A2 layout, so a model that put
-  the 2-bit channel at the other end would fail every one of those 1024-element sweeps.
+  Device probe: 38 formats (every modelled MTBUF format that has a DXGI counterpart), 275,456
+  converted words per side, 0 mismatch on both sides, 76 jobs in one run of 0.9 s wall. Side A binds
+  the bytes as the typed SRV of the matching DXGI format (R8G8B8A8_UNORM for 8_8_8_8_UNORM,
+  R16G16_SNORM for 16_16_SNORM, R10G10B10A2_UNORM for 2_10_10_10_UNORM, ...) and reads float4/uint4;
+  side B reads the same bytes as a ByteAddressBuffer through lift.PRELUDE and the emitted expressions.
+  The read-back also covers the padding rule (components the format does not have: x/y/z 0, w 1) and
+  the R10G10B10A2 layout, so a model that put the 2-bit channel at the other end would fail every one
+  of those 1024-element sweeps.
   Not measured by the device: USCALED and SSCALED (no DXGI format expresses them) and 10_10_10_2 (no
   DXGI counterpart for a 2-bit low channel); those are covered by vectors.py against an exact rational
   reference, and the report labels them model-only.
@@ -59,7 +67,11 @@ Numbers
   shader for every modelled format, not only for the four the sample uses.
   Conversions in vectors.py: 9,684 codes over every (number format, width) pair the table uses,
   checked against Fraction-based references, 0 mismatch. Exhaustive for 8, 10-true-bit and 2-bit
-  widths, sampled (4096 of 65536) plus edges for 16-bit.
+  widths, sampled (4096 of 65536) plus edges for 16-bit. The integer helpers are additionally checked
+  over the whole range against the same references (negative_controls.txt, control 3).
+  The table is pinned to llvm-mc 22.1.8 as golden data in tests/test_mtbuf_decode.py (77 names, ids
+  1..77, 0 and 78+ invalid); swapping two ids fails that test (negative control 1). vectors.py alone
+  cannot catch that class, because both of its sides read the table (negative control 2).
 
 Reproduce
   python3 vectors.py

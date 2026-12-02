@@ -587,11 +587,23 @@ store as `tbuffer_store_format_<name>`, `idxen`/`tfe`/`offen=0`, and an id outsi
 
 **One description, three renderings.** The number formats convert as: UNORM `x/(2^n-1)`, SNORM `max(s/(2^(n-1)-1), -1)`,
 USCALED/SSCALED `float(x)` with a sign-extended `x` when signed, UINT/SINT the bits themselves, FLOAT `f16tof32` for 16 bits.
-`evaluate/harness.py` holds that rule as the ISA reference (`mem_byte`, `mtb_bytes`, `mtb_conv`, `mtb_pad`);
-`lift/lifter.py` emits the same rule as HLSL from the same table with `lift/prelude.py` (`PRELUDE_TYPED`: `_ldb`, `mtb_sx`, `mtb_unorm`, `mtb_snorm`, `mtb_uscale`, `mtb_sscale`,
-plus a Python twin of every one of them in `PRELUDE_EVAL`, so `make_env` executes the *emitted text* rather than a copy of
-the rule); and the address is the one the record computes, `base(srsrc) + soffset + vaddr + offset`, read byte by byte from
-the same `g_mem` window the untyped path already uses. Components the format does not have read as 0 for x/y/z and 1 for w.
+`evaluate/harness.py` holds that rule as the ISA reference (`mem_byte`, `mtb_bytes`, `mtb_conv`, `mtb_pad`); `lift/lifter.py`
+emits the same rule as HLSL from the same table with `lift/prelude.py` (`PRELUDE_TYPED`: `_ldb`, `mtb_sx`, `mtb_uscale`,
+`mtb_sscale`, and `mtb_norm` for the two normalized formats); and the address is the one the record computes,
+`base(srsrc) + soffset + vaddr + offset`, read byte by byte from the same `g_mem` window the untyped path already uses.
+Components the format does not have read as 0 for x/y/z and 1 for w.
+
+**The normalized conversion is integer arithmetic, not a division.** A float division by `2^n-1` is correctly rounded on the
+CPU but lands 1 ULP off the exact quotient on the device (measured: 126 of 256 codes of `8_8_8_8_UNORM`, 512 of 65536 of
+`16_16_16_16_UNORM`, every format of the corpus affected), so the emitted helper builds the bits itself. Because `1/(2^n-1)`
+is `2^-n + 2^-2n + ...`, `x/(2^n-1)` is the n-bit pattern of `x` repeated: the helper takes the exact quotient scaled by `2^32`
+as `x*k + (x*r)/d` with `k = floor(2^32/d)` and `r = 2^32 mod d` (both constants of the format), then normalizes that 32-bit
+fixed-point value with `firstbithigh`, drops `b` bits, and rounds up when the highest dropped bit is set. A tie cannot occur:
+the tail below the fixed-point value is never zero, so a dropped half is always more than half. `x >= d` is exactly 1.0,
+`x == 0` is 0.0, and SNORM takes `|s|` over `2^(n-1)-1`, applies the sign and clamps at `d` before the same normalisation.
+`evaluate/harness.py` carries a Python twin of the same integer helper (`mtb_norm`/`mtb_unorm`/`mtb_snorm`), so the interpreter
+executes the emitted text; the exact rational rule stays as the reference the twins are checked against (`mtb_conv`,
+9,684 codes, 0 mismatch).
 
 **Measured** (`evidence/mtbuf-typed-fetch`): of the first 100 MS records, 78 carry 178 MTBUF loads (8_8_8_8_UNORM 82,
 16_16_SNORM 49, 8_8_8_8_UINT 37, 2_10_10_10_UNORM 10) and all 178 now lift with a modelled conversion, 0 refused. Whole-record
@@ -600,15 +612,27 @@ lift on that sample stays 0 of 100 because the sample's records stop earlier (`v
 pair against exact rational references (exhaustive for 8, 10 and 2 bits, 4096 of 65536 plus the edges for 16 bits) and runs a
 lifted load through the ISA reference and the emitted HLSL on four lanes for all 60 modelled formats.
 
-**The device gate** (`gpu/parity_gpu.cpp --typed`): the same element bytes are bound as the typed SRV of the matching DXGI
-format, read as `float4`/`uint4` by a compute shader, stored dword for dword and compared with the model recomputed from
-those bytes. 38 formats (every modelled format that has a DXGI counterpart), 275,456 converted words, **0 mismatch**, whole
-run 0.83 s on the RX 6800 XT. The read-back also covers the padding rule and the packed `R10G10B10A2` layout, so a model with
-the 2-bit channel at the wrong end fails every 1024-element sweep of `2_10_10_10_UNORM`. USCALED, SSCALED and `10_10_10_2`
-have no DXGI counterpart and stay model-only until a shader asks for them and a console readback exists; they are labelled as
-such wherever they are reported.
+**The device gate** (`gpu/parity_gpu.cpp --typed`) runs two jobs per format on the same bytes: one binds them as the typed SRV
+of the matching DXGI format, reads `float4`/`uint4` and stores the result; the other reads the bytes as a `ByteAddressBuffer`
+through the *emitted prelude and the emitted expressions* (`lift.PRELUDE` plus `mtb_field_expr`/`mtb_convert_expr`/`mtb_pad_expr`)
+and stores its own result. Both are compared with each other and with the model: 38 formats, 275,456 words per side, **0
+mismatch both ways**, 76 jobs in one run of 0.9 s on the RX 6800 XT. A probe that only compared the hardware conversion against
+the Python model would not have caught the 1 ULP difference of the float division above (it did not: that probe was 0 mismatch
+while the emitted text was 1 ULP off), which is why the emitted rendering runs on the device too. The read-back also covers the
+padding rule and the packed `R10G10B10A2` layout. USCALED, SSCALED and `10_10_10_2` have no DXGI counterpart and stay model-only
+until a shader asks for them and a console readback exists; they are labelled as such wherever they are reported.
+
+**What the vectors can and cannot catch.** `mtbuf_ops` and `mtbuf_model` compare two renderings of one table, so an arithmetic
+mistake in one of them fails (negative control: a wrong `2^n-1` gives 1,552 mismatches) but a *relational* mistake in the table
+itself does not: swapping two ids leaves both sides consistent. The table is therefore pinned to llvm-mc 22.1.8
+(`--triple=amdgcn-amd-amdhsa --mcpu=gfx1030`, both directions, 77 names, ids 1..77 monotone, id 0 invalid, 78+ invalid) in
+`tests/test_mtbuf_decode.py` as golden data, and swapping two ids fails that test. The device probe catches the same class from
+the other side: with the width order not reversed, `2_10_10_10_UNORM`/`_UINT` fail 8,183 of 275,456 words and every other
+format still passes.
 
 **Not covered.** USCALED/SSCALED/`10_10_10_2` on the device (above); the resource descriptor's own `NUM_FORMAT`/`DST_SEL`
 fields are not read (the instruction states the format, so they cannot change this conversion); the address is dword aligned
 by the `_ldb` helper, so a sub-dword element address is read from its enclosing dword exactly as the untyped path already
-does.
+does; `tbuffer_load_format_d16_*` is decoded (word1 bit 21 is the OPM bit, so the opcodes are distinct) and refused as
+`d16 half-precision reads are not modelled` instead of lifting as 32-bit reads, and a 32-bit channel still issues one dword
+load per byte rather than one per dword (a follow-up, 4 loads instead of 16 for the moment).

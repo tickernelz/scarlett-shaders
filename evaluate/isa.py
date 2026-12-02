@@ -176,7 +176,8 @@ class Isa(object):
         if not amdgcn.mtbuf_supported(name, widths, numfmt):
             raise lift.Unsupported("isa-mtbuf_layout_%s" % name, i.offset)
         if i.opcode not in (0, 1, 2, 3) or f["idxen"] or f["tfe"] or not f["offen"]:
-            raise lift.Unsupported("isa-mtbuf_flags", i.offset)
+            detail = "d16 half-precision reads are not modelled" if i.opcode >= 8 else "stores are not modelled"
+            raise lift.Unsupported("isa-" + str(i.name), i.offset, detail)
         soff = 0 if f["soffset"] == lift.MUBUF_NULL_SOFFSET else self.s.get(f["soffset"], 0)
         addr = self.desc_base(f["srsrc"]) + self.v.get(f["vaddr"], 0) + f["offset"] + soff
         count = i.opcode + 1

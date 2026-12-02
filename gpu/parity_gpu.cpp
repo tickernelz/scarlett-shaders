@@ -117,6 +117,7 @@ struct sk_typed_job
     UINT format;
     UINT element_bytes;
     UINT count;
+    bool lift;
 };
 
 static bool sk_load_typed_jobs(const char* manifest, std::vector<sk_typed_job>& jobs)
@@ -127,12 +128,13 @@ static bool sk_load_typed_jobs(const char* manifest, std::vector<sk_typed_job>& 
     char line[8192];
     while (fgets(line, sizeof(line), f))
     {
+        char kind[16] = "";
         char name[512] = "";
         char dxil[4096] = "";
         char in_path[4096] = "";
         unsigned format = 0, element_bytes = 0, count = 0;
-        int n = sscanf(line, "%511s %4095s %u %u %u %4095s", name, dxil, &format, &element_bytes, &count, in_path);
-        if (n < 6 || name[0] == '#')
+        int n = sscanf(line, "%511s %511s %4095s %u %u %u %4095s", kind, name, dxil, &format, &element_bytes, &count, in_path);
+        if (n < 7 || kind[0] == '#' || (strcmp(kind, "typed") && strcmp(kind, "lift")))
             continue;
         sk_typed_job job;
         job.name = name;
@@ -141,13 +143,14 @@ static bool sk_load_typed_jobs(const char* manifest, std::vector<sk_typed_job>& 
         job.format = format;
         job.element_bytes = element_bytes;
         job.count = count;
+        job.lift = !strcmp(kind, "lift");
         jobs.push_back(job);
     }
     fclose(f);
     return !jobs.empty();
 }
 
-static bool sk_run_typed(ID3D12Device* dev, ID3D12RootSignature* rootsig,
+static bool sk_run_typed(ID3D12Device* dev, ID3D12RootSignature* rootsig, ID3D12RootSignature* typed_rootsig,
                          ID3D12CommandQueue* queue, ID3D12Fence* fence, HANDLE ev, UINT64* fence_value,
                          const sk_typed_job& job, const char* out_dir)
 {
@@ -173,24 +176,29 @@ static bool sk_run_typed(ID3D12Device* dev, ID3D12RootSignature* rootsig,
     memcpy(in_map, payload.data(), in_bytes);
     in_buf->Unmap(0, nullptr);
 
-    D3D12_DESCRIPTOR_HEAP_DESC hd;
-    memset(&hd, 0, sizeof(hd));
-    hd.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
-    hd.NumDescriptors = 1;
-    hd.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
     ID3D12DescriptorHeap* heap = nullptr;
-    hr = dev->CreateDescriptorHeap(&hd, IID_ID3D12DescriptorHeap, reinterpret_cast<void**>(&heap));
-    if (FAILED(hr)) { sk_fail(("srv heap " + job.name).c_str(), hr); in_buf->Release(); return false; }
-    D3D12_SHADER_RESOURCE_VIEW_DESC srv;
-    memset(&srv, 0, sizeof(srv));
-    srv.Format = static_cast<DXGI_FORMAT>(job.format);
-    srv.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
-    srv.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-    srv.Buffer.FirstElement = 0;
-    srv.Buffer.NumElements = job.count;
-    srv.Buffer.StructureByteStride = 0;
-    srv.Buffer.Flags = D3D12_BUFFER_SRV_FLAG_NONE;
-    dev->CreateShaderResourceView(in_buf, &srv, heap->GetCPUDescriptorHandleForHeapStart());
+    D3D12_GPU_DESCRIPTOR_HANDLE heap_gpu = {};
+    if (!job.lift)
+    {
+        D3D12_DESCRIPTOR_HEAP_DESC hd;
+        memset(&hd, 0, sizeof(hd));
+        hd.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
+        hd.NumDescriptors = 1;
+        hd.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
+        hr = dev->CreateDescriptorHeap(&hd, IID_ID3D12DescriptorHeap, reinterpret_cast<void**>(&heap));
+        if (FAILED(hr)) { sk_fail(("srv heap " + job.name).c_str(), hr); in_buf->Release(); return false; }
+        D3D12_SHADER_RESOURCE_VIEW_DESC srv;
+        memset(&srv, 0, sizeof(srv));
+        srv.Format = static_cast<DXGI_FORMAT>(job.format);
+        srv.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
+        srv.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+        srv.Buffer.FirstElement = 0;
+        srv.Buffer.NumElements = job.count;
+        srv.Buffer.StructureByteStride = 0;
+        srv.Buffer.Flags = D3D12_BUFFER_SRV_FLAG_NONE;
+        dev->CreateShaderResourceView(in_buf, &srv, heap->GetCPUDescriptorHandleForHeapStart());
+        heap_gpu = heap->GetGPUDescriptorHandleForHeapStart();
+    }
 
     D3D12_HEAP_PROPERTIES defhp;
     memset(&defhp, 0, sizeof(defhp));
@@ -210,7 +218,7 @@ static bool sk_run_typed(ID3D12Device* dev, ID3D12RootSignature* rootsig,
 
     D3D12_COMPUTE_PIPELINE_STATE_DESC cs;
     memset(&cs, 0, sizeof(cs));
-    cs.pRootSignature = rootsig;
+    cs.pRootSignature = job.lift ? rootsig : typed_rootsig;
     cs.CS.pShaderBytecode = dxil.data();
     cs.CS.BytecodeLength = dxil.size();
     ID3D12PipelineState* pso = nullptr;
@@ -229,13 +237,23 @@ static bool sk_run_typed(ID3D12Device* dev, ID3D12RootSignature* rootsig,
     hr = dev->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, alloc, pso, IID_ID3D12GraphicsCommandList,
                                 reinterpret_cast<void**>(&list));
     if (FAILED(hr)) { sk_fail("CreateCommandList", hr); return false; }
-    list->SetDescriptorHeaps(1, &heap);
     D3D12_RESOURCE_BARRIER b_in = sk_transition(out_buf, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
     list->ResourceBarrier(1, &b_in);
-    list->SetComputeRootSignature(rootsig);
-    list->SetPipelineState(pso);
-    list->SetComputeRootDescriptorTable(0, heap->GetGPUDescriptorHandleForHeapStart());
-    list->SetComputeRootUnorderedAccessView(1, out_buf->GetGPUVirtualAddress());
+    if (job.lift)
+    {
+        list->SetComputeRootSignature(rootsig);
+        list->SetPipelineState(pso);
+        list->SetComputeRootUnorderedAccessView(0, out_buf->GetGPUVirtualAddress());
+        list->SetComputeRootShaderResourceView(1, in_buf->GetGPUVirtualAddress());
+    }
+    else
+    {
+        list->SetDescriptorHeaps(1, &heap);
+        list->SetComputeRootSignature(typed_rootsig);
+        list->SetPipelineState(pso);
+        list->SetComputeRootDescriptorTable(0, heap_gpu);
+        list->SetComputeRootUnorderedAccessView(1, out_buf->GetGPUVirtualAddress());
+    }
     list->Dispatch((job.count + 63u) / 64u, 1, 1);
     D3D12_RESOURCE_BARRIER b_out = sk_transition(out_buf, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COPY_SOURCE);
     list->ResourceBarrier(1, &b_out);
@@ -290,7 +308,8 @@ static bool sk_run_typed(ID3D12Device* dev, ID3D12RootSignature* rootsig,
     pso->Release();
     rb->Release();
     out_buf->Release();
-    heap->Release();
+    if (heap)
+        heap->Release();
     in_buf->Release();
     return ok;
 }
@@ -655,7 +674,7 @@ int main(int argc, char** argv)
     {
         int typed_failed = 0;
         for (size_t j = 0; j < typed_jobs.size(); j++)
-            if (!sk_run_typed(dev, typed_rootsig, queue, fence, ev, &fence_value, typed_jobs[j], out_dir))
+            if (!sk_run_typed(dev, rootsig, typed_rootsig, queue, fence, ev, &fence_value, typed_jobs[j], out_dir))
                 typed_failed++;
         sk_printf("pgpu: done typed=%u failed=%d", static_cast<unsigned>(typed_jobs.size()), typed_failed);
         return typed_failed ? 1 : 0;

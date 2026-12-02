@@ -80,9 +80,14 @@ class TypedFetchRefusalTest(unittest.TestCase):
 
     def test_mtbuf_stores_and_missing_offset_enable_stay_refused(self):
         self.assertEqual(refusal(stream(typed_word(fmt_id("8_8_8_8_UNORM"), 4), 0x80000404)).op,
-                         "tbuffer_store_format_8_8_8_8_UNORM")
+                         "tbuffer_store_format_x")
         self.assertEqual(refusal(stream(typed_word(fmt_id("8_8_8_8_UNORM"), 0, offen=False), 0x80000404)).op,
                          "mtbuf_no_offen")
+
+    def test_d16_reads_are_refused_instead_of_lifted_as_32_bit(self):
+        e = refusal(stream(typed_word(fmt_id("8_8_8_8_UNORM"), 8), 0x80000404 | (1 << 21)))
+        self.assertEqual(e.op, "tbuffer_load_format_d16_x")
+        self.assertIn("d16", e.detail)
 
 
 class TypedFetchModelTest(unittest.TestCase):
@@ -91,7 +96,7 @@ class TypedFetchModelTest(unittest.TestCase):
         return lifter.render()
 
     def test_each_number_format_emits_its_conversion(self):
-        self.assertIn("v4 = mtb_unorm((_ldb(a1 + 0u) & 0xFFu), 255u);", self.hlsl(fmt_id("8_8_8_8_UNORM")))
+        self.assertIn("v4 = mtb_unorm((_ldb(a1 + 0u) & 0xFFu), 255u, 16843009u, 1u);", self.hlsl(fmt_id("8_8_8_8_UNORM")))
         self.assertIn("v4 = mtb_snorm(mtb_sx(", self.hlsl(fmt_id("16_SNORM")))
         self.assertIn("v4 = mtb_uscale(", self.hlsl(fmt_id("8_USCALED")))
         self.assertIn("v4 = mtb_sscale(mtb_sx(", self.hlsl(fmt_id("8_SSCALED")))
@@ -102,14 +107,50 @@ class TypedFetchModelTest(unittest.TestCase):
                       self.hlsl(fmt_id("32_FLOAT")))
 
     def test_the_packed_layouts_take_their_channels_from_the_low_bits(self):
-        self.assertIn("mtb_unorm(((_ldb(a1 + 0u) | (_ldb(a1 + 1u) << 8u)) & 0x3FFu), 1023u);",
+        self.assertIn("mtb_unorm(((_ldb(a1 + 0u) | (_ldb(a1 + 1u) << 8u)) & 0x3FFu), 1023u, ",
                       self.hlsl(fmt_id("2_10_10_10_UNORM")))
-        self.assertIn("(_ldb(a1 + 0u) & 0x3u), 3u);", self.hlsl(fmt_id("10_10_10_2_UNORM")))
+        self.assertIn("(_ldb(a1 + 0u) & 0x3u), 3u, ", self.hlsl(fmt_id("10_10_10_2_UNORM")))
 
     def test_missing_components_read_as_zero_and_alpha_as_one(self):
         self.assertIn("v7 = 0x3F800000u;", self.hlsl(fmt_id("8_8_UNORM"), 3))
         self.assertIn("v7 = 1u;", self.hlsl(fmt_id("8_8_UINT"), 3))
         self.assertIn("v6 = 0u;", self.hlsl(fmt_id("8_8_UNORM"), 3))
+
+
+MTBUF_GOLDEN_FORMATS = (
+    "8_UNORM", "8_SNORM", "8_USCALED", "8_SSCALED", "8_UINT", "8_SINT", "16_UNORM", "16_SNORM", "16_USCALED",
+    "16_SSCALED", "16_UINT", "16_SINT", "16_FLOAT", "8_8_UNORM", "8_8_SNORM", "8_8_USCALED", "8_8_SSCALED",
+    "8_8_UINT", "8_8_SINT", "32_UINT", "32_SINT", "32_FLOAT", "16_16_UNORM", "16_16_SNORM", "16_16_USCALED",
+    "16_16_SSCALED", "16_16_UINT", "16_16_SINT", "16_16_FLOAT", "10_11_11_UNORM", "10_11_11_SNORM",
+    "10_11_11_USCALED", "10_11_11_SSCALED", "10_11_11_UINT", "10_11_11_SINT", "10_11_11_FLOAT", "11_11_10_UNORM",
+    "11_11_10_SNORM", "11_11_10_USCALED", "11_11_10_SSCALED", "11_11_10_UINT", "11_11_10_SINT", "11_11_10_FLOAT",
+    "10_10_10_2_UNORM", "10_10_10_2_SNORM", "10_10_10_2_USCALED", "10_10_10_2_SSCALED", "10_10_10_2_UINT",
+    "10_10_10_2_SINT", "2_10_10_10_UNORM", "2_10_10_10_SNORM", "2_10_10_10_USCALED", "2_10_10_10_SSCALED",
+    "2_10_10_10_UINT", "2_10_10_10_SINT", "8_8_8_8_UNORM", "8_8_8_8_SNORM", "8_8_8_8_USCALED", "8_8_8_8_SSCALED",
+    "8_8_8_8_UINT", "8_8_8_8_SINT", "32_32_UINT", "32_32_SINT", "32_32_FLOAT", "16_16_16_16_UNORM",
+    "16_16_16_16_SNORM", "16_16_16_16_USCALED", "16_16_16_16_SSCALED", "16_16_16_16_UINT", "16_16_16_16_SINT",
+    "16_16_16_16_FLOAT", "32_32_32_UINT", "32_32_32_SINT", "32_32_32_FLOAT", "32_32_32_32_UINT", "32_32_32_32_SINT",
+    "32_32_32_32_FLOAT")
+
+
+class MtbufGoldenTableTest(unittest.TestCase):
+    def test_the_table_is_the_llvm_mc_one_id_by_id(self):
+        self.assertEqual(sorted(amdgcn.MTBUF_FORMATS), list(range(1, 78)))
+        for fmt, name in enumerate(MTBUF_GOLDEN_FORMATS, 1):
+            self.assertEqual(amdgcn.MTBUF_FORMATS[fmt], name, fmt)
+
+    def test_ids_outside_the_table_are_invalid(self):
+        for fmt in (0, 78, 100, 127):
+            self.assertNotIn(fmt, amdgcn.MTBUF_FORMATS)
+            self.assertEqual(amdgcn.mtbuf_spec(fmt), (None, None, None))
+
+    def test_d16_opcodes_are_the_same_instruction_plus_word1_bit_21(self):
+        for op in range(8, 16):
+            words = [(0xE8081000 & ~(0x7 << 16)) | ((op & 0x7) << 16), 0x80000D04 | (((op >> 3) & 1) << 21)]
+            ins = amdgcn.decode_at(words, 0)
+            self.assertEqual(ins.opcode, op, hex(words[0]))
+            self.assertEqual(ins.name, amdgcn.MTBUF_OPS[op])
+            self.assertEqual(refusal(stream(*words)).op, amdgcn.MTBUF_OPS[op])
 
 
 if __name__ == "__main__":

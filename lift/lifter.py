@@ -26,11 +26,20 @@ def mtb_field_expr(addr, bit, n):
     return acc
 
 
+def mtb_reciprocal(d):
+    return (1 << 32) // d & 0xFFFFFFFF, (1 << 32) % d
+
+
+def mtb_norm_expr(call, field, d):
+    k, r = mtb_reciprocal(d)
+    return "%s(%s, %du, %du, %du)" % (call, field, d, k, r)
+
+
 def mtb_convert_expr(numfmt, field, n):
     if numfmt == "UNORM":
-        return "mtb_unorm(%s, %du)" % (field, (1 << n) - 1)
+        return mtb_norm_expr("mtb_unorm", field, (1 << n) - 1)
     if numfmt == "SNORM":
-        return "mtb_snorm(mtb_sx(%s, %du), %du)" % (field, n, (1 << (n - 1)) - 1)
+        return mtb_norm_expr("mtb_snorm", "mtb_sx(%s, %du)" % (field, n), (1 << (n - 1)) - 1)
     if numfmt == "USCALED":
         return "mtb_uscale(%s)" % field
     if numfmt == "SSCALED":
@@ -424,7 +433,8 @@ class Lifter(LaneOps, ImageOps, RenderOps):
             op = "mtbuf_layout_%s" % name if widths not in amdgcn.MTBUF_LAYOUTS else "mtbuf_numfmt_%s" % name
             raise Unsupported(op, ins.offset, "the conversion of this format is not modelled")
         if ins.opcode not in (0, 1, 2, 3):
-            raise Unsupported("tbuffer_store_format_%s" % name, ins.offset)
+            detail = "d16 half-precision reads are not modelled" if ins.opcode >= 8 else "stores are not modelled"
+            raise Unsupported(ins.name, ins.offset, detail)
         if f["idxen"] or f["tfe"] or not f["offen"]:
             raise Unsupported("mtbuf_%s" % ("idxen" if f["idxen"] else ("tfe" if f["tfe"] else "no_offen")), ins.offset)
         count = ins.opcode + 1

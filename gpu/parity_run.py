@@ -400,6 +400,34 @@ void main(uint3 t : SV_DispatchThreadID) {
 """
 
 
+TYPED_LIFT_CS = """%s
+RWByteAddressBuffer g_out : register(u0);
+[numthreads(64, 1, 1)]
+void main(uint3 t : SV_DispatchThreadID) {
+    uint i = t.x;
+    if (i >= %du) return;
+    uint a = i * %du;
+    %s
+}
+"""
+
+
+def typed_lift_cs(name):
+    widths = amdgcn.mtbuf_spec(typed_format_id(name))[1]
+    count = TYPED_SWEEP[max(widths)]
+    elem = TYPED_FORMATS[name][2]
+    numfmt = amdgcn.mtbuf_spec(typed_format_id(name))[2]
+    stores = []
+    bit = 0
+    for k, w in enumerate(widths):
+        stores.append("g_out.Store(i * 16u + %du, %s);" % (4 * k, lift.mtb_convert_expr(numfmt, lift.mtb_field_expr("a", bit, w), w)))
+        bit += w
+    for c in range(len(widths), 4):
+        stores.append("g_out.Store(i * 16u + %du, %s);" % (4 * c, lift.mtb_pad_expr(c, numfmt)))
+    src_text = TYPED_LIFT_CS % (lift.PRELUDE, count, elem, " ".join(stores))
+    return src_text, count, elem
+
+
 def typed_prepare(args):
     for sub in ("hlsl", "cs", "in", "out", "logs"):
         os.makedirs(os.path.join(args.dir, sub), exist_ok=True)
@@ -424,10 +452,24 @@ def typed_prepare(args):
         if p.returncode != 0:
             rows.append({"name": name, "status": "dxc_error", "detail": (p.stdout + p.stderr).strip().splitlines()[0][:160]})
             continue
-        manifest.append("%s %s%s %u %u %u %s%s" % (name, args.path_prefix, os.path.abspath(dxil_path), num, elem, count,
-                                                   args.path_prefix, os.path.abspath(path)))
+        manifest.append("typed %s %s%s %u %u %u %s%s" % (name, args.path_prefix, os.path.abspath(dxil_path), num, elem, count,
+                                                         args.path_prefix, os.path.abspath(path)))
         rows.append({"name": name, "status": "ok", "dxgi": dxgi, "format": num, "element_bytes": elem,
                      "count": count, "widths": list(widths)})
+        lift_path = os.path.join(args.dir, "hlsl", name + "_lift.hlsl")
+        lift_text, lift_count, lift_elem = typed_lift_cs(name)
+        with open(lift_path, "w") as f:
+            f.write(lift_text)
+        lift_dxil = os.path.join(args.dir, "cs", name + "_lift.dxbc")
+        p = subprocess.run([os.path.join(DXC, "bin", "dxc"), "-T", "cs_6_0", "-E", "main", "-Fo", lift_dxil, lift_path],
+                           capture_output=True, text=True, timeout=180)
+        if p.returncode != 0:
+            rows.append({"name": name + "_lift", "status": "dxc_error", "detail": (p.stdout + p.stderr).strip().splitlines()[0][:160]})
+            continue
+        manifest.append("lift %s_lift %s%s 0 %u %u %s%s" % (name, args.path_prefix, os.path.abspath(lift_dxil), lift_elem,
+                                                            lift_count, args.path_prefix, os.path.abspath(path)))
+        rows.append({"name": name + "_lift", "status": "ok", "dxgi": None, "element_bytes": elem,
+                     "count": lift_count, "widths": list(widths), "lifted": True})
     with open(os.path.join(args.dir, "typed_jobs.txt"), "w") as f:
         f.write("\n".join(manifest) + "\n")
     with open(os.path.join(args.dir, "typed_prepare.json"), "w") as f:
@@ -447,8 +489,9 @@ def typed_compare(args):
             continue
         name = row["name"]
         widths, count, elem = row["widths"], row["count"], row["element_bytes"]
-        numfmt = amdgcn.mtbuf_spec(typed_format_id(name))[2]
-        raw = open(os.path.join(args.dir, "in", name + ".bin"), "rb").read()
+        numfmt = amdgcn.mtbuf_spec(typed_format_id(name))[2] if not row.get("lifted") else ""
+        base = name[:-5] if row.get("lifted") else name
+        raw = open(os.path.join(args.dir, "in", base + ".bin"), "rb").read()
         out_path = os.path.join(args.dir, "out", name + ".bin")
         if not os.path.exists(out_path):
             results.append({"name": name, "status": "no_readback", "detail": ""})
@@ -456,6 +499,23 @@ def typed_compare(args):
         got = struct.unpack("<%dI" % (os.path.getsize(out_path) // 4), open(out_path, "rb").read())
         checked = bad = 0
         first = ""
+        if row.get("lifted"):
+            bad = checked = 0
+            first = ""
+            hw_path = os.path.join(args.dir, "out", base + ".bin")
+            if not os.path.exists(hw_path):
+                results.append({"name": name, "status": "no_hardware", "detail": ""})
+                continue
+            hw = struct.unpack("<%dI" % (os.path.getsize(hw_path) // 4), open(hw_path, "rb").read())
+            for i in range(count * 4):
+                checked += 1
+                if not same_word(got[i], hw[i]):
+                    bad += 1
+                    if not first:
+                        first = "element=%d.%d emitted=%08x hw=%08x" % (i // 4, i % 4, got[i], hw[i])
+            results.append({"name": name, "status": "ok", "elements": count, "words": checked,
+                            "mismatch": bad, "first": first, "dxgi": "emitted text"})
+            continue
         for i in range(count):
             element = raw[i * elem:(i + 1) * elem]
             base = i * 4
@@ -480,7 +540,10 @@ def typed_compare(args):
     with open(os.path.join(args.dir, "typed_compare.json"), "w") as f:
         json.dump(results, f, indent=1)
     ok = [r for r in results if r["status"] == "ok"]
+    emitted = [r for r in ok if r.get("dxgi") == "emitted text"]
     print(json.dumps({"formats": len(results), "measured": len(ok), "pass": sum(1 for r in ok if r["mismatch"] == 0),
+                      "emitted": {"measured": len(emitted), "words": sum(r["words"] for r in emitted),
+                                  "mismatch": sum(r["mismatch"] for r in emitted)},
                       "words": sum(r["words"] for r in ok), "mismatch": sum(r["mismatch"] for r in ok),
                       "failing": [r["name"] + ": " + r["first"] for r in ok if r["mismatch"]][:6],
                       "skipped": [r["name"] for r in results if r["status"] != "ok"]}, indent=1))
