@@ -132,4 +132,4 @@ Where help is wanted:
 
 ## `06 / license`
 
-No license is granted for this repository; all rights are reserved by the owner.
+MIT, see [LICENSE](LICENSE). The repository ships code and measured evidence, not game data.
