@@ -8,9 +8,11 @@
 
 ## How it was verified
 
-<!-- The commands you ran and their output. Paste the check lines, not a summary. -->
+<!-- The commands you ran and their output. Paste the check lines, not a summary. A link to a CI run or log, a before and after number, or a test name also counts; "tested locally" alone fails the pr-format check. -->
 
 ## Checklist
+
+<!-- Tick each item, or leave it unticked with the reason after it, for example "- [ ] Docs updated: no user-visible change". -->
 
 - [ ] Tests pass
 - [ ] Two identical builds where the repository builds DLLs

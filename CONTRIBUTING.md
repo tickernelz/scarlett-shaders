@@ -35,6 +35,17 @@ bash tools/check-task-ids.sh .
 - Never change a recorded number without the command that produced it.
 - Regenerate a generated file with the command recorded next to it; never hand-edit it.
 - Say what the run or measurement did, and how you knew.
+The `pr-format` job in `.github/workflows/pr.yml` checks the title and body every time a pull request opens, gets new commits, or has its title or body edited. It fails when:
+
+- the title is not a Conventional Commit (`type(scope): subject`, at most 72 characters) or carries an internal task or milestone code;
+- a template section is missing, empty, or still holds the template text;
+- `Why` has no sentence that gives the reason;
+- `How it was verified` holds no evidence;
+- a checklist item is removed, or left unticked without the reason after it;
+- the title or body is not English.
+
+Evidence the job accepts: a command with its output in a code block, or with the result after `#` on the same line; a command in backticks followed by what it printed; a before and after number; a test name; a link to a CI run or log. "Tested locally" alone fails. Check a draft with `python3 tools/check-pr.py --title '<title>' --body-file body.md`; `python3 tools/test_check_pr.py` holds its controls.
+
 
 ## Code rules
 
