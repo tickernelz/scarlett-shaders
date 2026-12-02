@@ -345,6 +345,27 @@ def mtbuf_supported(name, widths, numfmt):
     return widths in MTBUF_LAYOUTS and numfmt in MTBUF_NUM_FMTS
 
 
+BUFFER_STRIDE_MASK = 0x3FFF
+
+
+def buffer_addr(base, stride, vaddr, soffset, offset, idxen, offen, vaddr_hi=0):
+    off = soffset + offset
+    if idxen:
+        off += vaddr * (stride & BUFFER_STRIDE_MASK)
+    if offen:
+        off += vaddr_hi if idxen else vaddr
+    return base + off
+
+
+def buffer_addr_expr(base, stride, vaddr, soffset, offset, idxen, offen, vaddr_hi="0u"):
+    terms = [base, soffset, "0x%Xu" % (offset & 0xFFFFFFFF)]
+    if idxen:
+        terms.append("((%s) * (%s))" % (stride, vaddr))
+    if offen:
+        terms.append(vaddr_hi if idxen else vaddr)
+    return "(" + " + ".join(terms) + ")"
+
+
 MIMG_OPS = {
             0x00: "image_load", 0x01: "image_load_mip", 0x02: "image_load_pck", 0x03: "image_load_pck_sgn", 0x04: "image_load_mip_pck",
             0x05: "image_load_mip_pck_sgn", 0x08: "image_store", 0x09: "image_store_mip", 0x0A: "image_store_pck", 0x0B: "image_store_mip_pck",
@@ -499,6 +520,31 @@ def decode_at(words, pos):
     name = None
     opcode = None
     modifier = vop_modifier(w, fmt)
+    if modifier == "sdwa":
+        sel = ("src0_sext", "src0_neg", "src0_abs", "src1_sext", "src1_neg", "src1_abs")
+        bits19, bits20, bits21 = (w1 >> 19) & 1, (w1 >> 20) & 1, (w1 >> 21) & 1
+        bits27, bits28, bits29 = (w1 >> 27) & 1, (w1 >> 28) & 1, (w1 >> 29) & 1
+        if fmt == "vop1":
+            fields = {"modifier": "sdwa", "op": (w >> 9) & 0xFF, "vdst": (w >> 17) & 0xFF,
+                      "src0": Operand("vgpr", w1 & 0xFF), "dst_sel": (w1 >> 8) & 7,
+                      "dst_unused": (w1 >> 11) & 3, "src0_sel": (w1 >> 16) & 7,
+                      "src0_sext": bits19, "src0_neg": bits20, "src0_abs": bits21, "words": list(chunk)}
+        elif fmt == "vopc":
+            fields = {"modifier": "sdwa", "op": ((w >> 17) & 0x7F) | (0x80 if (w >> 24) & 1 else 0),
+                      "sdst": (w1 >> 8) & 0x7F,
+                      "src0": Operand("sgpr" if (w1 >> 23) & 1 else "vgpr", w1 & 0xFF),
+                      "src1": Operand("sgpr" if (w1 >> 31) & 1 else "vgpr", (w >> 9) & 0xFF),
+                      "src0_sel": (w1 >> 16) & 7, "src1_sel": (w1 >> 24) & 7,
+                      "src0_sext": bits19, "src0_neg": bits20, "src0_abs": bits21,
+                      "src1_sext": bits27, "src1_neg": bits28, "src1_abs": bits29, "words": list(chunk)}
+        else:
+            fields = {"modifier": "sdwa", "op": w >> 25, "vdst": (w >> 17) & 0xFF,
+                      "src1": Operand("vgpr", (w >> 9) & 0xFF), "src0": Operand("vgpr", w1 & 0xFF),
+                      "dst_sel": (w1 >> 8) & 7, "dst_unused": (w1 >> 11) & 3,
+                      "src0_sel": (w1 >> 16) & 7, "src1_sel": (w1 >> 24) & 7,
+                      "src0_sext": bits19, "src0_neg": bits20, "src0_abs": bits21,
+                      "src1_sext": bits27, "src1_neg": bits28, "src1_abs": bits29, "words": list(chunk)}
+        return Decoded(pos * 4, fmt, fields["op"], OPCODES.get((fmt, fields["op"])), list(chunk), fields)
     if modifier:
         fields = {"modifier": modifier, "op": ((w >> 25) if fmt == "vop2" else (w >> 9) & 0xFF), "words": list(chunk)}
         return Decoded(pos * 4, fmt, fields["op"], None, list(chunk), fields)

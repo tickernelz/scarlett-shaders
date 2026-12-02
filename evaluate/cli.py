@@ -22,7 +22,7 @@ def swizzle_target(lane, imm):
 def cs_workgroup(ins, numthreads, gid, mem, lds, key=0, layout=None):
     stops = frozenset(n for n, i in enumerate(ins) if i.name in ("s_barrier", "ds_swizzle_b32", "v_readlane_b32"))
     threads = numthreads[0] * numthreads[1] * numthreads[2]
-    states = [Isa(ins, lane, regs=cs_regs(lane, numthreads, gid, key, layout), mem=mem, lds=lds) for lane in range(threads)]
+    states = [Isa(ins, lane, regs=cs_regs(lane, numthreads, gid, key, layout), mem=mem, lds=lds, stage="cs") for lane in range(threads)]
     for st in states:
         st.scc = 0
     pc = [0] * threads

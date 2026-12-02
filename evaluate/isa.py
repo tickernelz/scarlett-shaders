@@ -6,25 +6,59 @@ import lift
 from .ops import f16_to_f32, f32, f32bits, i32, u32
 from .harness import (img_addr2, img_addr3, img_gather2, img_gather2m, img_gather3, img_int,
                       img_load2, img_load2m, img_load3, img_sample2, img_sample2m, img_sample3,
-                      interp_value, lane_regs, mem_word, mtb_conv, mtb_field, mtb_pad, spec_args)
+                      interp_value, lane_regs, mem_word, mtb_conv, mtb_field, mtb_pad, sdwa_dst, sdwa_src)
 
 
 class Isa(object):
     """Reference semantics per op (vectors.REF, from the RDNA2 ISA) driven by the decoder's operands."""
 
-    def __init__(self, ins, lane, key=None, regs=None, mem=None, lds=None):
+    def __init__(self, ins, lane, key=None, regs=None, mem=None, lds=None, stage=None, wave=64):
         self.lane = lane
+        self.stage = stage
+        self.wave = wave
         if regs is None:
             vid, self.v, self.s, self.vcc = lane_regs(lane, key)
             self.v[0] = vid
         else:
+            vid = regs[0][0] if regs and 0 in regs[0] else lane
             self.v, self.s, self.vcc = regs
+        self.lid = 0 if stage == "ps" else (vid & (self.wave - 1))
         self.mem = mem
         self.lds = lds
         self.ins = ins
         self.out = {}
         self.exec_lo = 0xFFFFFFFF
-        self.exec_hi = 0
+        self.exec_hi = 0xFFFFFFFF
+
+    def exec_bit(self):
+        if self.stage == "cs":
+            return 1
+        if self.lid < 32:
+            return (self.exec_lo >> self.lid) & 1
+        return (self.exec_hi >> (self.lid - 32)) & 1
+
+    def wr(self, idx, value, fresh=False):
+        if self.exec_bit():
+            self.v[idx] = u32(value)
+
+    def wr_s(self, dst, value):
+        if dst == 126:
+            self.exec_lo = u32(value)
+        elif dst == 127:
+            self.exec_hi = u32(value)
+        else:
+            self.s[dst] = u32(value)
+
+    def wr_pair(self, dst, lo, hi):
+        if dst == 126:
+            self.exec_lo = u32(lo)
+            self.exec_hi = u32(hi)
+            return
+        if dst == 106:
+            self.vcc = u32(lo)
+            return
+        self.s[dst] = u32(lo)
+        self.s[dst + 1] = u32(hi)
 
     def val(self, op):
         if op.kind in ("vgpr", "sgpr"):
@@ -64,7 +98,8 @@ class Isa(object):
         if raw in (107, 124, 127):
             return 0, 0
         if raw >= 128:
-            return self.ssrc(raw, literal), 0
+            lo = self.ssrc(raw, literal)
+            return lo, 0xFFFFFFFF if lo & 0x80000000 else 0
         return self.s.get(raw, 0), self.s.get(raw + 1, 0)
 
     def sop2_b64(self, n, f):
@@ -96,8 +131,7 @@ class Isa(object):
             lo, hi = ~(a_lo ^ b_lo), ~(a_hi ^ b_hi)
         else:
             raise lift.Unsupported("isa-" + str(n), 0)
-        self.s[dst] = lo & 0xFFFFFFFF
-        self.s[dst + 1] = hi & 0xFFFFFFFF
+        self.wr_pair(dst, lo, hi)
         if n in ("s_and_b64", "s_or_b64", "s_xor_b64", "s_andn2_b64", "s_orn2_b64", "s_nand_b64", "s_nor_b64", "s_xnor_b64"):
             self.scc = 1 if ((lo | hi) & 0xFFFFFFFFFFFFFFFF) else 0
 
@@ -105,24 +139,47 @@ class Isa(object):
         lo, hi = self.ssrc64(f["ssrc0"], f.get("literal"), f.get("literal_hi"))
         dst = f["sdst"]
         if n == "s_wqm_b64":
-            self.s[dst], self.s[dst + 1] = lo, hi
+            self.wr_pair(dst, lo, hi)
         elif n == "s_not_b64":
-            self.s[dst], self.s[dst + 1] = ~lo & 0xFFFFFFFF, ~hi & 0xFFFFFFFF
+            self.wr_pair(dst, ~lo & 0xFFFFFFFF, ~hi & 0xFFFFFFFF)
         elif n == "s_and_saveexec_b64":
-            self.s[dst], self.s[dst + 1] = self.exec_lo, self.exec_hi
+            self.wr_pair(dst, self.exec_lo, self.exec_hi)
             self.exec_lo &= lo
             self.exec_hi &= hi
         elif n == "s_or_saveexec_b64":
-            self.s[dst], self.s[dst + 1] = self.exec_lo, self.exec_hi
+            self.wr_pair(dst, self.exec_lo, self.exec_hi)
             self.exec_lo = (self.exec_lo | lo) & 0xFFFFFFFF
             self.exec_hi = (self.exec_hi | hi) & 0xFFFFFFFF
         elif n == "s_bcnt1_i32_b64":
-            self.s[dst] = bin(lo).count("1") + bin(hi).count("1")
+            self.wr_s(dst, bin(lo).count("1") + bin(hi).count("1"))
         elif n == "s_ff1_i32_b64":
             value = (hi << 32) | lo
-            self.s[dst] = 0xFFFFFFFF if value == 0 else (value & -value).bit_length() - 1
+            self.wr_s(dst, 0xFFFFFFFF if value == 0 else (value & -value).bit_length() - 1)
         else:
             raise lift.Unsupported("isa-" + str(n), 0)
+
+    def modified_src(self, i, k):
+        f = i.fields
+        op = (f["src0"], f["src1"], f["src2"])[k]
+        neg, ab = f["neg"][k], f["abs"][k]
+        if not (neg or ab):
+            return self.val(op)
+        if op.kind in ("literal", "iconst", "fconst"):
+            raise lift.Unsupported("vop3_modifier_const", i.offset, "%s on %s" % ("neg" if neg else "abs", op.kind))
+        return lift.modifiers.bits_source(self.val(op), neg, ab)
+
+    def vop3_cmp(self, i):
+        import vectors
+        f = i.fields
+        if f["vdst"] > 106:
+            raise lift.Unsupported("vop3_cmp_sdst_%d" % f["vdst"], i.offset)
+        ref = vectors.REF.get(i.name)
+        if ref is None:
+            raise lift.Unsupported("isa-" + str(i.name), i.offset)
+        lift.modifiers.check(f, i.offset, "f", sources=(1, 1, 0), result=False)
+        cond = bool(ref(self.modified_src(i, 0), self.modified_src(i, 1)))
+        self.s[f["vdst"]] = 0xFFFFFFFF if cond else 0
+        self.s[f["vdst"] + 1] = 0
 
     def interp(self, attr, chan):
         return interp_value(self.lane, attr, chan)
@@ -155,6 +212,10 @@ class Isa(object):
             return True
         if name == "s_cbranch_execz":
             return False
+        if name == "s_cbranch_vccnz":
+            return self.vcc != 0
+        if name == "s_cbranch_vccz":
+            return self.vcc == 0
         if name == "s_cbranch_scc1":
             return self.scc == 1
         if name == "s_cbranch_scc0":
@@ -183,10 +244,10 @@ class Isa(object):
         count = i.opcode + 1
         bit = 0
         for k, width in enumerate(widths[:count]):
-            self.v[f["vdst"] + k] = mtb_conv(numfmt, mtb_field(addr, bit, width), width)
+            self.wr(f["vdst"] + k, mtb_conv(numfmt, mtb_field(addr, bit, width), width))
             bit += width
         for k in range(len(widths), count):
-            self.v[f["vdst"] + k] = mtb_pad(k, numfmt)
+            self.wr(f["vdst"] + k, mtb_pad(k, numfmt))
 
     def desc_base(self, sbase):
         hi = self.s.get(sbase + 1, 0) & 0xFFFF
@@ -229,13 +290,13 @@ class Isa(object):
             if kind == "gather":
                 chan = (f["dmask"] & -f["dmask"]).bit_length() - 1
                 for k in range(4):
-                    self.v[f["vdst"] + k] = img_gather2(base, w, h, s, t, chan, k)
+                    self.wr(f["vdst"] + k, img_gather2(base, w, h, s, t, chan, k))
                 return
             fn = img_load2 if kind == "load" else img_sample2
             for k in range(4):
                 if not (f["dmask"] >> k) & 1:
                     continue
-                self.v[f["vdst"] + k] = fn(base, w, h, s, t, k)
+                self.wr(f["vdst"] + k, fn(base, w, h, s, t, k))
             return
         if slices:
             third = f["vaddr_hi"][1] if f["nsa"] else f["vaddr"] + 2
@@ -243,24 +304,24 @@ class Isa(object):
             if kind == "gather":
                 chan = (f["dmask"] & -f["dmask"]).bit_length() - 1
                 for k in range(4):
-                    self.v[f["vdst"] + k] = img_gather3(self.mem, base, w, h, z, s, t, chan, k)
+                    self.wr(f["vdst"] + k, img_gather3(self.mem, base, w, h, z, s, t, chan, k))
                 return
             fn = img_load3 if kind == "load" else img_sample3
             for k in range(4):
                 if not (f["dmask"] >> k) & 1:
                     continue
-                self.v[f["vdst"] + k] = fn(self.mem, base, w, h, z, s, t, k)
+                self.wr(f["vdst"] + k, fn(self.mem, base, w, h, z, s, t, k))
             return
         if kind == "gather":
             chan = (f["dmask"] & -f["dmask"]).bit_length() - 1
             for k in range(4):
-                self.v[f["vdst"] + k] = img_gather2m(self.mem, base, w, h, s, t, chan, k)
+                self.wr(f["vdst"] + k, img_gather2m(self.mem, base, w, h, s, t, chan, k))
             return
         fn = img_load2m if kind == "load" else img_sample2m
         for k in range(4):
             if not (f["dmask"] >> k) & 1:
                 continue
-            self.v[f["vdst"] + k] = fn(self.mem, base, w, h, s, t, k)
+            self.wr(f["vdst"] + k, fn(self.mem, base, w, h, s, t, k))
 
     def image_store(self, i):
         f = i.fields
@@ -303,13 +364,13 @@ class Isa(object):
             self.lds.st(addr + f["offset0"], self.v.get(f["data0"], 0))
             return
         if n == "ds_read_b32":
-            self.v[f["vdst"]] = self.lds.ld(addr + f["offset0"])
+            self.wr(f["vdst"], self.lds.ld(addr + f["offset0"]))
             return
         if n == "ds_swizzle_b32":
             raise lift.Unsupported("isa-ds_swizzle_side_effects", i.offset)
         if n == "ds_read2_b32":
-            self.v[f["vdst"]] = self.lds.ld(addr + 4 * f["offset0"])
-            self.v[f["vdst"] + 1] = self.lds.ld(addr + 4 * f["offset1"])
+            self.wr(f["vdst"], self.lds.ld(addr + 4 * f["offset0"]))
+            self.wr(f["vdst"] + 1, self.lds.ld(addr + 4 * f["offset1"]))
             return
         raise lift.Unsupported("isa-" + str(n), i.offset)
 
@@ -321,6 +382,48 @@ class Isa(object):
         ref = vectors.REF.get(n)
         if n == "v_nop":
             return None
+        if f.get("modifier") == "sdwa":
+            if i.format == "vopc":
+                for k in ("src0_sext", "src0_neg", "src0_abs", "src1_sext", "src1_neg", "src1_abs"):
+                    if f.get(k):
+                        raise lift.Unsupported("isa-sdwa_mod_%s" % k[5:], i.offset)
+                cond_ref = vectors.REF.get((n or "").replace("v_cmpx_", "v_cmp_", 1))
+                if cond_ref is None:
+                    raise lift.Unsupported("isa-sdwa_" + str(n), i.offset)
+                cond = bool(cond_ref(sdwa_src(self.val(f["src0"]), f["src0_sel"]),
+                                      sdwa_src(self.val(f["src1"]), f["src1_sel"])))
+                if (n or "").startswith("v_cmpx"):
+                    if self.stage == "cs":
+                        return "end" if not cond else None
+                    if not cond:
+                        if self.lid < 32:
+                            self.exec_lo = (self.exec_lo & ~(1 << self.lid)) & 0xFFFFFFFF
+                        else:
+                            self.exec_hi = (self.exec_hi & ~(1 << (self.lid - 32))) & 0xFFFFFFFF
+                    return None
+                if f["sdst"] > 104:
+                    raise lift.Unsupported("isa-sdwa_cmp_sdst_%d" % f["sdst"], i.offset)
+                self.s[f["sdst"]] = 0xFFFFFFFF if cond else 0
+                self.s[f["sdst"] + 1] = 0
+                return None
+            if i.format not in ("vop1", "vop2") or ref is None:
+                raise lift.Unsupported("isa-sdwa_" + str(n), i.offset)
+            args = [sdwa_src(self.val(f["src0"]), f["src0_sel"])]
+            if i.format == "vop2":
+                args.append(sdwa_src(self.val(f["src1"]), f["src1_sel"]))
+            self.wr(f["vdst"], sdwa_dst(self.v.get(f["vdst"], 0), ref(*args), f["dst_sel"], f["dst_unused"]))
+            return None
+        if i.format == "vop1" and n == "v_readfirstlane_b32":
+            self.wr_s(f["sdst"], self.val(f["src0"]))
+            return None
+        if i.format == "vop3" and n in ("v_mbcnt_lo_u32_b32", "v_mbcnt_hi_u32_b32"):
+            mask, base = self.val(f["src0"]), self.val(f["src1"])
+            if n.endswith("_lo_u32_b32"):
+                m = 0xFFFFFFFF if self.lid >= 32 else ((1 << self.lid) - 1)
+            else:
+                m = 0 if self.lid < 32 else ((1 << (self.lid - 32)) - 1)
+            self.wr(f["vdst"], base + bin(mask & m).count("1"))
+            return None
         if i.format in ("vop1", "vop2"):
             if ref is None:
                 raise lift.Unsupported("isa-" + str(n), i.offset)
@@ -331,18 +434,25 @@ class Isa(object):
                 args.append(self.vcc)
             if "f(d)" in lift.ALU2.get(n, ("",))[0] if i.format == "vop2" else False:
                 args.append(self.v.get(f["vdst"], 0))
-            self.v[f["vdst"]] = u32(ref(*args))
+            self.wr(f["vdst"], ref(*args))
         elif i.format == "vop3":
+            if n and n.startswith("v_cmp"):
+                self.vop3_cmp(i)
+                return None
             if n == "v_cndmask_b32":
-                self.v[f["vdst"]] = u32(self.val(f["src1"]) if (self.val(f["src2"]) & 1) else self.val(f["src0"]))
+                lift.modifiers.check(f, i.offset, "u", sources=(1, 1, 0), result=False)
+                self.wr(f["vdst"], u32(self.modified_src(i, 1) if (self.val(f["src2"]) & 1) else self.modified_src(i, 0)))
                 return None
             if ref is None:
                 raise lift.Unsupported("isa-" + str(n), i.offset)
-            spec = lift.ALU3[n][0]
-            args = [self.val(f["src0"]), self.val(f["src1"])] + ([self.val(f["src2"])] if "c" in spec_args(spec) else [])
-            if "f(d)" in spec:
+            spec = lift.ALU3[n]
+            mods = lift.modifiers.check(f, i.offset, spec[1], sources=(1, 1, 1 if lift.modifiers.uses_c(spec) else 0))
+            args = [self.modified_src(i, 0), self.modified_src(i, 1)]
+            if lift.modifiers.uses_c(spec):
+                args.append(self.modified_src(i, 2))
+            if "f(d)" in spec[0]:
                 args = args + [self.v.get(f["vdst"], 0)]
-            self.v[f["vdst"]] = u32(ref(*args))
+            self.wr(f["vdst"], u32(lift.modifiers.bits_result(ref(*args), mods[0], mods[1])))
         elif i.format == "vopc":
             if ref is None and n.startswith("v_cmpx"):
                 ref = vectors.REF.get(n.replace("v_cmpx_", "v_cmp_", 1))
@@ -350,8 +460,13 @@ class Isa(object):
                 raise lift.Unsupported("isa-" + str(n), i.offset)
             cond = bool(ref(self.val(f["src0"]), self.val(f["src1"])))
             if n.startswith("v_cmpx"):
+                if self.stage == "cs":
+                    return "end" if not cond else None
                 if not cond:
-                    return "end"
+                    if self.lid < 32:
+                        self.exec_lo = (self.exec_lo & ~(1 << self.lid)) & 0xFFFFFFFF
+                    else:
+                        self.exec_hi = (self.exec_hi & ~(1 << (self.lid - 32))) & 0xFFFFFFFF
                 return None
             self.vcc = 0xFFFFFFFF if cond else 0
         elif i.format == "sop2":
@@ -398,8 +513,7 @@ class Isa(object):
                 self.s[f["sdst"]] = self.ssrc(f["ssrc0"], f["literal"])
             elif n == "s_mov_b64":
                 lo, hi = self.ssrc64(f["ssrc0"], f.get("literal"), f.get("literal_hi"))
-                self.s[f["sdst"]] = lo
-                self.s[f["sdst"] + 1] = hi
+                self.wr_pair(f["sdst"], lo, hi)
             elif n in ("s_wqm_b64", "s_not_b64", "s_and_saveexec_b64", "s_or_saveexec_b64",
                        "s_bcnt1_i32_b64", "s_ff1_i32_b64"):
                 self.sop1_b64(n, f)
@@ -407,7 +521,11 @@ class Isa(object):
                 ref = vectors.REF.get(n)
                 if ref is None:
                     raise lift.Unsupported("isa-" + str(n), i.offset)
-                self.s[f["sdst"]] = u32(ref(self.ssrc(f["ssrc0"], f["literal"])))
+                src = self.ssrc(f["ssrc0"], f["literal"])
+                if n in ("s_bitset0_b32", "s_bitset1_b32"):
+                    self.wr_s(f["sdst"], ref(src, self.s.get(f["sdst"], 0)))
+                else:
+                    self.wr_s(f["sdst"], ref(src))
         elif i.format == "smem":
             count = lift.SMEM_DWORD_LOADS.get(n)
             if count is None:
@@ -420,21 +538,24 @@ class Isa(object):
             count = lift.MUBUF_DWORD_LOADS.get(n)
             if count is None:
                 raise lift.Unsupported("isa-" + str(n), i.offset)
-            if f["idxen"] or f["tfe"]:
-                raise lift.Unsupported("isa-mubuf_flags", i.offset)
+            if f["tfe"]:
+                raise lift.Unsupported("isa-mubuf_tfe", i.offset)
             soff = 0 if f["soffset"] == lift.MUBUF_NULL_SOFFSET else self.s.get(f["soffset"], 0)
-            addr = self.desc_base(f["srsrc"]) + self.v.get(f["vaddr"], 0) + f["offset"] + soff
+            vhi = self.v.get(f["vaddr"] + 1, 0) if f["idxen"] and f["offen"] else 0
+            addr = amdgcn.buffer_addr(self.desc_base(f["srsrc"]), self.s.get(f["srsrc"] + 1, 0),
+                                      self.v.get(f["vaddr"], 0), soff, f["offset"],
+                                      f["idxen"], f["offen"], vhi)
             for k in range(count):
-                self.v[f["vdst"] + k] = mem_word(addr + 4 * k)
+                self.wr(f["vdst"] + k, mem_word(addr + 4 * k))
         elif i.format == "mtbuf":
             self.mtbuf(i)
         elif i.format == "vintrp":
             if n == "v_interp_mov_f32":
                 if f["op"] != 2 or f["vaddr"] != 2:
                     raise lift.Unsupported("isa-vintrp_%d" % f["vaddr"], i.offset)
-                self.v[f["vdst"]] = self.interp(f["attr"], f["attrchan"])
+                self.wr(f["vdst"], self.interp(f["attr"], f["attrchan"]))
             elif n == "v_interp_p1_f32":
-                self.v[f["vdst"]] = f32bits(0.0)
+                self.wr(f["vdst"], f32bits(0.0))
             elif n == "v_interp_p2_f32":
                 self.v[f["vdst"]] = self.interp(f["attr"], f["attrchan"])
             else:
@@ -444,8 +565,10 @@ class Isa(object):
                 return "end"
             if n in lift.SCALAR_BRANCHES:
                 return self.jump(pc, i) if self.branch_taken(n) else None
-            if n in ("s_cbranch_vccz", "s_cbranch_vccnz"):
-                raise lift.Unsupported("isa-" + n, i.offset)
+            if n == "s_sendmsg":
+                if f["simm16"] not in lift.SENDMSG_NO_EFFECT:
+                    raise lift.Unsupported("isa-sendmsg_%d" % f["simm16"], i.offset)
+                return None
             return None
         elif i.format == "mimg":
             self.image(i)

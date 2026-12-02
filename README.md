@@ -56,17 +56,18 @@ Expected numbers on current `main`, for a quick sanity check:
 
 | Command | Expected |
 | --- | --- |
-| `vectors.py` | decoder 58/58, scc 10,752/10,752, per-op 4,411/4,411, programs, pair_ops and texture models all `fail=0` |
-| `python3 -m unittest discover -s tests` | 38 tests OK, 1 skipped (needs the runtime dump) |
+| `vectors.py` | decoder 58/58, scc 10,752/10,752, per-op 4,476/4,476, programs, pair_ops, exec, vop3/sendmsg and texture models all `fail=0` |
+| `python3 -m unittest discover -s tests` | 51 tests OK, 1 skipped (needs the runtime dump) |
 | `rpf9_shaders.py verify` | 26,503 records, 26,698 hardware stages, exit 0 |
-| `measure.py --count 100 --lanes 16` | compiles 24/100, equivalent 24/24, unsupported 76, 0 errors |
+| `measure.py --count 100 --lanes 16` | compiles 32/100, equivalent 32/32, unsupported 68, 0 errors |
+| `measure.py --count 100 --stage MS --lanes 16` | compiles 21/100, equivalent 21/21, 0 errors |
 | `evidence/mtbuf-typed-fetch/mtbuf_sample.py <rpf> 100` | 178 typed loads in 78 records, 178 modelled, 0 refused |
 | `gpu/parity_run.py typed-compare` | 38 formats, hardware and emitted text, 0 mismatch both ways on the RX 6800 XT |
 | `evidence/mtbuf-typed-fetch/lift_compile.py <wd>` | 240/240 typed loads compile with dxc and pass dxv |
 | `exe_dxbc.py` | 10 containers, 10 compiles, 10 equivalent |
 | `parity_gate.py --stride 66` | 404/404 and 403/403 hardware stages identical, exit 0 |
 | `corpus_census.py` | 26,503 records, 26,698 stages, 44,407,042 instructions, 0 stages misaligned |
-| `blocker_census.py --jobs 4` | compiles 1,412/26,503, equivalent 1,359/1,403, 243 blocker classes, about 4 minutes |
+| `blocker_census.py --jobs 4` | compiles 2,763/26,503, equivalent 2,400/2,606, 250 blocker classes, about 8 minutes |
 | `cs_gate.py` | dxc+dxv valid 42/42, workgroup equivalent 42/42, 0 plan mismatches |
 | `binding_plan.py verify` | prints `matches ...: True`, exit 0 |
 | `gpu_gate.py` | 42/42 valid, 0 binding mismatches |

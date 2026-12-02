@@ -62,7 +62,7 @@ class RenderOps(object):
             lines.append("%s %s(%s) {" % (out_struct, entry_name, ", ".join(params)))
         lines.append("    uint vcc_lo = 0u; uint exec_lo = 0xFFFFFFFFu; uint scc = 0u; uint m0 = 0u;")
         for name in sorted(self.extra):
-            lines.append("    uint %s = 0u;" % name)
+            lines.append("    uint %s = %s;" % (name, "0xFFFFFFFFu" if name == "exec_hi" else "0u"))
         for idx in sorted(self.defined | set(self.read_unwritten)):
             if cs and idx < 3:
                 continue

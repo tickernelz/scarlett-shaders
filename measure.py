@@ -17,7 +17,7 @@ DXC = os.environ.get("DXC_DIR") or os.path.join(os.path.dirname(os.path.abspath(
 
 
 def compile_and_validate(hlsl, stage, workdir, tag, rootsig=None):
-    profile = {"VS": "vs_6_0", "PS": "ps_6_0", "CS": "cs_6_0", "GS": "gs_6_0", "MS": "ms_6_0"}.get(stage)
+    profile = {"VS": "vs_6_0", "PS": "ps_6_0", "CS": "cs_6_0", "GS": "gs_6_0", "MS": "vs_6_0"}.get(stage)
     if profile is None:
         return "no_profile", "no DXC profile for stage %s" % stage
     hlsl_path = os.path.join(workdir, tag + ".hlsl")
@@ -54,7 +54,7 @@ def equivalence(code, stage, lanes, sig=None):
     first = ""
     key = None if stage in ("vs", "ms") else 0
     for lane in range(lanes):
-        isa = evaluate.Isa(ins, lane, key).run()
+        isa = evaluate.Isa(ins, lane, key, stage=stage, wave=32 if (sig or {}).get("wave32") else 64).run()
         hl = evaluate.render_env(text, lane)
         for tgt in set(isa) | set(hl):
             for k in range(4):

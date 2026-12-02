@@ -636,3 +636,69 @@ by the `_ldb` helper, so a sub-dword element address is read from its enclosing 
 does; `tbuffer_load_format_d16_*` is decoded (word1 bit 21 is the OPM bit, so the opcodes are distinct) and refused as
 `d16 half-precision reads are not modelled` instead of lifting as 32-bit reads, and a 32-bit channel still issues one dword
 load per byte rather than one per dword (a follow-up, 4 loads instead of 16 for the moment).
+
+## 19. EXEC predication, VOP3 modifiers, compare masks and the sendmsg whitelist
+
+The first 100 MS records used to stop at three classes after the typed fetch of section 18 (`vop3_modifier` 19,
+`s_sendmsg` 17, `v_cmp_*` in the VOP3 form 4). All four classes below are now modelled, and the corpus census measured the
+movement: **lift_clean 1,417 to 2,788 of 26,503 records, compiles 1,412 to 2,763, equivalent 1,359 of 1,403 checked to 2,400 of
+2,606** (`blocker_census.py --stride 1 --lanes 8`; `evidence/exec-vop3/`). The MS stage goes from 0/9,282 to 808 compiling and
+808 of 808 equivalent on the CPU. The first bundle of the new burn-down is `needs_descriptor` (gain 1,739, reached 4,502), the
+class section 18 refuses offline.
+
+- **EXEC predication.** A shader that masks lanes (`v_cmpx_*`, `s_and_saveexec_b64`, `s_or_saveexec_b64`, or `s_mov_b64 exec, ...`)
+  now emits predicated VGPR writes: `Lifter.vw` writes `v = <exec bit of this lane> ? expr : v` when `plan_control_flow` finds such
+  an instruction, and every write path (VALU, loads, MTBUF, image, DS, interpolation) routes through it. The lane expression is
+  `vid & (wave-1)` for vs/ms (the wave size comes from the FSSM header field at offset 0xD4 bit 5, carried in the signature), the
+  linear thread index for cs, and `0u` for ps. `v_cmpx_*` outside cs clears the lane's EXEC bit instead of returning; the cs
+  early-return model is unchanged (`exec_bit` is always set there and predication stays off, so the 42 shader gate still holds).
+  `vectors.exec_ops` (in `vectors_exec.py`) lifts two real-encoding programs in ms and vs with and without predication: the
+  predicated lift matches the ISA on every lane and the un-predicated lift disagrees, so a build that dropped predication would
+  fail the vector gate. The mask is genuinely partial in the ISA reference (`exec ms mask is partial`, kept lanes 0..7 subset).
+- **VOP3 modifiers, one definition.** `lift/modifiers.py` holds the modifier rule once and renders it as HLSL text and as ISA
+  bits: source modifiers are `-abs(asfloat(x))` in text and a sign-bit flip / sign-bit mask on bits, and result modifiers multiply
+  by `OMOD = (1.0, 2.0, 4.0, 0.5)` (llvm-mc prints `mul:2`, `mul:4`, `div:2` for omod 1, 2, 3) and clamp to `[0.0, 1.0]` (the
+  GCN3 ISA manual section 6.5: for floating point operations the clamp bit clamps to `[0.0, 1.0]`). `vectors.vop3_sendmsg_ops`
+  lifts a real-encoding program using `neg`/`abs` on each source, `mul:2`, `div:2`, `clamp` and `v_cndmask_b32` and checks it
+  against the ISA reference and against the hand-computed register values (`v3 = -2.0`, `v4 = -7.0`, `v5 = 0.0`, `v9 = -7.0`).
+  Refused, never guessed: `op_sel` (0 of 1,800 sampled VOP3 instructions carry it on a 32-bit op; it selects 16-bit halves),
+  a modifier on an inline or literal constant, an omod or clamp on an integer result, and any output modifier on a compare
+  or select destination. `op_sel` appears 13,176 times in the corpus, all on 16-bit ops that are not modelled yet.
+  The combination `omod` + `clamp` is encodable (llvm-mc accepts `clamp mul:2`) and the manual defines both but not their order;
+  the model multiplies first and clamps last. The pair is therefore **model-only**: 61 occurrences in a 400-record-per-stage
+  sample, and no console readback exists for it.
+- **VOP3 compares write an SGPR mask.** On GFX10 the VOPC form inside a VOP3 word (top byte 0xD4, opcode class 0x4xx) writes the
+  comparison mask to the SGPR pair at VDST (llvm-mc prints `v_cmp_le_u32_e64 s12, ...` and `v_cmp_ge_f32_e64 vcc_lo, ...` for
+  VDST 106), not to a VGPR. The per-lane model keeps the predicate in the low word and zero in the high word, the same
+  approximation the vopc form already makes for `vcc_lo` and `s_cbranch_vccnz`: correct when the comparison is uniform across the
+  wave, wrong in general for a divergent compare, and labelled as such. `s_and_b64 vcc, exec, s[a:b]` and `s_mov_b64 exec, s[a:b]`
+  now reach `vcc_lo`/`exec_lo` through `pair_dst`/`wr_pair` instead of dead registers `s106`/`s126`, and
+  `s_cbranch_vccnz`/`s_cbranch_vccz` are modelled in both the lifter and the ISA reference.
+  One defect the port turned up: `s_and_saveexec_b64 s[a:b], s[a:b]` (destination equal to source, the NGG lowering) read the
+  source pair *after* overwriting it with the old EXEC in the emitted HLSL; the source now goes through temporaries in both
+  renderings, which is what `exec vs saveexec mask` in the vectors catches.
+- **`s_sendmsg`.** All 9,282 MS records carry exactly one `s_sendmsg sendmsg(MSG_GS_ALLOC_REQ)` (message 9), and no other
+  message id appears in the first 400 records of any stage. Message 9 requests GS storage allocation: it has no register,
+  memory or control-flow effect that any later instruction can observe, and the allocation it requests belongs to the console
+  primitive pipeline, which the lifted shader does not re-create. `SENDMSG_NO_EFFECT = {9}` is the explicit whitelist: the
+  lifter drops the instruction, the ISA reference skips it, and any other id is refused as `sendmsg_<id>` (covered by a vector).
+- **Buffer index addressing.** `buffer_load_dword*` with `idxen` now scales the index by the descriptor stride
+  (`s[srsrc+1] & 0x3FFF`); with `idxen` and `offen` the vaddr pair is index then byte offset (table 8.3 of the ISA manual).
+  One rule lives in `amdgcn.buffer_addr` / `buffer_addr_expr` and both sides call it. `mubuf_idxen` was the largest single
+  non-descriptor stop class in the MS sample (35 of 100 records).
+- **SDWA.** The decoder now returns the SDWA operands (SRC0 from word1[7:0], `dst_sel` [10:8], `dst_unused` [12:11],
+  `src0_sel`/`src1_sel` [18:16]/[26:24], and the `src_sel` values select the byte/word/dword exactly as the emitted `sdwa_src`
+  and the reference `sdwa_src`/`sdwa_dst` compute them). For VOPC the SDWA word additionally carries the destination SGPR in
+  [14:8] and the source kinds in bits 23 and 31 (measured by assembling variants with llvm-mc and by disassembling the records).
+  `sext`/`neg`/`abs` in SDWA are refused (`sdwa_mod_*`); none appear in a 120-record MS sample.
+- **Initial VGPR values.** `render_env` now seeds `v0` from `lane_regs` as well, and the HLSL interpreter treats the emitted
+  `uint vK = 0u;` declaration of a VGPR as a declaration rather than an assignment, so the harness's input registers survive
+  into the interpreted HLSL. Without it, a shader whose first read of an input register is masked off by EXEC (the MS prologue
+  reads `v5` through `v_readfirstlane_b32`) silently compared a zero against the seeded value. This is the same treatment the
+  SGPRs already get through the `_rc` initializer.
+
+**Not covered.** The `mul_legacy` FTZ model and `v_rcp_iflag_f32` remain model-only (section 2's device gate is the arbiter);
+the omod+clamp order (above); divergent wave masks in general; `v_madak_f32`, `v_mac_f32`, `v_mad_f32` and `v_madmk_f32` (the
+macro forms, whose immediate operand is only defined together with the register the macro expands against); and the PS sample
+keeps its known sampling-order differences (203 of 1,380 checked PS records are not bit-equivalent, all in the sampled alpha
+channel; they were already present at 13-19 mismatching components before this change and no newly-lifted class changes them).

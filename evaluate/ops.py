@@ -182,6 +182,13 @@ def rcp(x):
     return f32bits(1.0 / v)
 
 
+def rcp_iflag(x):
+    b = u32(x)
+    if (b & 0x7F800000) == 0:
+        b &= 0x80000000
+    return rcp(b)
+
+
 def rsq(x):
     v = f32(x)
     if math.isnan(v) or v < 0.0:
