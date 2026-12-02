@@ -819,3 +819,48 @@ not fire on a valid lane is written as its declared temp; the comparison skips i
 the ISA has no export there, and the struct return has no way to leave a member unwritten.
 The `vw` ternary evaluates the load expression on dead lanes in the emitted HLSL; the GPU
 readback stage (section 6) is where that cost gets measured.
+
+## 21. Integration of the MS lift: mask branches, SDWA, VOP3 modifiers, indexed loads and the denormal mode
+
+This branch starts from `main` after PR #29 and #31 and adds only the features that lived on
+`zha8744-b4`, one commit per feature. Where both sides modelled the same thing the main model
+stays: the per-lane EXEC predicate, the `s_and_saveexec_b64` destination register, the `uint vK`
+seed declarations, and the PS/VS/MIMG work already in main.
+
+**Lift.** `s_sendmsg` message 9 (`MSG_GS_ALLOC_REQ`, present in every MS record) is whitelisted
+as having no observable effect and any other id is still refused. `v_readfirstlane_b32` lands in
+the SGPR or `m0` the source names; `v_mbcnt_lo/hi_u32_b32` count the mask below or above the
+lane. `v_perm_b32`, `v_rcp_iflag_f32`, `s_bitset1_b32` and the `s_cbranch_vccnz/vccz` pair are
+modelled, the latter through the real `vcc` pair. `mubuf` index enable scales the index by the
+descriptor stride through one rule (`amdgcn.buffer_addr`), and `tfe` stays refused. SDWA is
+decoded for VOP1, VOP2 and VOPC (the VOPC destination SGPR lives in SDWA word bits [14:8]) and
+inserts through `sdwa_dst`. The VOP3 modifiers have one definition in `lift/modifiers.py`, used
+as HLSL text by the lift and as ISA bits by the reference; a VOP3 compare writes the mask pair
+at its VDST, VCC when the field is 106.
+
+**Reference.** The evaluator now follows `v0` for the lane id, the same register the lifted
+HLSL reads, so a predicated export agrees on every seeded lane. `vcc_hi` joins the pair. The
+SP denormal mode is a parameter: `flushed`, `flush_denormal_bits`, `fma_float`, `f2i/f2u`,
+`saturate` and `med3` take it, the environment builders pass it, and `vectors.py`,
+`parity_run.py prepare` and `parity_run.py compare` take `--denorm flush|preserve`. `rcp`, `rsq`,
+`sqrt`, `rcp_iflag` and `v_mul_legacy_f32` stay flushed in both modes because the emitted DXIL
+forces them, not MODE. The fused multiply-add keeps the sign of an exact zero result
+(0.5 * -0.0 + -0.0 = -0.0) and of a NaN operand. `f16_rne` replaces the RTZ intrinsic for
+`v_cvt_f16_f32` and saturates to max finite. Float-to-int follows the manual: NaN and negative
+inputs give 0.
+
+**Measured on this tree (RX 6800 XT, vkd3d-proton under Wine, 2026-12-03).**
+- `measure.py --count 100 --lanes 16`: compiles 38, equivalent 38/38 (main: 30/30).
+- `measure.py --count 100 --lanes 16 --stage MS`: compiles 21, equivalent 21/21 (main: 0 compiles).
+- `gpu/parity_run.py prepare ... --stage MS --denorm flush`: 21 lifted, 42 jobs; the device runs
+  all 42 with no unwritten word.
+- `compare --denorm flush`: plain 21/21 and Gis 21/21, 0 of 1,019 words mismatched.
+- `compare --denorm preserve` on a readback whose DXIL sha256 is identical to the flush readback:
+  also 21/21. Under these seeds the 21 records do not hit a denormal arithmetic path, so the
+  preserve mode does not separate here; the mode itself is exercised by vectors.py.
+- Negative control: one bit flipped in the readback of record 46 gives plain 20/21 with one
+  mismatched word.
+- Guard: `compare --denorm preserve` against a `--denorm flush` directory prints
+  `{"error": "denorm mode mismatch", ...}` and exits 2 without writing a file.
+- `vectors.py` and `vectors.py --denorm preserve`: every section fail=0 including the denorm
+  rows; `unittest discover -s tests`: 76 tests OK, 1 skipped.
