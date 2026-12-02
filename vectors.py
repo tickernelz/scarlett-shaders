@@ -53,7 +53,7 @@ def _call(fn, *a):
     try:
         return f32bits(fn(*a))
     except (OverflowError, ValueError):
-        return 0x7FC00000
+        return 0xFFC00000
 
 
 def flush_denormal_bits(b):
@@ -64,7 +64,7 @@ def flush_denormal_bits(b):
 def ref_rcp(x):
     v = f32(flush_denormal_bits(u32(x)))
     if math.isnan(v):
-        return 0x7FC00000
+        return (u32(x) & 0x80000000) | 0x7FC00000
     if v == 0.0:
         return 0x7F800000 if math.copysign(1.0, v) > 0 else 0xFF800000
     if math.isinf(v):
@@ -81,8 +81,10 @@ def ref_rcp_iflag(x):
 
 def ref_rsq(x):
     v = f32(flush_denormal_bits(u32(x)))
-    if math.isnan(v) or v < 0.0:
-        return 0x7FC00000
+    if math.isnan(v):
+        return (u32(x) & 0x80000000) | 0x7FC00000
+    if v < 0.0:
+        return 0xFFC00000
     if v == 0.0:
         return 0x7F800000
     if math.isinf(v):
@@ -92,8 +94,10 @@ def ref_rsq(x):
 
 def ref_sqrt(x):
     v = f32(flush_denormal_bits(u32(x)))
-    if math.isnan(v) or v < 0.0:
-        return 0x7FC00000
+    if math.isnan(v):
+        return (u32(x) & 0x80000000) | 0x7FC00000
+    if v < 0.0:
+        return 0xFFC00000
     return flush_denormal_bits(f32bits(math.sqrt(v)))
 
 
@@ -245,13 +249,14 @@ def from_frac(fr):
 def fma_ref(a, b, c):
     fa, fb, fc = f32(a), f32(b), f32(c)
     if math.isnan(fa) or math.isnan(fb) or math.isnan(fc):
-        return 0x7FC00000
+        sig = f32bits(fa) if math.isnan(fa) else (f32bits(fb) if math.isnan(fb) else f32bits(fc))
+        return (sig & 0x80000000) | 0x7FC00000
     if math.isinf(fa) or math.isinf(fb):
         if fa == 0.0 or fb == 0.0:
-            return 0x7FC00000
+            return 0xFFC00000
         sgn = math.copysign(1.0, fa) * math.copysign(1.0, fb)
         if math.isinf(fc) and math.copysign(1.0, fc) != sgn:
-            return 0x7FC00000
+            return 0xFFC00000
         return 0x7F800000 if sgn > 0 else 0xFF800000
     if math.isinf(fc):
         return f32bits(fc)
