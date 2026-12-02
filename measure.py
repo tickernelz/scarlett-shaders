@@ -49,16 +49,26 @@ def equivalence(code, stage, lanes, sig=None):
         text = lifter.render()
     except lift.Unsupported:
         return None, ""
+    targets = set(lifter.exports)
     bad = 0
     checked = 0
     first = ""
     key = None if stage in ("vs", "ms") else 0
     ps_ena = (sig or {}).get("ps_input_ena") if stage == "ps" else None
     vs_fetch = evaluate.vs_fetch_writes((sig or {}).get("in")) if stage == "vs" else None
+    wave32 = (sig or {}).get("wave32")
     for lane in range(lanes):
-        isa = evaluate.Isa(ins, lane, key, ps_ena=ps_ena, vs_fetch=vs_fetch, stage=stage).run()
+        isa = evaluate.Isa(ins, lane, key, ps_ena=ps_ena, vs_fetch=vs_fetch, stage=stage, wave32=wave32).run()
         hl = evaluate.render_env(text, lane, ps_ena=ps_ena)
-        for tgt in set(isa) | set(hl):
+        live_isa = {t for t in targets if any(v is not None for v in isa.get(t, []))}
+        live_hl = {t for t in targets if any(v is not None for v in hl.get(t, []))}
+        checked += 1
+        if live_isa != live_hl:
+            bad += 1
+            if bad == 1:
+                first = "lane=%d exports isa=%s hlsl=%s" % (lane, sorted(live_isa), sorted(live_hl))
+            continue
+        for tgt in live_isa:
             for k in range(4):
                 want = isa.get(tgt, [None] * 4)[k]
                 got = hl.get(tgt, [None] * 4)[k]
@@ -70,7 +80,7 @@ def equivalence(code, stage, lanes, sig=None):
                     if bad == 0:
                         first = "lane=%d %s.%s isa=%s hlsl=%s" % (lane, tgt, "xyzw"[k], "%08x" % (want or 0), "%08x" % (got_bits or 0))
                     bad += 1
-    if checked == 0:
+    if checked == 0 or not targets:
         return None, ""
     return (bad == 0), ("components=%d mismatch=%d %s" % (checked, bad, first)).strip()
 
@@ -88,7 +98,8 @@ def equivalence_cs(code, sig):
     first = ""
     for gid in ((0, 0, 0), (1, 0, 2)):
         isa_mem, isa_lds = evaluate.Mem(), evaluate.Lds()
-        evaluate.cs_workgroup(ins, numthreads, gid, isa_mem, isa_lds, layout=layout)
+        evaluate.cs_workgroup(ins, numthreads, gid, isa_mem, isa_lds, layout=layout,
+                              wave32=(sig or {}).get("wave32"))
         hl_mem, hl_lds = evaluate.Mem(), evaluate.Lds()
         evaluate.run_hlsl_cs(text, numthreads, gid, 0, hl_mem, hl_lds, layout=layout)
         for kind, want_map, got_map in (("mem", isa_mem.w, hl_mem.w), ("lds", isa_lds.w, hl_lds.w)):

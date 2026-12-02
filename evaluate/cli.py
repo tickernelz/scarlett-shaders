@@ -19,10 +19,11 @@ def swizzle_target(lane, imm):
     return (lane & ~0x1F) | ((((lane & 0x1F) & and_mask) | or_mask) ^ xor_mask)
 
 
-def cs_workgroup(ins, numthreads, gid, mem, lds, key=0, layout=None):
+def cs_workgroup(ins, numthreads, gid, mem, lds, key=0, layout=None, wave32=None):
     stops = frozenset(n for n, i in enumerate(ins) if i.name in ("s_barrier", "ds_swizzle_b32", "v_readlane_b32"))
     threads = numthreads[0] * numthreads[1] * numthreads[2]
-    states = [Isa(ins, lane, regs=cs_regs(lane, numthreads, gid, key, layout), mem=mem, lds=lds, stage="cs") for lane in range(threads)]
+    states = [Isa(ins, lane, regs=cs_regs(lane, numthreads, gid, key, layout), mem=mem, lds=lds, stage="cs",
+                  wave32=wave32) for lane in range(threads)]
     for st in states:
         st.scc = 0
     pc = [0] * threads

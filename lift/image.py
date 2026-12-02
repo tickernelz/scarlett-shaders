@@ -86,8 +86,12 @@ class ImageOps(object):
             call = "img_addr3(s%d, %s, %s, %s, %s, %s" % (sbase, width, height, regs[2], regs[0], regs[1])
         else:
             call = "img_addr2(s%d, %s, %s, %s, %s" % (sbase, width, height, regs[0], regs[1])
+        if self.predicated:
+            self.body.append("    if (%s) {" % self.exec_test())
         for slot, k in enumerate([c for c in range(4) if (f["dmask"] >> c) & 1]):
             self.body.append("    _st(%s, %du), %s);" % (call, k, self.v(f["vdst"] + slot)))
+        if self.predicated:
+            self.body.append("    }")
 
     def gpu_require(self, reg, ins):
         slot = self.table.get(reg)
@@ -236,7 +240,11 @@ class ImageOps(object):
             raise Unsupported("ds_gds", ins.offset)
         addr = self.v(f["vaddr"])
         if n == "ds_write_b32":
+            if self.predicated:
+                self.body.append("    if (%s) {" % self.exec_test())
             self.body.append("    _sts(%s + 0x%Xu, %s);" % (addr, f["offset0"], self.v(f["data0"])))
+            if self.predicated:
+                self.body.append("    }")
             return
         if n == "ds_read_b32":
             self.vw(f["vdst"], "_lds(%s + 0x%Xu)" % (addr, f["offset0"]))

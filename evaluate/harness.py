@@ -429,7 +429,8 @@ def render_env(text, lane, ps_ena=None):
         word = u32 if m.group(1).startswith(("uint", "int")) else f32
         env["in%d" % idx] = tuple(word(interp_value(lane, idx, c)) for c in range(4))
     out = {}
-    exec_nodes(parse_block(entry_lines(text, entry), 0)[0], env, out)
+    if exec_nodes(parse_block(entry_lines(text, entry), 0)[0], env, out) == "discard":
+        out.clear()
     return out
 
 
@@ -556,6 +557,8 @@ def exec_nodes(nodes, env, out):
                 return "break"
             if text == "return":
                 return "return"
+            if text == "discard":
+                return "discard"
             if text == "continue":
                 return "continue"
             m = re.match(r"^uint (\w+) = (.*)$", text)

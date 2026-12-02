@@ -109,6 +109,7 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
         self.key = "vid" if stage in ("vs", "ms") else "0u"
         self.cs_returned = False
         self.predicated = False
+        self.export_flags = set()
         self.wave = 32 if self.sig.get("wave32") else 64
         self.numthreads = tuple(self.sig.get("numthreads") or (8, 8, 1))
         self.user_sgpr, self.group_regs, self.tidig = cs_layout(self.sig.get("rsrc2")) if stage == "cs" else (0, (), 0)
@@ -197,6 +198,24 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
         lane = self.lane_expr()
         self.need("exec_hi")
         return "((((%s) < 32u) ? exec_lo : exec_hi) >> ((%s) & 31u) & 1u) != 0u" % (lane, lane)
+
+    def open_export(self, tgt):
+        if self.predicated:
+            self.export_flags.add(tgt)
+            self.need("ef_" + tgt)
+            self.body.append("    if (%s) {" % self.exec_test())
+
+    def close_export(self, tgt):
+        if self.predicated:
+            self.body.append("        ef_%s = 1u;" % tgt)
+            self.body.append("    }")
+
+    def export_snapshot(self, name, value):
+        if self.predicated:
+            self.need(name)
+            self.body.append("    %s = %s;" % (name, value))
+        else:
+            self.body.append("uint %s = %s;" % (name, value))
 
     def vw(self, idx, expr):
         if self.predicated:
@@ -502,12 +521,10 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
         self.body.append("uint %s = s%d + %s + %s + 0x%Xu;" % (addr, f["srsrc"], soff, self.v(f["vaddr"]), f["offset"]))
         bit = 0
         for k, width in enumerate(widths[:count]):
-            self.body.append("v%d = %s;" % (f["vdst"] + k, mtb_convert_expr(numfmt, mtb_field_expr(addr, bit, width), width)))
-            self.defined.add(f["vdst"] + k)
+            self.vw(f["vdst"] + k, mtb_convert_expr(numfmt, mtb_field_expr(addr, bit, width), width))
             bit += width
         for k in range(len(widths), count):
-            self.body.append("v%d = %s;" % (f["vdst"] + k, mtb_pad_expr(k, numfmt)))
-            self.defined.add(f["vdst"] + k)
+            self.vw(f["vdst"] + k, mtb_pad_expr(k, numfmt))
 
     def lift(self, ins):
         name = ins.name
@@ -648,8 +665,8 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
                     return
                 self.snapshots += 1
                 tmp = "mz%d" % self.snapshots
-                self.need(tmp)
-                self.body.append("    %s = %s;" % (tmp, self.v(f["src"][0])))
+                self.open_export(tgt)
+                self.export_snapshot(tmp, self.v(f["src"][0]))
                 comp = "asfloat(%s)" % tmp
                 if self.mode == "blocks":
                     names = ["o_%s_%d" % (tgt, k) for k in range(4)]
@@ -657,8 +674,10 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
                     self.exports[tgt] = names
                 else:
                     self.exports[tgt] = [comp]
+                self.close_export(tgt)
                 return
             comps = [None] * 4
+            self.open_export(tgt)
             if f["compr"]:
                 picks = {}
                 for k in range(4):
@@ -669,7 +688,7 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
                     if slot not in picks:
                         self.snapshots += 1
                         tmp = "e%d" % self.snapshots
-                        self.body.append("uint %s = %s;" % (tmp, self.v(slot)))
+                        self.export_snapshot(tmp, self.v(slot))
                         picks[slot] = tmp
                     comps[k] = ("f16tof32(%s & 0xFFFFu)" if k % 2 == 0 else "f16tof32(%s >> 16)") % picks[slot]
             else:
@@ -677,7 +696,7 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
                     if f["en"][k]:
                         self.snapshots += 1
                         tmp = "e%d" % self.snapshots
-                        self.body.append("uint %s = %s;" % (tmp, self.v(f["src"][k])))
+                        self.export_snapshot(tmp, self.v(f["src"][k]))
                         comps[k] = "asfloat(%s)" % tmp
                     else:
                         comps[k] = "0.0"
@@ -686,8 +705,10 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
                 for k in range(4):
                     self.body.append("%s = asuint(%s);" % (names[k], comps[k]))
                 self.exports[tgt] = names
+                self.close_export(tgt)
                 return
             self.exports[tgt] = comps
+            self.close_export(tgt)
             return
         if ins.format == "vintrp":
             if name == "v_interp_mov_f32":

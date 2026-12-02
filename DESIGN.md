@@ -716,7 +716,6 @@ input layout, which loads the vertex attributes into VGPRs and returns with `s_s
   the device has not run it yet. VS records with fetched attributes or an instance id are refused there
   (`parity_vertex_inputs`): the harness draws without an input layout.
 
-
 ## 19. Depth and null exports, and the per-lane EXEC model
 
 The PS sample's remaining wall after the texture class was not an instruction the lifter
@@ -737,7 +736,14 @@ decoder had no entry for: `exp mrtz v0, off, off, off done vm` (target 8) and
   component x only and none compressed; before this model both targets were refused.
 - **v_cmpx_*_f32** in graphics stages clears the lane's EXEC bit when the compare is false
   (`exec_lo = exec_lo & ~(1u << lane)`, the 64-bit form through `exec_hi`), and every
-  VGPR write, image load, data-share read and export is then predicated on that lane's bit.
+  side effect after it is predicated on that lane's bit, on both sides:
+  VGPR writes (`vw`), image loads, data-share reads, typed fetches, the vertex-fetch
+  attribute writes, image stores, data-share writes and the exports themselves. An export
+  snapshots its source inside `if (exec_test)` into a top-level temp and raises a per-target
+  `ef_<target>` flag; a PS whose flags never fired emits `discard;` instead of writing a
+  colour or depth for a dead pixel, and `evaluate/harness.py` models that discard as "this
+  lane produced no output". A target that did not fire is written as its declared temp (the
+  comparison skips it: the ISA has no export there) and the complete kill is the discard.
   The lifter decides "this record predicates" once, from `masks_exec`: any `v_cmpx_*`,
   `s_and_saveexec_b64`, `s_or_saveexec_b64`, or a `s_mov_b64` into EXEC. The ISA
   reference carries the same rule per lane (`lid`, `exec_bit`, `wr`), so killed lanes
@@ -746,9 +752,13 @@ decoder had no entry for: `exp mrtz v0, off, off, off done vm` (target 8) and
 - **saveexec with dst == src** read the source through the destination before this model:
   `s_and_saveexec_b64 s0:s1, s0:s1` wrote `s0 = exec_lo` and then used `s0` as the
   source, so the AND consumed the exec it had just saved. The emitter now snapshots the
-  source pair into temps first, which is what the ISA reference already did; `PS_Copy_SRV_To_Depth_6fb26b7c`
-  was the measured case: before the fix its depth export fired on the ISA and not on the
-  HLSL, and the record was not equivalent.
+  source pair into temps first, which is what the ISA reference already did;
+  `PS_Copy_SRV_To_Depth_6fb26b7c` was the measured case: before the fix its depth export
+  fired on the ISA and not on the HLSL, and the record was not equivalent.
+- **EXEC high half** follows the wave size now that the lifter reads the FSSM wave32 bit:
+  both the emitted `exec_hi` initial value and the ISA reference start at 0 for wave32 and
+  all ones for wave64, so a `saveexec` plus `bcnt` on a wave32 record cannot count a high
+  half the hardware does not have.
 - **Preloaded PS VGPRs.** The hardware preloads the SPI_PS_INPUT_ENA fields into VGPRs and
   the shader reads them as inputs (`ps_input`, section 18's successor). Every other PS
   VGPR that the shader reads before writing now reads 0 on both sides: the HLSL declares
@@ -756,32 +766,43 @@ decoder had no entry for: `exp mrtz v0, off, off, off done vm` (target 8) and
   instead of seeding 104 registers the emitted text cannot reproduce. The preloaded values
   themselves keep the lane seed, and `ps_system_values` still zeroes the front-face VGPR
   on even lanes, so the front-face and svpos model is unchanged.
+- **Equivalence counts the kill decision.** `measure.equivalence` now compares, per lane,
+  which export targets produced a value on each side before it compares components. "Both
+  sides produced nothing" is an agreement about the kill; "the HLSL exported where the ISA
+  did not" (or the reverse) is a mismatch. Without that, the old loop skipped exactly the
+  dead-lane exports and a lifter that forgot to predicate an export could not fail.
 
 **Measured** (`evidence/ps-exec-depth`, before = main `1c0f813`, after = this commit):
 full-corpus census, 8 lanes: lift clean 1,743 -> 2,683 (+940, the census bundle 2 predicted
-+941), compiles 1,738 -> 2,322, equivalent 1,729 -> 1,746 with **0 not equivalent** (main
-had 0 as well: the 44 compiled-but-wrong PS records of the earlier census were fixed by the
-PS input model of section 18's successor, not by this one). `measure.py --stage PS
---count 100`: compiles 14 -> 17, equivalent 14 -> 14; the 3 new compiles are depth-only
-shaders whose mrtz export is predicated off under the seeded inputs, so the ISA reference
-produces no export and the records are reported as not checked rather than equivalent.
-`measure.py --count 100` stays 30/30, `exe_dxbc.py` 10/10, `parity_gate.py --stride 66`
-404/404 and 403/403, `corpus_census.py` 26,503 / 26,698 / 44,407,042 unchanged.
++941), compiles 1,738 -> 2,676, equivalent 1,729 -> 2,471 of 2,471 checked, **0 not
+equivalent**. 205 records compile with nothing to compare (196 PS records that export
+nothing at all, only `exp null`, and the 9 CS records with no memory writes that were
+already in that bucket at base). `measure.py --stage PS --count 100`: compiles 14 -> 17,
+equivalent 14 -> 17 of 17 (the three depth-only shaders are now checked through their kill
+decision). `measure.py --count 100` 30/30, `exe_dxbc.py` 10/10, `parity_gate.py --stride
+66` 404/404 and 403/403, `corpus_census.py` 26,503 / 26,698 / 44,407,042 unchanged.
 
-**Gates.** `vectors.py` gains `exec_ops`: a synthetic PS program that interpolates an
-input, kills lanes with `v_cmpx_lt_f32`, writes a colour under predication, restores EXEC
-with `s_or_saveexec_b64` and exports depth. ISA reference vs rendered HLSL on 8 lanes
-(`exec ps predicated export`), the kill must leave a strict subset of lanes alive
-(`exec ps mask is partial`), and the same program lifted with predication off must fail
-the comparison (`exec ps control fails`), so a rule mutation cannot pass silently. The
-decoder cases pin the mrtz and null words above. All layers stay green: decoder 60/60,
-scc 10,752/10,752, per-op 4,411/4,411, programs, pair_ops, texture and mtbuf models
-fail=0, 67 unit tests OK.
+**Gates.** `vectors.py` gains `exec_ops` in `vectors_exec.py`:
+- a program that interpolates an input, kills lanes with `v_cmpx_lt_f32`, writes a colour
+  under predication, restores EXEC with `s_or_saveexec_b64` and exports depth: ISA
+  reference vs rendered HLSL on 8 lanes, the kill must leave a strict subset of lanes alive,
+  and the same program lifted with predication off must fail the comparison;
+- a second program that writes its export value *before* the kill and never restores EXEC:
+  the set of lanes with an export must be identical on both sides, and the same program
+  lifted with predication off must produce a different set. Removing the `discard` from
+  `lift/render.py` fails that row (`isa=[1, 3, 5, 7] hlsl=[0, 1, 2, 3, 4, 5, 6, 7]`), so
+  a mutation of the predication rule cannot pass silently.
+
+All layers stay green: decoder 60/60 (with the mrtz and null words pinned), scc
+10,752/10,752, per-op 4,411/4,411, programs, pair_ops, texture and mtbuf models fail=0,
+67 unit tests OK.
 
 **Not covered.** Stencil through mrtz component y (`SV_StencilRef`), a compressed depth
 export, and a null export with components are refused. EXEC is not restored by the model
 when the shader writes it through `s_mov_b64 s[126:127]`: read and write both treat
 register 126 as a plain scalar on the two sides, which is consistent but not the hardware
-register, and a record that relies on that restore keeps its EXEC cleared. The 576 not
-checked records are killed-pixel shaders: nothing exports under the seeded inputs, so there
-is nothing to compare, and the census reports them separately from not equivalent.
+register, and a record that relies on that restore keeps its EXEC cleared. A partially
+predicated record (one export fires for a lane and a later one does not) still writes the
+non-fired target as its declared temp; the comparison skips it, and only a lane that fired
+no export at all discards. The `vw` ternary evaluates the load expression on dead lanes in
+the emitted HLSL; the GPU readback stage (section 6) is where that cost gets measured.

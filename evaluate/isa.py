@@ -12,7 +12,8 @@ from .harness import (img_addr2, img_addr3, img_gather2, img_gather2m, img_gathe
 class Isa(object):
     """Reference semantics per op (vectors.REF, from the RDNA2 ISA) driven by the decoder's operands."""
 
-    def __init__(self, ins, lane, key=None, regs=None, mem=None, lds=None, ps_ena=None, vs_fetch=None, stage=None):
+    def __init__(self, ins, lane, key=None, regs=None, mem=None, lds=None, ps_ena=None, vs_fetch=None, stage=None,
+                 wave32=None):
         self.lane = lane
         self.stage = stage
         self.lid = 0 if stage == "ps" else lane
@@ -31,7 +32,7 @@ class Isa(object):
         self.ins = ins
         self.out = {}
         self.exec_lo = 0xFFFFFFFF
-        self.exec_hi = 0xFFFFFFFF
+        self.exec_hi = 0 if wave32 else 0xFFFFFFFF
 
     def exec_bit(self):
         if self.lid < 32:

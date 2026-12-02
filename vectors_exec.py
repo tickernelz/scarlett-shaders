@@ -66,4 +66,43 @@ def exec_ops():
             if not ev.same_bits(want, got_bits):
                 control += 1
     rows.append(("exec ps control fails", "ok" if control > 0 else "control=%d" % control))
+
+    code2 = [
+        ins(0, "vintrp", "v_interp_p2_f32", 1, 4, {"vdst": 1, "vaddr": 2, "attr": 0, "attrchan": 0}),
+        ins(4, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 2, "src0": amdgcn.Operand("fconst", 0.5)}),
+        ins(8, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 3, "src0": amdgcn.Operand("literal", 0x3F800000)}),
+        ins(12, "vopc", "v_cmpx_lt_f32", 0x11, 4, {"src0": amdgcn.Operand("vgpr", 1), "src1": amdgcn.Operand("vgpr", 2), "sdst": 106}),
+        ins(16, "exp", "exp", 0, 8, {"target": 8, "en": (True, False, False, False), "done": True,
+                                     "compr": False, "vm": True, "src": [3, 0, 0, 0]}),
+        ins(24, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0}),
+    ]
+    lifter2, decoded2 = lift.lift_function(None, "ps", {"ps_input_ena": 0}, ins=code2)
+    text2 = lifter2.render()
+    isa_lanes, hl_lanes = set(), set()
+    mismatch = 0
+    for lane in range(8):
+        isa = ev.Isa(decoded2, lane, 0, ps_ena=0, stage="ps").run()
+        hl = ev.render_env(text2, lane)
+        if "mrtz" in isa:
+            isa_lanes.add(lane)
+        if "mrtz" in hl:
+            hl_lanes.add(lane)
+        for k in range(4):
+            want = isa.get("mrtz", [None] * 4)[k]
+            if want is None:
+                continue
+            got = hl.get("mrtz", [None] * 4)[k]
+            got_bits = bits(got) if isinstance(got, float) else got
+            mismatch += 0 if ev.same_bits(want, got_bits) else 1
+    rows.append(("exec ps export after kill is dropped",
+                 "ok" if isa_lanes == hl_lanes and mismatch == 0 and 0 < len(isa_lanes) < 8
+                 else "isa=%s hlsl=%s mismatch=%d" % (sorted(isa_lanes), sorted(hl_lanes), mismatch)))
+    off2, _ = lift.lift_function(None, "ps", {"ps_input_ena": 0}, ins=code2, predicated=False)
+    off_lanes = set()
+    for lane in range(8):
+        hl = ev.render_env(off2.render(), lane)
+        if "mrtz" in hl:
+            off_lanes.add(lane)
+    rows.append(("exec ps export-after-kill control fails",
+                 "ok" if off_lanes != isa_lanes else "isa=%s control=%s" % (sorted(isa_lanes), sorted(off_lanes))))
     return rows

@@ -87,7 +87,11 @@ class RenderOps(object):
             lines.append("%s %s(%s) {" % (out_struct, entry_name, ", ".join(params)))
         lines.append("    uint vcc_lo = 0u; uint exec_lo = 0xFFFFFFFFu; uint scc = 0u; uint m0 = 0u;")
         for name in sorted(self.extra):
-            lines.append("    uint %s = %s;" % (name, "0xFFFFFFFFu" if name == "exec_hi" else "0u"))
+            if name == "exec_hi":
+                init = "0xFFFFFFFFu" if self.wave > 32 else "0u"
+            else:
+                init = "0u"
+            lines.append("    uint %s = %s;" % (name, init))
         for idx in sorted(self.defined | set(self.read_unwritten)):
             if cs and idx < 3:
                 continue
@@ -151,6 +155,10 @@ class RenderOps(object):
                     lines.append("    o.mrtz = %s;" % comps[0])
                 else:
                     lines.append("    o.%s = float4(%s);" % (tgt, ", ".join(comps)))
+            if self.stage == "ps" and self.predicated and self.export_flags:
+                lines.append("    if (%s) {" % " && ".join("!ef_" + t for t, _ in outs))
+                lines.append("        discard;")
+                lines.append("    }")
             lines.append("    return o;")
         lines.append("}")
         return "\n".join(lines)

@@ -29,6 +29,8 @@ pair_ops fail=0
 exec exec ps predicated export ok
 exec exec ps mask is partial  ok
 exec exec ps control fails    ok
+exec exec ps export after kill is dropped ok
+exec exec ps export-after-kill control fails ok
 exec_ops fail=0
 texture image_load             ok
 texture image_load_dmask_5     ok
