@@ -773,7 +773,7 @@ decoder had no entry for: `exp mrtz v0, off, off, off done vm` (target 8) and
   the exported components; a dead-lane export on either side is a mismatch instead of a
   skipped comparison.
 
-**Measured** (`evidence/ps-exec-depth`, before = main `1c0f813`, after = this commit):
+**Measured** (`evidence/ps-exec-depth`, before = main `27b6af3`, after = this commit):
 full-corpus census, 8 lanes: lift clean 1,743 -> 2,683 (+940, the census bundle 2 predicted
 +941), compiles 1,738 -> 2,676, equivalent 1,729 -> 2,469 of 2,469 checked, **0 not
 equivalent**. 207 records compile with nothing to compare (198 PS records whose only export

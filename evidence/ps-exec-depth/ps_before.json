@@ -12,8 +12,8 @@
   "compiles": 14,
   "equivalent_cpu": 14,
   "equivalent_checked": 14,
-  "lift_ms_total": 396.0,
-  "lift_ms_per_record": 3.96,
+  "lift_ms_total": 489.2,
+  "lift_ms_per_record": 4.892,
   "unsupported_reasons": [
    [
     "vop3_modifier",
@@ -74,7 +74,7 @@
    "sha256": "11f809148fda525f",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.536,
+   "lift_ms": 0.677,
    "status": "unsupported",
    "detail": "v_cmpx_eq_f32@56",
    "equivalent": null
@@ -86,7 +86,7 @@
    "sha256": "bc39cbcd29c5e650",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.503,
+   "lift_ms": 0.548,
    "status": "unsupported",
    "detail": "v_cmpx_eq_f32@56",
    "equivalent": null
@@ -98,7 +98,7 @@
    "sha256": "0bd5d37cbeab6de9",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 1.705,
+   "lift_ms": 1.759,
    "status": "unsupported",
    "detail": "v_cmp_lg_f32@420",
    "equivalent": null
@@ -110,7 +110,7 @@
    "sha256": "70d0a6fe8950ec09",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.516,
+   "lift_ms": 0.49,
    "status": "unsupported",
    "detail": "buffer_store_dword@68",
    "equivalent": null
@@ -122,7 +122,7 @@
    "sha256": "49e2376b68341f6a",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 1.349,
+   "lift_ms": 1.372,
    "status": "unsupported",
    "detail": "vop3_modifier@108",
    "equivalent": null
@@ -134,7 +134,7 @@
    "sha256": "acbad2808f212c87",
    "hw_stages": 1,
    "instructions": 8,
-   "lift_ms": 0.356,
+   "lift_ms": 0.461,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -147,7 +147,7 @@
    "sha256": "139aa58918bbf4fd",
    "hw_stages": 1,
    "instructions": 60,
-   "lift_ms": 0.787,
+   "lift_ms": 1.284,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -160,7 +160,7 @@
    "sha256": "db4a74beec271fd2",
    "hw_stages": 1,
    "instructions": 95,
-   "lift_ms": 1.604,
+   "lift_ms": 1.494,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -173,7 +173,7 @@
    "sha256": "594cb71814fc6b8b",
    "hw_stages": 1,
    "instructions": 51,
-   "lift_ms": 0.63,
+   "lift_ms": 0.617,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -186,7 +186,7 @@
    "sha256": "f619099f7b595da2",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 3.925,
+   "lift_ms": 4.056,
    "status": "unsupported",
    "detail": "vop3_modifier@84",
    "equivalent": null
@@ -198,7 +198,7 @@
    "sha256": "4ed5c6143af34612",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 5.664,
+   "lift_ms": 5.591,
    "status": "unsupported",
    "detail": "vop3_modifier@120",
    "equivalent": null
@@ -210,7 +210,7 @@
    "sha256": "9831dd3c72e96545",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 4.074,
+   "lift_ms": 3.914,
    "status": "unsupported",
    "detail": "vop3_modifier@84",
    "equivalent": null
@@ -222,7 +222,7 @@
    "sha256": "ae739f7d2d5af017",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 5.721,
+   "lift_ms": 6.544,
    "status": "unsupported",
    "detail": "vop3_modifier@120",
    "equivalent": null
@@ -234,7 +234,7 @@
    "sha256": "0462e639b65e00cb",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 4.426,
+   "lift_ms": 4.344,
    "status": "unsupported",
    "detail": "vop3_modifier@84",
    "equivalent": null
@@ -246,7 +246,7 @@
    "sha256": "8a78bb2a40e8d3a0",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 6.237,
+   "lift_ms": 6.247,
    "status": "unsupported",
    "detail": "vop3_modifier@176",
    "equivalent": null
@@ -258,7 +258,7 @@
    "sha256": "3712519820dab40f",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 4.497,
+   "lift_ms": 4.499,
    "status": "unsupported",
    "detail": "vop3_modifier@84",
    "equivalent": null
@@ -270,7 +270,7 @@
    "sha256": "89dadbf43215fd5c",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 6.251,
+   "lift_ms": 6.179,
    "status": "unsupported",
    "detail": "vop3_modifier@176",
    "equivalent": null
@@ -282,7 +282,7 @@
    "sha256": "bd19e688297689d6",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 5.441,
+   "lift_ms": 5.408,
    "status": "unsupported",
    "detail": "vop3_modifier@92",
    "equivalent": null
@@ -294,7 +294,7 @@
    "sha256": "6204ca363b3593bd",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 5.518,
+   "lift_ms": 5.429,
    "status": "unsupported",
    "detail": "vop3_modifier@92",
    "equivalent": null
@@ -306,7 +306,7 @@
    "sha256": "64e0c622170c4aad",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 2.013,
+   "lift_ms": 2.003,
    "status": "unsupported",
    "detail": "vop3_modifier@96",
    "equivalent": null
@@ -318,7 +318,7 @@
    "sha256": "2665f79c46f98b16",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 2.602,
+   "lift_ms": 2.49,
    "status": "unsupported",
    "detail": "vop3_modifier@92",
    "equivalent": null
@@ -330,7 +330,7 @@
    "sha256": "e0e03d485f3cdd13",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.825,
+   "lift_ms": 0.833,
    "status": "unsupported",
    "detail": "s_getpc_b64@80",
    "equivalent": null
@@ -342,7 +342,7 @@
    "sha256": "2c9bc0fbb3519643",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.64,
+   "lift_ms": 0.639,
    "status": "unsupported",
    "detail": "s_getpc_b64@80",
    "equivalent": null
@@ -354,7 +354,7 @@
    "sha256": "15f2968b65d32451",
    "hw_stages": 1,
    "instructions": 76,
-   "lift_ms": 0.843,
+   "lift_ms": 0.859,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -367,7 +367,7 @@
    "sha256": "677d825556208577",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 1.647,
+   "lift_ms": 1.671,
    "status": "unsupported",
    "detail": "s_getpc_b64@64",
    "equivalent": null
@@ -379,7 +379,7 @@
    "sha256": "1a2fb50c71abd8f6",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.422,
+   "lift_ms": 0.425,
    "status": "unsupported",
    "detail": "vop3_modifier@104",
    "equivalent": null
@@ -391,7 +391,7 @@
    "sha256": "4ae4346932fdb5ce",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.644,
+   "lift_ms": 0.652,
    "status": "unsupported",
    "detail": "vop3_modifier@144",
    "equivalent": null
@@ -403,7 +403,7 @@
    "sha256": "af01602e11eba8a9",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.656,
+   "lift_ms": 0.618,
    "status": "unsupported",
    "detail": "v_cmp_lg_f32@136",
    "equivalent": null
@@ -415,7 +415,7 @@
    "sha256": "7b76eaf94bb2d027",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.397,
+   "lift_ms": 0.384,
    "status": "unsupported",
    "detail": "s_cbranch_vccnz@144",
    "equivalent": null
@@ -427,7 +427,7 @@
    "sha256": "f85a3081ac73fbc0",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.447,
+   "lift_ms": 0.439,
    "status": "unsupported",
    "detail": "v_cmp_le_f32@148",
    "equivalent": null
@@ -439,7 +439,7 @@
    "sha256": "1ee26e57d7f3b250",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.545,
+   "lift_ms": 0.538,
    "status": "unsupported",
    "detail": "vop3_modifier@180",
    "equivalent": null
@@ -451,7 +451,7 @@
    "sha256": "88b9d8788431c495",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.694,
+   "lift_ms": 0.704,
    "status": "unsupported",
    "detail": "vop3_modifier@144",
    "equivalent": null
@@ -463,7 +463,7 @@
    "sha256": "6201082f4def2124",
    "hw_stages": 1,
    "instructions": 25,
-   "lift_ms": 0.303,
+   "lift_ms": 0.328,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -476,7 +476,7 @@
    "sha256": "e091ba1e0cf10873",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.619,
+   "lift_ms": 0.641,
    "status": "unsupported",
    "detail": "vop3_modifier@120",
    "equivalent": null
@@ -488,7 +488,7 @@
    "sha256": "1ed94e822f1ba58b",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.435,
+   "lift_ms": 0.443,
    "status": "unsupported",
    "detail": "vop3_modifier@176",
    "equivalent": null
@@ -500,7 +500,7 @@
    "sha256": "ab7d110b80af5ee3",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.548,
+   "lift_ms": 0.544,
    "status": "unsupported",
    "detail": "v_cmp_lg_f32@140",
    "equivalent": null
@@ -512,7 +512,7 @@
    "sha256": "87b0028fbba37604",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.62,
+   "lift_ms": 0.586,
    "status": "unsupported",
    "detail": "vop3_modifier@156",
    "equivalent": null
@@ -524,7 +524,7 @@
    "sha256": "f646ddb01749957e",
    "hw_stages": 1,
    "instructions": 85,
-   "lift_ms": 0.901,
+   "lift_ms": 0.897,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -537,7 +537,7 @@
    "sha256": "fb35e0c6c21e3a46",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 2.614,
+   "lift_ms": 2.436,
    "status": "unsupported",
    "detail": "v_cmp_lg_f32@212",
    "equivalent": null
@@ -549,7 +549,7 @@
    "sha256": "b3692dabc46eb416",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 4.93,
+   "lift_ms": 3.765,
    "status": "unsupported",
    "detail": "v_cmp_lg_f32@228",
    "equivalent": null
@@ -561,7 +561,7 @@
    "sha256": "0ab67c523cb1029c",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 1.675,
+   "lift_ms": 1.611,
    "status": "unsupported",
    "detail": "vop3_modifier@504",
    "equivalent": null
@@ -573,7 +573,7 @@
    "sha256": "b9bfd0dff56ed88c",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.756,
+   "lift_ms": 0.471,
    "status": "unsupported",
    "detail": "vop3_modifier@196",
    "equivalent": null
@@ -585,7 +585,7 @@
    "sha256": "e999c5fe0997a6fe",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 1.018,
+   "lift_ms": 0.596,
    "status": "unsupported",
    "detail": "vop3_modifier@184",
    "equivalent": null
@@ -597,7 +597,7 @@
    "sha256": "9d93384746c4aef0",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.96,
+   "lift_ms": 0.539,
    "status": "unsupported",
    "detail": "v_cmp_lg_f32@140",
    "equivalent": null
@@ -609,7 +609,7 @@
    "sha256": "cb6244b430b853d0",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 1.127,
+   "lift_ms": 0.68,
    "status": "unsupported",
    "detail": "v_cmp_lg_f32@224",
    "equivalent": null
@@ -621,7 +621,7 @@
    "sha256": "93aba5cd4c00d65b",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 1.11,
+   "lift_ms": 0.644,
    "status": "unsupported",
    "detail": "v_cmp_lg_f32@276",
    "equivalent": null
@@ -633,7 +633,7 @@
    "sha256": "8c72f79a433c5006",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 1.062,
+   "lift_ms": 0.694,
    "status": "unsupported",
    "detail": "v_cmp_lg_f32@204",
    "equivalent": null
@@ -645,7 +645,7 @@
    "sha256": "a6b3834f01d58a47",
    "hw_stages": 1,
    "instructions": 60,
-   "lift_ms": 0.929,
+   "lift_ms": 0.653,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -670,7 +670,7 @@
    "sha256": "da654e5aee507abe",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.472,
+   "lift_ms": 0.422,
    "status": "unsupported",
    "detail": "vop3_modifier@140",
    "equivalent": null
@@ -682,7 +682,7 @@
    "sha256": "b0ba61c8c94080ce",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.366,
+   "lift_ms": 0.369,
    "status": "unsupported",
    "detail": "v_cmp_lg_f32@128",
    "equivalent": null
@@ -694,7 +694,7 @@
    "sha256": "62d3fe1e4fe549fb",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.421,
+   "lift_ms": 0.42,
    "status": "unsupported",
    "detail": "v_cmp_lg_f32@152",
    "equivalent": null
@@ -706,7 +706,7 @@
    "sha256": "e6fc56f4448f7897",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.365,
+   "lift_ms": 0.367,
    "status": "unsupported",
    "detail": "vop3_modifier@192",
    "equivalent": null
@@ -730,7 +730,7 @@
    "sha256": "b32e322f2e0278c6",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.639,
+   "lift_ms": 0.642,
    "status": "unsupported",
    "detail": "vop3_modifier@136",
    "equivalent": null
@@ -742,7 +742,7 @@
    "sha256": "5522c8836a105d7e",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.632,
+   "lift_ms": 0.629,
    "status": "unsupported",
    "detail": "vop3_modifier@136",
    "equivalent": null
@@ -754,7 +754,7 @@
    "sha256": "3a152e5ece86cf35",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.586,
+   "lift_ms": 0.597,
    "status": "unsupported",
    "detail": "v_cmp_lg_f32@120",
    "equivalent": null
@@ -766,7 +766,7 @@
    "sha256": "050b87bf8a2726e2",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.58,
+   "lift_ms": 0.577,
    "status": "unsupported",
    "detail": "v_cmp_lg_f32@120",
    "equivalent": null
@@ -778,7 +778,7 @@
    "sha256": "6c365075011b7934",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.845,
+   "lift_ms": 0.846,
    "status": "unsupported",
    "detail": "v_cmp_lg_f32@120",
    "equivalent": null
@@ -790,7 +790,7 @@
    "sha256": "226d1bcb7f74514d",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.882,
+   "lift_ms": 0.849,
    "status": "unsupported",
    "detail": "v_cmp_lg_f32@120",
    "equivalent": null
@@ -802,7 +802,7 @@
    "sha256": "64b997649873782f",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.643,
+   "lift_ms": 0.649,
    "status": "unsupported",
    "detail": "v_cmp_lg_f32@120",
    "equivalent": null
@@ -814,7 +814,7 @@
    "sha256": "101e86ab8ef49c9c",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.635,
+   "lift_ms": 0.647,
    "status": "unsupported",
    "detail": "v_cmp_lg_f32@120",
    "equivalent": null
@@ -826,7 +826,7 @@
    "sha256": "9ae3b5892f36b2ec",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.942,
+   "lift_ms": 0.919,
    "status": "unsupported",
    "detail": "v_cmp_lg_f32@112",
    "equivalent": null
@@ -838,7 +838,7 @@
    "sha256": "3e0d20dc2c2a79c0",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.927,
+   "lift_ms": 0.906,
    "status": "unsupported",
    "detail": "v_cmp_lg_f32@112",
    "equivalent": null
@@ -850,7 +850,7 @@
    "sha256": "39d4f7e50fbaba6b",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.519,
+   "lift_ms": 0.43,
    "status": "unsupported",
    "detail": "vop3_modifier@196",
    "equivalent": null
@@ -862,7 +862,7 @@
    "sha256": "5c3c242cfb213782",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.442,
+   "lift_ms": 0.41,
    "status": "unsupported",
    "detail": "vop3_modifier@196",
    "equivalent": null
@@ -874,7 +874,7 @@
    "sha256": "787d2362a19ae286",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.757,
+   "lift_ms": 0.737,
    "status": "unsupported",
    "detail": "v_cmp_lt_f32@76",
    "equivalent": null
@@ -886,7 +886,7 @@
    "sha256": "0c0e53a5f76ccd25",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.802,
+   "lift_ms": 0.758,
    "status": "unsupported",
    "detail": "v_cmp_lt_f32@76",
    "equivalent": null
@@ -898,7 +898,7 @@
    "sha256": "aa71444324a07942",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.946,
+   "lift_ms": 0.937,
    "status": "unsupported",
    "detail": "vop3_modifier@124",
    "equivalent": null
@@ -910,7 +910,7 @@
    "sha256": "80a59af80ad28492",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.374,
+   "lift_ms": 0.377,
    "status": "unsupported",
    "detail": "vop3_modifier@196",
    "equivalent": null
@@ -922,7 +922,7 @@
    "sha256": "6fafca5450f36fdc",
    "hw_stages": 1,
    "instructions": 22,
-   "lift_ms": 0.267,
+   "lift_ms": 0.31,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -935,7 +935,7 @@
    "sha256": "6cd40e7eb74e26b9",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.251,
+   "lift_ms": 0.426,
    "status": "unsupported",
    "detail": "vop3_modifier@96",
    "equivalent": null
@@ -947,7 +947,7 @@
    "sha256": "e1ddc22ec9962edd",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.369,
+   "lift_ms": 0.737,
    "status": "unsupported",
    "detail": "vop3_modifier@144",
    "equivalent": null
@@ -959,7 +959,7 @@
    "sha256": "2a720ad45408f93d",
    "hw_stages": 1,
    "instructions": 92,
-   "lift_ms": 1.007,
+   "lift_ms": 2.01,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -972,7 +972,7 @@
    "sha256": "059a2d6757aaf120",
    "hw_stages": 1,
    "instructions": 81,
-   "lift_ms": 1.001,
+   "lift_ms": 1.062,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -985,7 +985,7 @@
    "sha256": "787e9c878130d3f3",
    "hw_stages": 1,
    "instructions": 33,
-   "lift_ms": 0.499,
+   "lift_ms": 0.516,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -998,7 +998,7 @@
    "sha256": "1c35e68954a2f0f3",
    "hw_stages": 1,
    "instructions": 25,
-   "lift_ms": 0.387,
+   "lift_ms": 0.364,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -1011,7 +1011,7 @@
    "sha256": "dabc133008083ba0",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 17.732,
+   "lift_ms": 32.822,
    "status": "unsupported",
    "detail": "vop3_modifier@72",
    "equivalent": null
@@ -1023,7 +1023,7 @@
    "sha256": "a11b16cd4e4d7048",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 17.111,
+   "lift_ms": 33.997,
    "status": "unsupported",
    "detail": "vop3_modifier@72",
    "equivalent": null
@@ -1035,7 +1035,7 @@
    "sha256": "53059ae5c7bc3308",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 17.368,
+   "lift_ms": 26.071,
    "status": "unsupported",
    "detail": "vop3_modifier@72",
    "equivalent": null
@@ -1047,7 +1047,7 @@
    "sha256": "b615ba66cc7beb78",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 17.076,
+   "lift_ms": 20.238,
    "status": "unsupported",
    "detail": "vop3_modifier@72",
    "equivalent": null
@@ -1059,7 +1059,7 @@
    "sha256": "d922be7fd94f91fc",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 1.322,
+   "lift_ms": 2.425,
    "status": "unsupported",
    "detail": "vop3_modifier@68",
    "equivalent": null
@@ -1071,7 +1071,7 @@
    "sha256": "942f9e1c61b8ded5",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 1.249,
+   "lift_ms": 2.37,
    "status": "unsupported",
    "detail": "vop3_modifier@68",
    "equivalent": null
@@ -1083,7 +1083,7 @@
    "sha256": "4500fd5221fedfc8",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 2.406,
+   "lift_ms": 4.831,
    "status": "unsupported",
    "detail": "v_cmpx_gt_f32@132",
    "equivalent": null
@@ -1095,7 +1095,7 @@
    "sha256": "8884879d6d8cc536",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 2.515,
+   "lift_ms": 4.577,
    "status": "unsupported",
    "detail": "v_cmpx_gt_f32@132",
    "equivalent": null
@@ -1107,7 +1107,7 @@
    "sha256": "6288fb64da69df03",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.253,
+   "lift_ms": 0.418,
    "status": "unsupported",
    "detail": "v_pack_b32_f16@88",
    "equivalent": null
@@ -1119,7 +1119,7 @@
    "sha256": "bd47f595d6f5b275",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.208,
+   "lift_ms": 0.229,
    "status": "unsupported",
    "detail": "v_pack_b32_f16@88",
    "equivalent": null
@@ -1131,7 +1131,7 @@
    "sha256": "b9252b6e84f02253",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.202,
+   "lift_ms": 0.238,
    "status": "unsupported",
    "detail": "v_pack_b32_f16@88",
    "equivalent": null
@@ -1143,7 +1143,7 @@
    "sha256": "357c0fe3256f916f",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.201,
+   "lift_ms": 0.312,
    "status": "unsupported",
    "detail": "v_pack_b32_f16@88",
    "equivalent": null
@@ -1155,7 +1155,7 @@
    "sha256": "714064f303688f02",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.256,
+   "lift_ms": 0.458,
    "status": "unsupported",
    "detail": "v_cmpx_lt_f32@124",
    "equivalent": null
@@ -1167,7 +1167,7 @@
    "sha256": "5114055e72026556",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 0.257,
+   "lift_ms": 0.442,
    "status": "unsupported",
    "detail": "v_cmpx_lt_f32@124",
    "equivalent": null
@@ -1179,7 +1179,7 @@
    "sha256": "deacff33ddd124b2",
    "hw_stages": 1,
    "instructions": 22,
-   "lift_ms": 0.307,
+   "lift_ms": 0.447,
    "status": "valid",
    "detail": "Validation succeeded.",
    "equivalent": true,
@@ -1192,7 +1192,7 @@
    "sha256": "82cd0a84386340e4",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 29.485,
+   "lift_ms": 30.937,
    "status": "unsupported",
    "detail": "v_lshl_or_b32@300",
    "equivalent": null
@@ -1204,7 +1204,7 @@
    "sha256": "6698e5dda33cc5d6",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 21.815,
+   "lift_ms": 31.776,
    "status": "unsupported",
    "detail": "v_lshl_or_b32@300",
    "equivalent": null
@@ -1216,7 +1216,7 @@
    "sha256": "1963baf276af5996",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 23.391,
+   "lift_ms": 39.56,
    "status": "unsupported",
    "detail": "v_lshl_or_b32@324",
    "equivalent": null
@@ -1228,7 +1228,7 @@
    "sha256": "906fcc06d37ef0bc",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 20.871,
+   "lift_ms": 38.193,
    "status": "unsupported",
    "detail": "v_lshl_or_b32@324",
    "equivalent": null
@@ -1240,7 +1240,7 @@
    "sha256": "199d345e2586abc9",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 32.263,
+   "lift_ms": 32.355,
    "status": "unsupported",
    "detail": "v_lshl_or_b32@300",
    "equivalent": null
@@ -1252,7 +1252,7 @@
    "sha256": "07947c249058b40d",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 21.842,
+   "lift_ms": 23.6,
    "status": "unsupported",
    "detail": "v_lshl_or_b32@324",
    "equivalent": null
@@ -1264,7 +1264,7 @@
    "sha256": "57338f473ac75b8d",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 27.924,
+   "lift_ms": 25.506,
    "status": "unsupported",
    "detail": "v_lshl_or_b32@300",
    "equivalent": null
@@ -1276,7 +1276,7 @@
    "sha256": "56325813c918f066",
    "hw_stages": 1,
    "instructions": null,
-   "lift_ms": 30.978,
+   "lift_ms": 30.176,
    "status": "unsupported",
    "detail": "v_lshl_or_b32@300",
    "equivalent": null
