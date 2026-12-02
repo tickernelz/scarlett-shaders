@@ -355,7 +355,20 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
     def pair_dst(self, dst):
         if dst == 124:
             raise Unsupported("sop_dst_m0", self.offset)
+        if dst == 126:
+            self.need("exec_hi")
+            return "exec_lo", "exec_hi"
+        if dst == 127:
+            raise Unsupported("sop_dst_exec_hi", self.offset)
         return "s%d" % dst, "s%d" % (dst + 1)
+
+    def s_dst(self, dst):
+        if dst == 126:
+            return "exec_lo"
+        if dst == 127:
+            self.need("exec_hi")
+            return "exec_hi"
+        return "s%d" % dst
 
     def store_pair(self, dst, lo, hi):
         dlo, dhi = self.pair_dst(dst)
@@ -433,7 +446,7 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
             self.scc_known = False
             return
         if name == "s_bcnt1_i32_b64":
-            self.body.append("s%d = countbits(%s) + countbits(%s);" % (dst, lo, hi))
+            self.body.append("%s = countbits(%s) + countbits(%s);" % (self.s_dst(dst), lo, hi))
             self.scc_known = False
             return
         if name == "s_ff1_i32_b64":
@@ -449,7 +462,7 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
             self.body.append("        %s = 0xFFFFFFFFu;" % k)
             self.body.append("    }")
             self.body.append("}")
-            self.body.append("s%d = %s;" % (dst, k))
+            self.body.append("%s = %s;" % (self.s_dst(dst), k))
             self.scc_known = False
             return
         raise Unsupported(name, self.offset)
@@ -458,31 +471,32 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
         dst = f["sdst"]
         if dst == 124:
             raise Unsupported("s_mov_b64_m0", self.offset)
+        dlo, dhi = self.pair_dst(dst)
         raw = f["ssrc0"]
         if raw == 255:
             if f.get("literal") is None:
                 raise Unsupported("sop_src_255", self.offset)
-            self.body.append("s%d = 0x%08Xu;" % (dst, f["literal"] & 0xFFFFFFFF))
-            self.body.append("s%d = 0x%08Xu;" % (dst + 1, (f.get("literal_hi") or 0) & 0xFFFFFFFF))
+            self.body.append("%s = 0x%08Xu;" % (dlo, f["literal"] & 0xFFFFFFFF))
+            self.body.append("%s = 0x%08Xu;" % (dhi, (f.get("literal_hi") or 0) & 0xFFFFFFFF))
             return
         if raw == 106:
             self.need("vcc_hi")
-            self.body.append("s%d = vcc_lo;" % dst)
-            self.body.append("s%d = vcc_hi;" % (dst + 1))
+            self.body.append("%s = vcc_lo;" % dlo)
+            self.body.append("%s = vcc_hi;" % dhi)
             return
         if raw == 126:
             self.need("exec_hi")
-            self.body.append("s%d = exec_lo;" % dst)
-            self.body.append("s%d = exec_hi;" % (dst + 1))
+            self.body.append("%s = exec_lo;" % dlo)
+            self.body.append("%s = exec_hi;" % dhi)
             return
         if raw >= 128:
-            self.body.append("s%d = %s;" % (dst, self.sop_src(raw)))
-            self.body.append("s%d = 0u;" % (dst + 1))
+            self.body.append("%s = %s;" % (dlo, self.sop_src(raw)))
+            self.body.append("%s = 0u;" % dhi)
             return
         self.temps += 1
         self.body.append("uint c%da = s%d; uint c%db = s%d;" % (self.temps, raw, self.temps, raw + 1))
-        self.body.append("s%d = c%da;" % (dst, self.temps))
-        self.body.append("s%d = c%db;" % (dst + 1, self.temps))
+        self.body.append("%s = c%da;" % (dlo, self.temps))
+        self.body.append("%s = c%db;" % (dhi, self.temps))
 
     def branch_block(self, ins):
         target = ins.offset + 4 + ins.fields["simm16_signed"] * 4
@@ -607,7 +621,7 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
                 raise Unsupported("scc_source_unknown", ins.offset, name)
             a = self.sop_src(f["ssrc0"], f["literal"] if f["ssrc0"] == 255 else None)
             b = self.sop_src(f["ssrc1"], f["literal"] if f["ssrc1"] == 255 else None)
-            sdst = "s%d" % f["sdst"]
+            sdst = self.s_dst(f["sdst"])
             if name in ("s_add_u32", "s_add_i32", "s_addc_u32", "s_sub_u32", "s_sub_i32", "s_subb_u32",
                         "s_min_i32", "s_max_i32", "s_min_u32", "s_max_u32"):
                 self.temps += 1
@@ -629,7 +643,7 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
                 self.sop1_b64(name, f)
                 return
             src = self.sop_src(f["ssrc0"], f["literal"])
-            dst = "m0" if f["sdst"] == 124 else "s%d" % f["sdst"]
+            dst = "m0" if f["sdst"] == 124 else self.s_dst(f["sdst"])
             self.body.append("%s = %s;" % (dst, self.subst(self.template(SOP1, name)[0], {"a": src})))
             if name not in ("s_mov_b32", "s_mov_b64"):
                 self.scc_known = False
@@ -642,7 +656,7 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
             if name in ("s_setreg_imm32_b32", "s_waitcnt_vscnt"):
                 return
             if name == "s_movk_i32":
-                self.body.append("    s%d = 0x%08Xu;" % (f["sdst"], f["simm16_signed"] & 0xFFFFFFFF))
+                self.body.append("    %s = 0x%08Xu;" % (self.s_dst(f["sdst"]), f["simm16_signed"] & 0xFFFFFFFF))
                 return
             raise Unsupported(name, ins.offset)
         if ins.format == "sopp":

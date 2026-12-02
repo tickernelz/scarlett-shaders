@@ -188,4 +188,41 @@ def exec_ops():
         control4 += 1 if pixel_out(hl) else 0
     rows.append(("exec ps valid-mask control fails",
                  "ok" if control4 > 0 else "control=%d" % control4))
+
+    code5 = [
+        ins(0, "vintrp", "v_interp_p2_f32", 1, 4, {"vdst": 1, "vaddr": 2, "attr": 0, "attrchan": 0}),
+        ins(4, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 2, "src0": amdgcn.Operand("fconst", 0.5)}),
+        ins(8, "vopc", "v_cmp_lt_f32", 0x01, 4, {"src0": amdgcn.Operand("vgpr", 1), "src1": amdgcn.Operand("vgpr", 2), "sdst": 106}),
+        ins(12, "sop1", "s_and_saveexec_b64", 0x24, 4, {"sdst": 4, "ssrc0": 106}),
+        ins(16, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 3, "src0": amdgcn.Operand("fconst", 2.0)}),
+        ins(20, "sop2", "s_or_b64", 0x11, 4, {"sdst": 126, "ssrc0": 126, "ssrc1": 4}),
+        ins(24, "exp", "exp", 0, 8, {"target": 0, "en": (True, True, False, False), "done": True,
+                                     "compr": False, "vm": True, "src": [3, 3, 0, 0]}),
+        ins(32, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0}),
+    ]
+    lifter5, decoded5 = lift.lift_function(None, "ps", {"ps_input_ena": 0}, ins=code5)
+    text5 = lifter5.render()
+    bad5 = 0
+    live5 = 0
+    for lane in range(8):
+        isa = ev.Isa(decoded5, lane, 0, ps_ena=0, stage="ps")
+        isa.run()
+        hl = ev.render_env(text5, lane)
+        got = pixel_out(hl)
+        live5 += 1 if isa.valid else 0
+        if set(got) != set(isa.out):
+            bad5 += 1
+            continue
+        for tgt in isa.out:
+            for k in range(4):
+                want = isa.out[tgt][k]
+                if want is None:
+                    continue
+                value = got[tgt][k]
+                bits_got = bits(value) if isinstance(value, float) else value
+                if not ev.same_bits(want, bits_got):
+                    bad5 += 1
+    rows.append(("exec restored by s_or_b64 reaches the export",
+                 "ok" if bad5 == 0 and live5 == 8
+                 else "mismatch=%d live=%d/%d text=%s" % (bad5, live5, 8, "s_or_b64" in text5)))
     return rows

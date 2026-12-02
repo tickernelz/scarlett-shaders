@@ -753,6 +753,7 @@ decoder had no entry for: `exp mrtz v0, off, off, off done vm` (target 8) and
   sides, then every component the ISA exported is compared. A live lane whose export never
   fired contributes nothing to compare, and a record that exports nothing at all (198 PS
   records whose only export is `exp null`) stays not checked.
+- **EXEC is a real register on both sides.** A write whose destination is 126 or 127 lands in `exec_lo`/`exec_hi`, whether it is a pair (saveexec, `s_and_b64`, `s_or_b64`, `s_mov_b64`) or a 32-bit scalar ALU or move (`s_and_b32 exec_lo, ...`, `s_mov_b32 exec_lo, ...`), and every read of 126/127 reads them. The ISA reference carries the same mapping in its source and destination helpers. Without it a scalar write to EXEC disappeared into a plain `s126` on both sides, so equivalence could not see it; the review measured 928 lift-clean PS records that write EXEC with `s_and_b64`/`s_mov_b64`/`s_and_b32` after the first `v_cmpx` and before a `vm` export.
 - **saveexec with dst == src** read the source through the destination before this model:
   `s_and_saveexec_b64 s0:s1, s0:s1` wrote `s0 = exec_lo` and then used `s0` as the
   source, so the AND consumed the exec it had just saved. The emitter now snapshots the
@@ -775,10 +776,10 @@ decoder had no entry for: `exp mrtz v0, off, off, off done vm` (target 8) and
 
 **Measured** (`evidence/ps-exec-depth`, before = main `27b6af3`, after = this commit):
 full-corpus census, 8 lanes: lift clean 1,743 -> 2,683 (+940, the census bundle 2 predicted
-+941), compiles 1,738 -> 2,676, equivalent 1,729 -> 2,469 of 2,469 checked, **0 not
-equivalent**. 207 records compile with nothing to compare (198 PS records whose only export
++941), compiles 1,738 -> 2,676, equivalent 1,729 -> 2,471 of 2,471 checked, **0 not
+equivalent**. 205 records compile with nothing to compare (196 PS records whose only export
 is `exp null` and the 9 CS records with no memory writes that were already in that bucket at
-base). `measure.py --stage PS --count 100`: compiles 14 -> 17, equivalent 14 -> 16 of 17
+base). `measure.py --stage PS --count 100`: compiles 14 -> 17, equivalent 14 -> 17 of 17
 (the three depth-only shaders are checked through their kill decision; the null-only record
 among the new compiles has nothing to compare). `measure.py --count 100` 30/30,
 `exe_dxbc.py` 10/10, `parity_gate.py --stride 66` 404/404 and 403/403,
@@ -805,10 +806,7 @@ null words pinned), scc 10,752/10,752, per-op 4,411/4,411, programs, pair_ops, t
 mtbuf models fail=0, 67 unit tests OK.
 
 **Not covered.** Stencil through mrtz component y (`SV_StencilRef`), a compressed depth
-export, and a null export with components are refused. EXEC is not restored by the model
-when the shader writes it through `s_mov_b64 s[126:127]`: read and write both treat
-register 126 as a plain scalar on the two sides, which is consistent but not the hardware
-register, and a record that relies on that restore keeps its EXEC cleared. A target that did
+export, and a null export with components are refused. A target that did
 not fire on a valid lane is written as its declared temp; the comparison skips it because
 the ISA has no export there, and the struct return has no way to leave a member unwritten.
 The `vw` ternary evaluates the load expression on dead lanes in the emitted HLSL; the GPU

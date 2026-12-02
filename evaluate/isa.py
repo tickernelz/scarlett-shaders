@@ -35,6 +35,24 @@ class Isa(object):
         self.exec_hi = 0 if wave32 else 0xFFFFFFFF
         self.valid = 1
 
+    def wr_s(self, dst, value):
+        if dst == 126:
+            self.exec_lo = u32(value)
+        elif dst == 127:
+            self.exec_hi = u32(value)
+        else:
+            self.s[dst] = u32(value)
+
+    def wr_pair(self, dst, lo, hi):
+        if dst == 126:
+            self.exec_lo = u32(lo)
+            self.exec_hi = u32(hi)
+        elif dst == 127:
+            raise lift.Unsupported("isa-exec_hi_pair", 0)
+        else:
+            self.s[dst] = u32(lo)
+            self.s[dst + 1] = u32(hi)
+
     def exec_bit(self):
         if self.lid < 32:
             return (self.exec_lo >> self.lid) & 1
@@ -62,7 +80,11 @@ class Isa(object):
             return u32(literal if literal is not None else 0)
         if raw == 106:
             return self.vcc
-        if raw in (107, 124, 126, 127):
+        if raw == 126:
+            return self.exec_lo
+        if raw == 127:
+            return self.exec_hi
+        if raw in (107, 124):
             return 0
         if 128 <= raw <= 192:
             return raw - 128
@@ -114,8 +136,7 @@ class Isa(object):
             lo, hi = ~(a_lo ^ b_lo), ~(a_hi ^ b_hi)
         else:
             raise lift.Unsupported("isa-" + str(n), 0)
-        self.s[dst] = lo & 0xFFFFFFFF
-        self.s[dst + 1] = hi & 0xFFFFFFFF
+        self.wr_pair(dst, lo & 0xFFFFFFFF, hi & 0xFFFFFFFF)
         if n in ("s_and_b64", "s_or_b64", "s_xor_b64", "s_andn2_b64", "s_orn2_b64", "s_nand_b64", "s_nor_b64", "s_xnor_b64"):
             self.scc = 1 if ((lo | hi) & 0xFFFFFFFFFFFFFFFF) else 0
 
@@ -123,22 +144,22 @@ class Isa(object):
         lo, hi = self.ssrc64(f["ssrc0"], f.get("literal"), f.get("literal_hi"))
         dst = f["sdst"]
         if n == "s_wqm_b64":
-            self.s[dst], self.s[dst + 1] = lo, hi
+            self.wr_pair(dst, lo, hi)
         elif n == "s_not_b64":
-            self.s[dst], self.s[dst + 1] = ~lo & 0xFFFFFFFF, ~hi & 0xFFFFFFFF
+            self.wr_pair(dst, ~lo & 0xFFFFFFFF, ~hi & 0xFFFFFFFF)
         elif n == "s_and_saveexec_b64":
-            self.s[dst], self.s[dst + 1] = self.exec_lo, self.exec_hi
+            self.wr_pair(dst, self.exec_lo, self.exec_hi)
             self.exec_lo &= lo
             self.exec_hi &= hi
         elif n == "s_or_saveexec_b64":
-            self.s[dst], self.s[dst + 1] = self.exec_lo, self.exec_hi
+            self.wr_pair(dst, self.exec_lo, self.exec_hi)
             self.exec_lo = (self.exec_lo | lo) & 0xFFFFFFFF
             self.exec_hi = (self.exec_hi | hi) & 0xFFFFFFFF
         elif n == "s_bcnt1_i32_b64":
-            self.s[dst] = bin(lo).count("1") + bin(hi).count("1")
+            self.wr_s(dst, bin(lo).count("1") + bin(hi).count("1"))
         elif n == "s_ff1_i32_b64":
             value = (hi << 32) | lo
-            self.s[dst] = 0xFFFFFFFF if value == 0 else (value & -value).bit_length() - 1
+            self.wr_s(dst, 0xFFFFFFFF if value == 0 else (value & -value).bit_length() - 1)
         else:
             raise lift.Unsupported("isa-" + str(n), 0)
 
@@ -389,7 +410,7 @@ class Isa(object):
                 result = u32(ref(a, b, old))
             else:
                 result = u32(ref(a, b))
-            self.s[f["sdst"]] = result
+            self.wr_s(f["sdst"], result)
             if n in ("s_add_u32", "s_add_i32"):
                 self.scc = 1 if a + b > 0xFFFFFFFF else 0
             elif n == "s_addc_u32":
@@ -412,23 +433,22 @@ class Isa(object):
             if n in ("s_setreg_imm32_b32", "s_waitcnt_vscnt"):
                 return None
             if n == "s_movk_i32":
-                self.s[f["sdst"]] = u32(f["simm16_signed"])
+                self.wr_s(f["sdst"], u32(f["simm16_signed"]))
                 return None
             raise lift.Unsupported("isa-" + str(n), i.offset)
         elif i.format == "sop1":
             if n == "s_swappc_b64":
                 if self.vs_fetch is None:
                     raise lift.Unsupported("isa-s_swappc_b64_without_fetch_model", i.offset)
-                self.s[f["sdst"]] = u32(i.offset + 4)
-                self.s[f["sdst"] + 1] = 0
+                self.wr_pair(f["sdst"], u32(i.offset + 4), 0)
+
                 for vgpr, reg, chan in self.vs_fetch:
                     self.v[vgpr] = interp_value(self.lane, reg, chan)
             elif n == "s_mov_b32":
-                self.s[f["sdst"]] = self.ssrc(f["ssrc0"], f["literal"])
+                self.wr_s(f["sdst"], self.ssrc(f["ssrc0"], f["literal"]))
             elif n == "s_mov_b64":
                 lo, hi = self.ssrc64(f["ssrc0"], f.get("literal"), f.get("literal_hi"))
-                self.s[f["sdst"]] = lo
-                self.s[f["sdst"] + 1] = hi
+                self.wr_pair(f["sdst"], lo, hi)
             elif n in ("s_wqm_b64", "s_not_b64", "s_and_saveexec_b64", "s_or_saveexec_b64",
                        "s_bcnt1_i32_b64", "s_ff1_i32_b64"):
                 self.sop1_b64(n, f)
@@ -436,7 +456,7 @@ class Isa(object):
                 ref = vectors.REF.get(n)
                 if ref is None:
                     raise lift.Unsupported("isa-" + str(n), i.offset)
-                self.s[f["sdst"]] = u32(ref(self.ssrc(f["ssrc0"], f["literal"])))
+                self.wr_s(f["sdst"], u32(ref(self.ssrc(f["ssrc0"], f["literal"]))))
         elif i.format == "smem":
             count = lift.SMEM_DWORD_LOADS.get(n)
             if count is None:
@@ -444,7 +464,7 @@ class Isa(object):
             soff = 0 if f["soffset"] == lift.SMEM_NULL_SOFFSET else self.s.get(f["soffset"] >> 1, 0)
             addr = self.desc_base(f["sbase"]) + soff + f["offset"]
             for k in range(count):
-                self.s[f["sdst"] + k] = mem_word(addr + 4 * k)
+                self.wr_s(f["sdst"] + k, mem_word(addr + 4 * k))
         elif i.format == "mubuf":
             count = lift.MUBUF_DWORD_LOADS.get(n)
             if count is None:

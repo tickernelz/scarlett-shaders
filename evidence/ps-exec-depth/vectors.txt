@@ -35,6 +35,7 @@ exec exec ps null-only kill is discarded ok
 exec exec ps null-only kill control fails ok
 exec exec ps valid-mask export replaces the output ok
 exec exec ps valid-mask control fails ok
+exec exec restored by s_or_b64 reaches the export ok
 exec_ops fail=0
 texture image_load             ok
 texture image_load_dmask_5     ok
