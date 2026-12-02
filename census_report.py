@@ -7,6 +7,8 @@ STAGES = ("PS", "VS", "MS", "CS", "GS")
 TOP_CLASSES = 40
 TOP_STEPS = 40
 STAGE_STEPS = 10
+SHORTLIST = 50
+MILESTONES = (10, 25, 50, 75, 90, 100)
 FAMILY = [
     (re.compile(r"^(v_cmpx?)_(?!class_)[a-z]+_([fiub]\d+)$"), r"\1_*_\2"),
     (re.compile(r"^v_mbcnt_(lo|hi)_"), "v_mbcnt_*_"),
@@ -69,6 +71,29 @@ def burndown(sets, limit=None):
     return steps
 
 
+def bundle_burndown(sets, limit=None, shortlist=SHORTLIST):
+    groups = collections.Counter(sets)
+    reached = groups.pop(frozenset(), 0)
+    chosen = frozenset()
+    steps = []
+    while groups and (limit is None or len(steps) < limit):
+        ranked = sorted(groups, key=lambda s: (-groups[s] / len(s - chosen), len(s - chosen), sorted(s)))[:shortlist]
+        best = None
+        for s in ranked:
+            union = chosen | s
+            gain = sum(n for g, n in groups.items() if g <= union)
+            key = (-gain / len(s - chosen), len(s - chosen), sorted(s - chosen))
+            if best is None or key < best[0]:
+                best = (key, s, gain)
+        _, s, gain = best
+        added = sorted(s - chosen)
+        chosen = chosen | s
+        groups = collections.Counter({g: n for g, n in groups.items() if not g <= chosen})
+        reached += gain
+        steps.append({"classes": added, "gain": gain, "reached": reached})
+    return steps
+
+
 def build(rows, meta):
     sets = [record_classes(r) for r in rows]
     stages = {}
@@ -104,7 +129,11 @@ def build(rows, meta):
     stage_burndown = {}
     for name in sorted(stages):
         stage_sets = [s for r, s in zip(rows, sets) if r["stage"] == name]
-        stage_burndown[name] = burndown(stage_sets, STAGE_STEPS)
+        stage_burndown[name] = bundle_burndown(stage_sets, STAGE_STEPS)
+    not_equivalent = [{"name": r["name"], "stage": r["stage"], "detail": r.get("equiv_detail", "")}
+                      for r in rows if r["status"] == "valid" and r["equivalent"] is False]
+    not_checked = [{"name": r["name"], "stage": r["stage"], "detail": r.get("equiv_detail", "")}
+                   for r in rows if r["status"] == "valid" and r["equivalent"] is None]
     n = len(rows)
     summary = {"records": n, "lift_clean": sum(st["lift_clean"] for st in stages.values()),
                "compiles": sum(st["compiles"] for st in stages.values()),
@@ -113,7 +142,8 @@ def build(rows, meta):
                "classes": len(classes), "distinct_ops": sum(len(v) for v in ops.values())}
     return {"meta": meta, "summary": summary,
             "stages": {k: dict(v) for k, v in sorted(stages.items())},
-            "classes": classes, "burndown": burndown(sets), "stage_burndown": stage_burndown,
+            "classes": classes, "burndown": burndown(sets), "bundle_burndown": bundle_burndown(sets),
+            "stage_burndown": stage_burndown, "not_equivalent": not_equivalent, "not_checked": not_checked,
             "first_blocker": dict(first.most_common()),
             "label": "compiles = dxc+dxv on the lifted HLSL; equivalent = CPU evaluator ISA vs HLSL on the compiled records; "
                      "a class is a blocker family; unlocks = records whose only blocker is that class"}
@@ -165,7 +195,7 @@ def render(report, history=()):
             st["equivalent"], st["equivalent_checked"], st["multi_hw_stage"]))
     out += ["", "## Blocker classes by unlock count", "",
             "`Unlocks` counts records whose only remaining blocker is the class: fixing it lets them reach the next wall "
-            "(DXC, dxv, or a refusal the lifter never reached). `Blocked` counts every record the class appears in.", "",
+            "(DXC, dxv, or a refusal hidden behind it). `Blocked` counts every record the class appears in.", "",
             "| # | Class | Unlocks | Blocked | %s | Refusals |" % " | ".join(stage_names),
             "| ---: | --- | ---: | ---: | %s | --- |" % " | ".join("---:" for _ in stage_names)]
     for i, c in enumerate(report["classes"][:TOP_CLASSES], 1):
@@ -180,10 +210,31 @@ def render(report, history=()):
             "| Step | Class | + records | Reached | Reached % |", "| ---: | --- | ---: | ---: | ---: |"]
     for i, st in enumerate(steps[:TOP_STEPS], 1):
         out.append("| %d | `%s` | %d | %d | %s |" % (i, cell(st["class"]), st["gain"], st["reached"], pct(st["reached"], s["records"])))
-    out += ["", "%d steps reach all %d records." % (len(steps), s["records"]), "", "## Burn-down per stage", ""]
+    marks = []
+    for p in MILESTONES:
+        k = next((i for i, st in enumerate(steps, 1) if st["reached"] * 100 >= p * s["records"]), None)
+        if k is not None:
+            marks.append("%d%% after %d" % (p, k))
+    out += ["", "Classes needed, in this order: %s." % ", ".join(marks), "", "## Bundle burn-down", "",
+            "A record only compiles when all of its classes are done, and many records share one set. Each step adds the "
+            "set of classes that unblocks the most records per class added (best of the %d densest sets)." % SHORTLIST, "",
+            "| Step | Adds | + records | Reached | Reached % |", "| ---: | --- | ---: | ---: | ---: |"]
+    for i, st in enumerate(report["bundle_burndown"][:TOP_STEPS], 1):
+        out.append("| %d | %s | %d | %d | %s |" % (i, ", ".join("`%s`" % cell(c) for c in st["classes"]), st["gain"],
+                                                  st["reached"], pct(st["reached"], s["records"])))
+    out += ["", "%d bundle steps reach all %d records." % (len(report["bundle_burndown"]), s["records"]), "",
+            "## Burn-down per stage", "", "Bundle steps per stage: classes added, then records reached.", ""]
     for k in stage_names:
-        line = ", ".join("`%s` -> %d" % (cell(st["class"]), st["reached"]) for st in report["stage_burndown"][k])
+        line = "; ".join("+%s -> %d" % (", ".join("`%s`" % cell(c) for c in st["classes"]), st["reached"])
+                         for st in report["stage_burndown"][k])
         out.append("- **%s** (%d records, %d compile): %s" % (k, report["stages"][k]["records"], report["stages"][k]["compiles"], line or "nothing blocked"))
+    out += ["", "## Compiled but not equivalent", "",
+            "%d compiled records differ from the ISA reference on the CPU evaluator; %d compiled records were not compared "
+            "(no output word written, or the evaluator failed)." % (len(report["not_equivalent"]), len(report["not_checked"])), ""]
+    if report["not_equivalent"] or report["not_checked"]:
+        out += ["| Stage | Record | First mismatch |", "| --- | --- | --- |"]
+        for r in (report["not_equivalent"] + report["not_checked"])[:20]:
+            out.append("| %s | `%s` | %s |" % (r["stage"], cell(r["name"]), cell(r["detail"] or "not compared")))
     out += ["", "## First blocker only", "",
             "The view `measure.py` reports: the first refusal per record. It hides every wall behind the first one.", "",
             "| Class | Records |", "| --- | ---: |"]

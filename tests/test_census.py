@@ -71,6 +71,14 @@ class BurndownTest(unittest.TestCase):
         self.assertEqual([(s["class"], s["gain"], s["reached"]) for s in steps],
                          [("A", 3, 4), ("B", 3, 7), ("C", 0, 7), ("D", 2, 9)])
 
+    def test_bundle_takes_a_shared_set_whole(self):
+        sets = [frozenset("ABC")] * 6 + [frozenset("D")] + [frozenset("AE")] * 2
+        steps = census_report.bundle_burndown(sets)
+        self.assertEqual([(s["classes"], s["gain"], s["reached"]) for s in steps],
+                         [(["A", "B", "C"], 6, 6), (["E"], 2, 8), (["D"], 1, 9)])
+        single = census_report.burndown(sets)
+        self.assertEqual(single[0]["class"], "D")
+
     def test_limit(self):
         self.assertEqual(len(census_report.burndown([frozenset("A"), frozenset("B")], 1)), 1)
 
