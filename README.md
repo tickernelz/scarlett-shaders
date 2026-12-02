@@ -31,6 +31,7 @@ The repository ships code and measured evidence, not game data. `shaders.rpf`, t
 | `binding_plan.py` | plans which user SGPR carries which root signature parameter per compute PSO |
 | `gpu_bindings.py` | turns a plan row into PC resource bindings and a root signature blob |
 | `gpu_gate.py` | lifts the compute shaders with plan bindings and checks the root signature contract |
+| `gpu/parity_run.py`, `gpu/parity_gpu.cpp` | device parity gate: runs lifted DXIL on the PC D3D12 device, plays the same bytes back as a typed SRV, compares word for word |
 | `parity_gate.py` | decodes a strided sample and compares names and operands against `llvm-mc` |
 | `corpus_census.py` | decode-only census of every hardware stage in the archive |
 | `blocker_census.py` | lifts every record, lists every refusal (not only the first), compiles the clean ones; writes `docs/coverage.md` |
@@ -56,9 +57,12 @@ Expected numbers on current `main`, for a quick sanity check:
 | Command | Expected |
 | --- | --- |
 | `vectors.py` | decoder 58/58, scc 10,752/10,752, per-op 4,411/4,411, programs, pair_ops and texture models all `fail=0` |
-| `python3 -m unittest discover -s tests` | 48 tests OK, 1 skipped (needs the runtime dump) |
+| `python3 -m unittest discover -s tests` | 61 tests OK, 1 skipped (needs the runtime dump) |
 | `rpf9_shaders.py verify` | 26,503 records, 26,698 hardware stages, exit 0 |
 | `measure.py --count 100 --lanes 16` | compiles 24/100, equivalent 24/24, unsupported 76, 0 errors |
+| `evidence/mtbuf-typed-fetch/mtbuf_sample.py <rpf> 100` | 178 typed loads in 78 records, 178 modelled, 0 refused |
+| `gpu/parity_run.py typed-compare` | 38 formats, hardware and emitted text, 0 mismatch both ways on the RX 6800 XT |
+| `evidence/mtbuf-typed-fetch/lift_compile.py <wd>` | 240/240 typed loads compile with dxc and pass dxv |
 | `exe_dxbc.py` | 10 containers, 10 compiles, 10 equivalent |
 | `parity_gate.py --stride 66` | 404/404 and 403/403 hardware stages identical, exit 0 |
 | `corpus_census.py` | 26,503 records, 26,698 stages, 44,407,042 instructions, 0 stages misaligned |

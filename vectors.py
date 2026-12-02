@@ -8,6 +8,7 @@ import amdgcn
 import evaluate as ev
 
 import lift
+import vectors_mtbuf
 from evaluate import bits, f16_round, f16_to_f32, f2i, f2u, f32, f32bits, i2f, i32, u2f, u32, u32 as U32
 
 
@@ -887,6 +888,20 @@ def run():
             model_fail += 1
     print("texture_model fail=%d" % model_fail)
     total_fail += model_fail
+    mtbuf_fail = 0
+    for name, status in vectors_mtbuf.mtbuf_ops():
+        if status != "ok":
+            print("mtbuf %-26s %s" % (name, status))
+            mtbuf_fail += 1
+    print("mtbuf_ops fail=%d" % mtbuf_fail)
+    total_fail += mtbuf_fail
+    conv_fail = 0
+    for name, status in vectors_mtbuf.mtbuf_model():
+        print("conversion %-20s %s" % (name, status))
+        if status != "ok":
+            conv_fail += 1
+    print("mtbuf_model fail=%d" % conv_fail)
+    total_fail += conv_fail
     if bad_gate or missing:
         print("TESTED gate out of sync: in-gate-but-failing=%s passing-not-in-gate=%s" % (sorted(bad_gate), sorted(missing)))
     return 1 if (total_fail or bad_gate or missing) else 0

@@ -67,7 +67,24 @@ uint img_gather2(uint base, uint w, uint h, float s, float t, uint c, uint k) {
     return img_word(base, w, h, img_clamp(xi, w), img_clamp(yi, h), c);
 }
 """
-PRELUDE = "\n".join([PRELUDE_HEAD, PRELUDE_MATH, PRELUDE_IMAGE, PRELUDE_LERP, PRELUDE_IMAGE_MEM])
+PRELUDE_TYPED = """uint _ldb(uint a) { return (_ld(a & 0xFFFFFFFCu) >> ((a & 3u) * 8u)) & 0xFFu; }
+uint mtb_sx(uint x, uint n) { return n >= 32u ? x : asuint(asint(x << (32u - n)) >> (32u - n)); }
+uint mtb_norm(uint x, uint d, uint k, uint r) {
+    if (x == 0u) { return 0u; }
+    if (x >= d) { return 0x3F800000u; }
+    uint q = x * k;
+    if (r != 0u) { q += (x * r) / d; }
+    uint b = firstbithigh(q) > 23u ? firstbithigh(q) - 23u : 0u;
+    uint top = q >> b;
+    if (b != 0u && (q & (1u << (b - 1u))) != 0u) { top += 1u; }
+    return asuint((float)top * asfloat((127u + b - 32u) << 23u));
+}
+uint mtb_unorm(uint x, uint d, uint k, uint r) { return mtb_norm(x, d, k, r); }
+uint mtb_snorm(uint s, uint d, uint k, uint r) { return mtb_norm(min(asuint(abs(asint(s))), d), d, k, r) | (asuint(s) & 0x80000000u); }
+uint mtb_uscale(uint x) { return asuint((float)x); }
+uint mtb_sscale(uint s) { return asuint((float)asint(s)); }
+"""
+PRELUDE = "\n".join([PRELUDE_HEAD, PRELUDE_MATH, PRELUDE_IMAGE, PRELUDE_LERP, PRELUDE_IMAGE_MEM, PRELUDE_TYPED])
 
 PRELUDE_GPU_IMAGE = """
 uint _pick(uint4 v, uint c) { return c == 0u ? v.x : (c == 1u ? v.y : (c == 2u ? v.z : v.w)); }

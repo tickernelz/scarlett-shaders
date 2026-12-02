@@ -388,6 +388,8 @@ class Interp(object):
         while pos < len(toks):
             op = toks[pos]
             if op == "?":
+                if rbp >= 1:
+                    break
                 pos += 1
                 a, pos = self.parse(toks, pos, 0)
                 assert toks[pos] == ":"

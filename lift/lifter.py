@@ -13,6 +13,50 @@ from .image import ImageOps
 from .render import RenderOps
 
 
+def mtb_field_expr(addr, bit, n):
+    first, count = bit >> 3, ((bit & 7) + n + 7) >> 3
+    parts = ["_ldb(%s + %du)" % (addr, first + k) for k in range(count)]
+    acc = parts[0]
+    for k, part in enumerate(parts[1:], 1):
+        acc = "(%s | (%s << %du))" % (acc, part, 8 * k)
+    if bit & 7:
+        acc = "(%s >> %du)" % (acc, bit & 7)
+    if n < 32:
+        acc = "(%s & 0x%Xu)" % (acc, (1 << n) - 1)
+    return acc
+
+
+def mtb_reciprocal(d):
+    return (1 << 32) // d & 0xFFFFFFFF, (1 << 32) % d
+
+
+def mtb_norm_expr(call, field, d):
+    k, r = mtb_reciprocal(d)
+    return "%s(%s, %du, %du, %du)" % (call, field, d, k, r)
+
+
+def mtb_convert_expr(numfmt, field, n):
+    if numfmt == "UNORM":
+        return mtb_norm_expr("mtb_unorm", field, (1 << n) - 1)
+    if numfmt == "SNORM":
+        return mtb_norm_expr("mtb_snorm", "mtb_sx(%s, %du)" % (field, n), (1 << (n - 1)) - 1)
+    if numfmt == "USCALED":
+        return "mtb_uscale(%s)" % field
+    if numfmt == "SSCALED":
+        return "mtb_sscale(mtb_sx(%s, %du))" % (field, n)
+    if numfmt == "UINT":
+        return field
+    if numfmt == "SINT":
+        return "mtb_sx(%s, %du)" % (field, n)
+    return field if n == 32 else "asuint(f16tof32(%s))" % field
+
+
+def mtb_pad_expr(k, numfmt):
+    if k != 3:
+        return "0u"
+    return "1u" if numfmt in ("UINT", "SINT") else "0x3F800000u"
+
+
 class Lifter(LaneOps, ImageOps, RenderOps):
     def __init__(self, stage, sig=None, bindings=None):
         self.stage = stage
@@ -395,6 +439,33 @@ class Lifter(LaneOps, ImageOps, RenderOps):
             if dst[0] == "v":
                 self.defined.add(int(dst[1:]))
 
+    def mtbuf(self, ins):
+        f = ins.fields
+        name, widths, numfmt = amdgcn.mtbuf_spec(f["fmt"])
+        if name is None:
+            raise Unsupported("mtbuf_format_%d" % f["fmt"], ins.offset)
+        if not amdgcn.mtbuf_supported(name, widths, numfmt):
+            op = "mtbuf_layout_%s" % name if widths not in amdgcn.MTBUF_LAYOUTS else "mtbuf_numfmt_%s" % name
+            raise Unsupported(op, ins.offset, "the conversion of this format is not modelled")
+        if ins.opcode not in (0, 1, 2, 3):
+            detail = "d16 half-precision reads are not modelled" if ins.opcode >= 8 else "stores are not modelled"
+            raise Unsupported(ins.name, ins.offset, detail)
+        if f["idxen"] or f["tfe"] or not f["offen"]:
+            raise Unsupported("mtbuf_%s" % ("idxen" if f["idxen"] else ("tfe" if f["tfe"] else "no_offen")), ins.offset)
+        count = ins.opcode + 1
+        soff = "s%d" % f["soffset"] if f["soffset"] != MUBUF_NULL_SOFFSET else "0u"
+        self.temps += 1
+        addr = "a%d" % self.temps
+        self.body.append("uint %s = s%d + %s + %s + 0x%Xu;" % (addr, f["srsrc"], soff, self.v(f["vaddr"]), f["offset"]))
+        bit = 0
+        for k, width in enumerate(widths[:count]):
+            self.body.append("v%d = %s;" % (f["vdst"] + k, mtb_convert_expr(numfmt, mtb_field_expr(addr, bit, width), width)))
+            self.defined.add(f["vdst"] + k)
+            bit += width
+        for k in range(len(widths), count):
+            self.body.append("v%d = %s;" % (f["vdst"] + k, mtb_pad_expr(k, numfmt)))
+            self.defined.add(f["vdst"] + k)
+
     def lift(self, ins):
         name = ins.name
         f = ins.fields
@@ -572,6 +643,9 @@ class Lifter(LaneOps, ImageOps, RenderOps):
                             "s%d + %s + 0x%Xu" % (f["sbase"], soff, f["offset"]))
             return
         if ins.format == "mubuf":
+            if name and "load_format" in name:
+                raise Unsupported("needs_descriptor", ins.offset,
+                                  "%s takes its data format from the buffer resource descriptor, which the record does not carry" % name)
             count = MUBUF_DWORD_LOADS.get(name)
             if count is None:
                 raise Unsupported(name, ins.offset)
@@ -580,6 +654,9 @@ class Lifter(LaneOps, ImageOps, RenderOps):
             soff = "s%d" % f["soffset"] if f["soffset"] != MUBUF_NULL_SOFFSET else "0u"
             self.load_words(["v%d" % (f["vdst"] + k) for k in range(count)],
                             "s%d + %s + v%d + 0x%Xu" % (f["srsrc"], soff, f["vaddr"], f["offset"]))
+            return
+        if ins.format == "mtbuf":
+            self.mtbuf(ins)
             return
         if ins.format == "mimg":
             self.image(ins)

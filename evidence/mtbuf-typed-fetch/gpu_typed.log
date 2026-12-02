@@ -1,0 +1,130 @@
+info:  Game: parity_gpu.exe
+info:  DXVK: v3.1.1-235-gf90f1bf180f4135-GE-Proton(dirty)
+info:  Build: x86_64 gcc 14.0.0
+info:  Vulkan: Found vkGetInstanceProcAddr in winevulkan.dll @ 0x6ffffdf67ab0
+info:  Extension providers:
+info:    Platform WSI
+info:    OpenVR
+info:  OpenVR: could not open registry key, status 2
+info:  OpenVR: Failed to locate module
+info:    OpenXR
+warn:  OpenXR: Unable to get required Vulkan instance extensions size
+info:  Enabled instance extensions:
+info:    VK_EXT_swapchain_colorspace
+info:    VK_KHR_get_surface_capabilities2
+info:    VK_KHR_surface
+info:    VK_KHR_surface_maintenance1
+info:    VK_KHR_win32_surface
+info:  Found device: Radeon RX 6800/6800 XT / 6900 XT (radv 26.2.7)
+info:  Found device: llvmpipe (LLVM 22.1.8, 256 bits) (llvmpipe 26.2.7)
+info:    Skipping: Software driver
+warn:  OpenXR: Unable to get required Vulkan Device extensions size
+23576.574:0020:0024:info:vkd3d-proton:vkd3d_instance_apply_application_workarounds: Application DB JSON hash: 3685efe98f0227c6ec24fc81801d85adcd8db2bc
+23576.574:0020:0024:info:vkd3d-proton:vkd3d_get_engine_version_from_static_db: Parsing static application database hash: 4f8a35a295dd60b6f8291dbfe9d23c054f3dd6a0
+23576.575:0020:0024:info:vkd3d-proton:vkd3d_instance_deduce_config_flags_from_environment: shader_cache is used, global_pipeline_cache is enforced.
+23576.575:0020:0024:info:vkd3d-proton:vkd3d_config_flags_init_once: VKD3D_CONFIG=''.
+23576.596:0020:0024:info:vkd3d-proton:vkd3d_get_vk_version: vkd3d-proton - applicationVersion: 3.2.0.
+23576.596:0020:0024:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: cae8353ed7959c4+ (v3.1-83-gcae8353ed-GE-Proton(dirty)+).
+23576.658:0020:0024:info:vkd3d-proton:vkd3d_physical_device_info_init_maint9: Implementation supports eliding QFOT for non-compressed optimal images.
+23576.658:0020:0024:info:vkd3d-proton:vkd3d_physical_device_info_init_maint10: Implementation can copy depth aspect on compute queue.
+23576.658:0020:0024:info:vkd3d-proton:vkd3d_physical_device_info_init_maint10: Implementation can copy stencil aspect on compute queue.
+23576.662:0020:0024:info:vkd3d-proton:d3d12_device_init_workarounds: Detected Linux kernel version 7.3.4
+23576.662:0020:0024:info:vkd3d-proton:d3d12_device_init_workarounds: Force legacy memory model for coherent images on older RADV versions.
+23576.663:0020:0024:info:vkd3d-proton:d3d12_device_init_vendor_hacks: Loaded amdxc64.dll successfully.
+23576.668:0020:0024:info:vkd3d-proton:vkd3d_memory_info_decide_hvv_usage: Topology: No more than 1 device local heap, HVV access is viable.
+23576.668:0020:0024:info:vkd3d-proton:vkd3d_memory_info_upload_hvv_memory_properties: Topology: HVV usage is allowed, using DEVICE_LOCAL | HOST_COHERENT for UPLOAD.
+23576.668:0020:0024:info:vkd3d-proton:vkd3d_memory_info_init_budgets: Applying resizable BAR budget to memory types: 0x218.
+23576.668:0020:0024:info:vkd3d-proton:vkd3d_bindless_state_init_heap: VK_EXT_descriptor_heap enabled (64 / 16 size, raw uav counter off).
+23576.669:0020:0024:info:vkd3d-proton:d3d12_device_caps_init_shader_model: Enabling support for SM 6.6.
+23576.669:0020:0024:info:vkd3d-proton:d3d12_device_caps_init_shader_model: Enabling support for SM 6.7.
+23576.669:0020:0024:info:vkd3d-proton:d3d12_device_caps_init_shader_model: Enabling support for SM 6.8.
+23576.669:0020:0024:fixme:vkd3d-proton:d3d12_device_caps_init_feature_options1: TotalLaneCount = 4608, may be inaccurate.
+23576.669:0020:0024:info:vkd3d-proton:d3d12_device_determine_ray_tracing_tier: DXR support enabled.
+23576.669:0020:0024:info:vkd3d-proton:d3d12_device_determine_ray_tracing_tier: DXR 1.1 support enabled.
+23576.669:0020:0024:info:vkd3d-proton:d3d12_device_caps_init_feature_level: DX Ultimate supported!
+23576.669:0020:0024:info:vkd3d-proton:vkd3d_pipeline_library_init_disk_cache: Remapping VKD3D_SHADER_CACHE to: vkd3d-proton.cache.
+23576.669:0020:0024:info:vkd3d-proton:vkd3d_pipeline_library_init_disk_cache: Attempting to load disk cache from: vkd3d-proton.cache.
+pgpu: device resource_binding_tier=3 double_precision_math=1
+23576.670:0020:0124:info:vkd3d-proton:vkd3d_pipeline_library_disk_thread_main: Performing async setup of stream archive ...
+23576.670:0020:0124:info:vkd3d-proton:vkd3d_pipeline_library_disk_cache_merge: No write cache exists. No need to merge any disk caches.
+23576.670:0020:0124:info:vkd3d-proton:vkd3d_pipeline_library_disk_cache_initial_setup: Merging pipeline libraries took 0.134 ms.
+23576.670:0020:0124:info:vkd3d-proton:vkd3d_pipeline_library_disk_cache_initial_setup: Failed to map read-only cache: vkd3d-proton.cache.
+23576.670:0020:0124:info:vkd3d-proton:vkd3d_pipeline_library_disk_thread_main: Done performing async setup of stream archive.
+23576.672:0020:0124:info:vkd3d-proton:vkd3d_pipeline_library_disk_thread_main: Pipeline cache marked dirty. Flush is scheduled.
+pgpu: typed 16_16_16_16_FLOAT elements=4096 fmt=10 elem=8 wall=0.38 ms
+pgpu: typed 16_16_16_16_FLOAT_lift elements=4096 fmt=0 elem=8 wall=0.13 ms
+pgpu: typed 16_16_16_16_SINT elements=4096 fmt=14 elem=8 wall=0.18 ms
+pgpu: typed 16_16_16_16_SINT_lift elements=4096 fmt=0 elem=8 wall=0.16 ms
+pgpu: typed 16_16_16_16_SNORM elements=4096 fmt=13 elem=8 wall=0.13 ms
+pgpu: typed 16_16_16_16_SNORM_lift elements=4096 fmt=0 elem=8 wall=0.18 ms
+pgpu: typed 16_16_16_16_UINT elements=4096 fmt=12 elem=8 wall=0.12 ms
+pgpu: typed 16_16_16_16_UINT_lift elements=4096 fmt=0 elem=8 wall=0.16 ms
+pgpu: typed 16_16_16_16_UNORM elements=4096 fmt=11 elem=8 wall=0.12 ms
+pgpu: typed 16_16_16_16_UNORM_lift elements=4096 fmt=0 elem=8 wall=0.16 ms
+pgpu: typed 16_16_FLOAT elements=4096 fmt=34 elem=4 wall=0.16 ms
+pgpu: typed 16_16_FLOAT_lift elements=4096 fmt=0 elem=4 wall=0.20 ms
+pgpu: typed 16_16_SINT elements=4096 fmt=38 elem=4 wall=0.13 ms
+pgpu: typed 16_16_SINT_lift elements=4096 fmt=0 elem=4 wall=0.17 ms
+pgpu: typed 16_16_SNORM elements=4096 fmt=37 elem=4 wall=0.16 ms
+pgpu: typed 16_16_SNORM_lift elements=4096 fmt=0 elem=4 wall=0.17 ms
+pgpu: typed 16_16_UINT elements=4096 fmt=36 elem=4 wall=0.11 ms
+pgpu: typed 16_16_UINT_lift elements=4096 fmt=0 elem=4 wall=0.13 ms
+pgpu: typed 16_16_UNORM elements=4096 fmt=35 elem=4 wall=0.11 ms
+pgpu: typed 16_16_UNORM_lift elements=4096 fmt=0 elem=4 wall=0.18 ms
+pgpu: typed 16_FLOAT elements=4096 fmt=54 elem=2 wall=0.11 ms
+pgpu: typed 16_FLOAT_lift elements=4096 fmt=0 elem=2 wall=0.12 ms
+pgpu: typed 16_SINT elements=4096 fmt=59 elem=2 wall=0.13 ms
+pgpu: typed 16_SINT_lift elements=4096 fmt=0 elem=2 wall=0.15 ms
+pgpu: typed 16_SNORM elements=4096 fmt=58 elem=2 wall=0.12 ms
+pgpu: typed 16_SNORM_lift elements=4096 fmt=0 elem=2 wall=0.16 ms
+pgpu: typed 16_UINT elements=4096 fmt=57 elem=2 wall=0.15 ms
+pgpu: typed 16_UINT_lift elements=4096 fmt=0 elem=2 wall=0.16 ms
+pgpu: typed 16_UNORM elements=4096 fmt=56 elem=2 wall=0.12 ms
+pgpu: typed 16_UNORM_lift elements=4096 fmt=0 elem=2 wall=0.14 ms
+pgpu: typed 2_10_10_10_UINT elements=1024 fmt=25 elem=4 wall=0.16 ms
+pgpu: typed 2_10_10_10_UINT_lift elements=1024 fmt=0 elem=4 wall=0.13 ms
+pgpu: typed 2_10_10_10_UNORM elements=1024 fmt=24 elem=4 wall=0.13 ms
+pgpu: typed 2_10_10_10_UNORM_lift elements=1024 fmt=0 elem=4 wall=0.17 ms
+pgpu: typed 32_32_32_32_FLOAT elements=256 fmt=2 elem=16 wall=0.15 ms
+pgpu: typed 32_32_32_32_FLOAT_lift elements=256 fmt=0 elem=16 wall=0.13 ms
+pgpu: typed 32_32_32_32_SINT elements=256 fmt=4 elem=16 wall=0.11 ms
+pgpu: typed 32_32_32_32_SINT_lift elements=256 fmt=0 elem=16 wall=0.12 ms
+pgpu: typed 32_32_32_32_UINT elements=256 fmt=3 elem=16 wall=0.15 ms
+pgpu: typed 32_32_32_32_UINT_lift elements=256 fmt=0 elem=16 wall=0.11 ms
+pgpu: typed 32_32_FLOAT elements=256 fmt=16 elem=8 wall=0.11 ms
+pgpu: typed 32_32_FLOAT_lift elements=256 fmt=0 elem=8 wall=0.12 ms
+pgpu: typed 32_32_SINT elements=256 fmt=18 elem=8 wall=0.13 ms
+pgpu: typed 32_32_SINT_lift elements=256 fmt=0 elem=8 wall=0.11 ms
+pgpu: typed 32_32_UINT elements=256 fmt=17 elem=8 wall=0.14 ms
+pgpu: typed 32_32_UINT_lift elements=256 fmt=0 elem=8 wall=0.12 ms
+pgpu: typed 32_FLOAT elements=256 fmt=41 elem=4 wall=0.17 ms
+pgpu: typed 32_FLOAT_lift elements=256 fmt=0 elem=4 wall=0.21 ms
+pgpu: typed 32_SINT elements=256 fmt=43 elem=4 wall=0.11 ms
+pgpu: typed 32_SINT_lift elements=256 fmt=0 elem=4 wall=0.11 ms
+pgpu: typed 32_UINT elements=256 fmt=42 elem=4 wall=0.11 ms
+pgpu: typed 32_UINT_lift elements=256 fmt=0 elem=4 wall=0.13 ms
+pgpu: typed 8_8_8_8_SINT elements=256 fmt=32 elem=4 wall=0.11 ms
+pgpu: typed 8_8_8_8_SINT_lift elements=256 fmt=0 elem=4 wall=0.15 ms
+pgpu: typed 8_8_8_8_SNORM elements=256 fmt=31 elem=4 wall=0.10 ms
+pgpu: typed 8_8_8_8_SNORM_lift elements=256 fmt=0 elem=4 wall=0.16 ms
+pgpu: typed 8_8_8_8_UINT elements=256 fmt=30 elem=4 wall=0.14 ms
+pgpu: typed 8_8_8_8_UINT_lift elements=256 fmt=0 elem=4 wall=0.15 ms
+pgpu: typed 8_8_8_8_UNORM elements=256 fmt=28 elem=4 wall=0.16 ms
+pgpu: typed 8_8_8_8_UNORM_lift elements=256 fmt=0 elem=4 wall=0.16 ms
+pgpu: typed 8_8_SINT elements=256 fmt=52 elem=2 wall=0.14 ms
+pgpu: typed 8_8_SINT_lift elements=256 fmt=0 elem=2 wall=0.14 ms
+pgpu: typed 8_8_SNORM elements=256 fmt=51 elem=2 wall=0.15 ms
+pgpu: typed 8_8_SNORM_lift elements=256 fmt=0 elem=2 wall=0.17 ms
+pgpu: typed 8_8_UINT elements=256 fmt=50 elem=2 wall=0.15 ms
+pgpu: typed 8_8_UINT_lift elements=256 fmt=0 elem=2 wall=0.18 ms
+pgpu: typed 8_8_UNORM elements=256 fmt=49 elem=2 wall=0.17 ms
+pgpu: typed 8_8_UNORM_lift elements=256 fmt=0 elem=2 wall=0.22 ms
+pgpu: typed 8_SINT elements=256 fmt=64 elem=1 wall=0.17 ms
+pgpu: typed 8_SINT_lift elements=256 fmt=0 elem=1 wall=0.13 ms
+pgpu: typed 8_SNORM elements=256 fmt=63 elem=1 wall=0.21 ms
+pgpu: typed 8_SNORM_lift elements=256 fmt=0 elem=1 wall=0.19 ms
+pgpu: typed 8_UINT elements=256 fmt=62 elem=1 wall=0.47 ms
+pgpu: typed 8_UINT_lift elements=256 fmt=0 elem=1 wall=0.17 ms
+pgpu: typed 8_UNORM elements=256 fmt=61 elem=1 wall=0.18 ms
+pgpu: typed 8_UNORM_lift elements=256 fmt=0 elem=1 wall=0.24 ms
+pgpu: done typed=76 failed=0
