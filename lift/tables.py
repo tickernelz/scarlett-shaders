@@ -161,11 +161,11 @@ IMAGE_DIM_2D = 1
 IMAGE_DIM_2D_ARRAY = 5
 IMAGE_STORE = "image_store"
 SCALAR_BRANCHES = {"s_cbranch_scc1": "scc != 1u", "s_cbranch_scc0": "scc != 0u", "s_branch": "1u == 0u",
-                   "s_cbranch_execnz": "1u == 0u", "s_cbranch_execz": "1u != 0u",
-                   "s_cbranch_vccnz": "vcc_lo == 0u", "s_cbranch_vccz": "vcc_lo != 0u"}
+                   "s_cbranch_execnz": "(exec_lo | exec_hi) == 0u", "s_cbranch_execz": "(exec_lo | exec_hi) != 0u",
+                   "s_cbranch_vccnz": "(vcc_lo | vcc_hi) == 0u", "s_cbranch_vccz": "(vcc_lo | vcc_hi) != 0u"}
 TAKEN = {"s_cbranch_scc1": "scc == 1u", "s_cbranch_scc0": "scc == 0u", "s_branch": "1u != 0u",
-         "s_cbranch_execnz": "1u != 0u", "s_cbranch_execz": "1u == 0u",
-         "s_cbranch_vccnz": "vcc_lo != 0u", "s_cbranch_vccz": "vcc_lo == 0u"}
+         "s_cbranch_execnz": "(exec_lo | exec_hi) != 0u", "s_cbranch_execz": "(exec_lo | exec_hi) == 0u",
+         "s_cbranch_vccnz": "(vcc_lo | vcc_hi) != 0u", "s_cbranch_vccz": "(vcc_lo | vcc_hi) == 0u"}
 
 TESTED = {
     "s_abs_i32", "s_absdiff_i32", "s_add_i32", "s_add_u32", "s_addc_u32", "s_and_b32", "s_andn2_b32", "s_ashr_i32",

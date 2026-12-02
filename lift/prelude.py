@@ -94,6 +94,31 @@ uint img_gather2(uint base, uint w, uint h, float s, float t, uint c, uint k) {
     return img_word(base, w, h, img_clamp(xi, w), img_clamp(yi, h), c);
 }
 """
+PRELUDE_IMAGE_ARRAY = """uint img_word3(uint base, uint w, uint h, uint z, uint x, uint y, uint c) { return _ld(base + ((((z * h + y) * w + x) << 4) + (c << 2))); }
+uint img_load3(uint base, uint w, uint h, uint z, float s, float t, uint c) { return img_word3(base, w, h, z, img_clamp(img_int(s), w), img_clamp(img_int(t), h), c); }
+uint img_sample3(uint base, uint w, uint h, uint z, float s, float t, uint c) {
+    float u = s * (float)w - 0.5;
+    float v = t * (float)h - 0.5;
+    float fu = img_floor(u);
+    float fv = img_floor(v);
+    uint x0 = img_clamp(img_int(fu), w);
+    uint y0 = img_clamp(img_int(fv), h);
+    uint x1 = img_clamp(img_int(fu + 1.0), w);
+    uint y1 = img_clamp(img_int(fv + 1.0), h);
+    float t00 = asfloat(img_word3(base, w, h, z, x0, y0, c));
+    float t10 = asfloat(img_word3(base, w, h, z, x1, y0, c));
+    float t01 = asfloat(img_word3(base, w, h, z, x0, y1, c));
+    float t11 = asfloat(img_word3(base, w, h, z, x1, y1, c));
+    return asuint(img_lerp(img_lerp(t00, t10, u - fu), img_lerp(t01, t11, u - fu), v - fv));
+}
+uint img_gather3(uint base, uint w, uint h, uint z, float s, float t, uint c, uint k) {
+    float u = s * (float)w - 0.5;
+    float v = t * (float)h - 0.5;
+    int xi = img_int(img_floor(u)) + (int)(k & 1u);
+    int yi = img_int(img_floor(v)) + (int)(k >> 1);
+    return img_word3(base, w, h, z, img_clamp(xi, w), img_clamp(yi, h), c);
+}
+"""
 PRELUDE_TYPED = """uint _ldb(uint a) { return (_ld(a & 0xFFFFFFFCu) >> ((a & 3u) * 8u)) & 0xFFu; }
 uint mtb_sx(uint x, uint n) { return n >= 32u ? x : asuint(asint(x << (32u - n)) >> (32u - n)); }
 uint mtb_norm(uint x, uint d, uint k, uint r) {
@@ -111,7 +136,8 @@ uint mtb_snorm(uint s, uint d, uint k, uint r) { return mtb_norm(min(asuint(abs(
 uint mtb_uscale(uint x) { return asuint((float)x); }
 uint mtb_sscale(uint s) { return asuint((float)asint(s)); }
 """
-PRELUDE = "\n".join([PRELUDE_HEAD, PRELUDE_MATH, PRELUDE_IMAGE, PRELUDE_LERP, PRELUDE_IMAGE_MEM, PRELUDE_TYPED])
+PRELUDE = "\n".join([PRELUDE_HEAD, PRELUDE_MATH, PRELUDE_IMAGE, PRELUDE_LERP, PRELUDE_IMAGE_MEM,
+                      PRELUDE_IMAGE_ARRAY, PRELUDE_TYPED])
 
 PRELUDE_GPU_IMAGE = """
 uint _pick(uint4 v, uint c) { return c == 0u ? v.x : (c == 1u ? v.y : (c == 2u ? v.z : v.w)); }
@@ -138,30 +164,6 @@ void _bar() { GroupMemoryBarrierWithGroupSync(); }
 """
 PRELUDE_CS_ADDR = """uint img_addr2(uint base, uint w, uint h, uint x, uint y, uint c) { return base + (((y * w + x) << 4) + (c << 2)); }
 uint img_addr3(uint base, uint w, uint h, uint z, uint x, uint y, uint c) { return base + ((((z * h + y) * w + x) << 4) + (c << 2)); }
-uint img_word3(uint base, uint w, uint h, uint z, uint x, uint y, uint c) { return _ld(img_addr3(base, w, h, z, x, y, c)); }
-uint img_load3(uint base, uint w, uint h, uint z, float s, float t, uint c) { return img_word3(base, w, h, z, img_clamp(img_int(s), w), img_clamp(img_int(t), h), c); }
-uint img_sample3(uint base, uint w, uint h, uint z, float s, float t, uint c) {
-    float u = s * (float)w - 0.5;
-    float v = t * (float)h - 0.5;
-    float fu = img_floor(u);
-    float fv = img_floor(v);
-    uint x0 = img_clamp(img_int(fu), w);
-    uint y0 = img_clamp(img_int(fv), h);
-    uint x1 = img_clamp(img_int(fu + 1.0), w);
-    uint y1 = img_clamp(img_int(fv + 1.0), h);
-    float t00 = asfloat(img_word3(base, w, h, z, x0, y0, c));
-    float t10 = asfloat(img_word3(base, w, h, z, x1, y0, c));
-    float t01 = asfloat(img_word3(base, w, h, z, x0, y1, c));
-    float t11 = asfloat(img_word3(base, w, h, z, x1, y1, c));
-    return asuint(img_lerp(img_lerp(t00, t10, u - fu), img_lerp(t01, t11, u - fu), v - fv));
-}
-uint img_gather3(uint base, uint w, uint h, uint z, float s, float t, uint c, uint k) {
-    float u = s * (float)w - 0.5;
-    float v = t * (float)h - 0.5;
-    int xi = img_int(img_floor(u)) + (int)(k & 1u);
-    int yi = img_int(img_floor(v)) + (int)(k >> 1);
-    return img_word3(base, w, h, z, img_clamp(xi, w), img_clamp(yi, h), c);
-}
 """
 PRELUDE_CS = "\n".join([PRELUDE_CS_OUT, PRELUDE_CS_SHARED, PRELUDE_CS_ADDR])
 

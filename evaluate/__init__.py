@@ -14,7 +14,7 @@ from .harness import (EDGE, INTERP_SEED, Lds, Mem, PRELUDE_EVAL, STEP_CAP, cond_
                       parse_block,
                       perm_b32, perm_byte, prelude_functions, ps_system_values, render_env, run_hlsl_cs, sdwa_dst,
                       sdwa_src, spec_args, tid_of, vs_fetch_writes)
-from .isa import Isa
+from .isa import Isa, branch_divergence
 from .ops import (FTZ_KEY, FLUSH, Interp, bfe, bfe_i, bfi, bits, dot2c, dot4c, f16_round, f16_to_f32, f2i, f2u, f32,
                   f32bits, firstbithigh, firstbitlow, flush_denormal_bits, flushed, fma_float, from_frac, ftz_of,
                   funnelshift_r, hlsl_max,
@@ -24,7 +24,7 @@ from .ops import (FTZ_KEY, FLUSH, Interp, bfe, bfe_i, bfi, bits, dot2c, dot4c, f
 
 __all__ = ["EDGE", "FLUSH", "FTZ_KEY", "INTERP_SEED", "Interp", "Isa", "Lds", "Mem", "PRELUDE_EVAL", "STEP_CAP",
            "amdgcn", "flush_denormal_bits", "flushed", "ftz_of", "set_flush", "perm_b32", "perm_byte", "sdwa_dst", "sdwa_src",
-           "bfe", "bfe_i", "bfi", "bits", "cond_value", "cs_env", "cs_regs", "cs_workgroup", "dot2c",
+           "bfe", "bfe_i", "bfi", "bits", "branch_divergence", "cond_value", "cs_env", "cs_regs", "cs_workgroup", "dot2c",
            "dot4c", "entry_lines", "eval_statement", "exec_nodes", "f16_round", "f16_rtz",
            "f16_rtz_pack", "f16_to_f32", "f2i", "f2u", "f32", "f32bits", "f32r", "firstbithigh",
            "firstbitlow", "fma_float", "from_frac", "funnelshift_r", "hlsl_max", "hlsl_min",

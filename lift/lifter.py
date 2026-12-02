@@ -144,6 +144,7 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
         if raw == 106:
             return "vcc_lo"
         if raw == 107:
+            self.need("vcc_hi")
             return "vcc_hi"
         if raw == 124:
             return "m0"
@@ -174,8 +175,14 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
             return "0x%08Xu" % struct.unpack("<I", struct.pack("<f", op.value))[0]
         if op.kind == "vcc_lo":
             return "vcc_lo"
+        if op.kind == "vcc_hi":
+            self.need("vcc_hi")
+            return "vcc_hi"
         if op.kind == "exec_lo":
             return "exec_lo"
+        if op.kind == "exec_hi":
+            self.need("exec_hi")
+            return "exec_hi"
         raise Unsupported("operand-" + op.kind, self.offset, op.kind)
 
     def emit(self, dst, spec, values, mods=None):
@@ -480,6 +487,11 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
         return self.s(raw), self.s(raw + 1)
 
     def pair_dst(self, dst):
+        if dst == 106:
+            self.need("vcc_hi")
+            return "vcc_lo", "vcc_hi"
+        if dst == 107:
+            raise Unsupported("sop_dst_vcc_hi_pair", self.offset)
         if dst == 124:
             raise Unsupported("sop_dst_m0", self.offset)
         if dst == 106:
@@ -493,6 +505,11 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
         return "s%d" % dst, "s%d" % (dst + 1)
 
     def s_dst(self, dst):
+        if dst == 106:
+            return "vcc_lo"
+        if dst == 107:
+            self.need("vcc_hi")
+            return "vcc_hi"
         if dst == 126:
             return "exec_lo"
         if dst == 127:
@@ -628,7 +645,14 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
         self.body.append("%s = c%da;" % (dlo, self.temps))
         self.body.append("%s = c%db;" % (dhi, self.temps))
 
+    def branch_registers(self, name):
+        if name in ("s_cbranch_vccz", "s_cbranch_vccnz"):
+            self.need("vcc_hi")
+        elif name in ("s_cbranch_execz", "s_cbranch_execnz"):
+            self.need("exec_hi")
+
     def branch_block(self, ins):
+        self.branch_registers(ins.name)
         target = ins.offset + 4 + ins.fields["simm16_signed"] * 4
         if ins.name == "s_branch":
             self.body.append("pc = %du;" % target if target != self.limit else "pc = 0xFFFFFFFFu;")
@@ -690,6 +714,7 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
             for _ in range(self.branch_close.get(ins.offset, 0)):
                 self.body.append("}")
             if self.branch_open.get(ins.offset):
+                self.branch_registers(ins.name)
                 self.body.append("if (%s) {" % self.branch_open[ins.offset])
                 return
         if f.get("modifier"):
@@ -767,7 +792,9 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
                 self.body.append("    }")
                 return
             cond = self.subst(self.template(CMP, name)[0], {"a": self.operand(f["src0"]), "b": self.operand(f["src1"])})
+            self.need("vcc_hi")
             self.body.append("    vcc_lo = (%s) ? 0xFFFFFFFFu : 0u;" % cond)
+            self.body.append("    vcc_hi = %s;" % ("0u" if self.wave <= 32 else "(%s) ? 0xFFFFFFFFu : 0u" % cond))
             return
         if ins.format == "sop2":
             if "b64" in name:

@@ -85,6 +85,9 @@ def make_env(ftz=None):
         "img_load2": lambda b, w, h, s, t, c: img_load2(b, u32(w), u32(h), s, t, u32(c)),
         "img_sample2": lambda b, w, h, s, t, c: img_sample2(b, u32(w), u32(h), s, t, u32(c)),
         "img_gather2": lambda b, w, h, s, t, c, k: img_gather2(b, u32(w), u32(h), s, t, u32(c), u32(k)),
+        "img_load3": lambda b, w, h, z, s, t, c: img_load3s(b, u32(w), u32(h), u32(z), s, t, u32(c)),
+        "img_sample3": lambda b, w, h, z, s, t, c: img_sample3s(b, u32(w), u32(h), u32(z), s, t, u32(c)),
+        "img_gather3": lambda b, w, h, z, s, t, c, k: img_gather3s(b, u32(w), u32(h), u32(z), s, t, u32(c), u32(k)),
         "mad": lambda a, b, c: fma_float(a, b, c, ftz),
         "fma": lambda a, b, c: fma_float(a, b, c, ftz),
         "dot": lambda a, b: f32bits(sum(f32(x) * f32(y) for x, y in zip(a, b))) if isinstance(a[0], int) is False else u32(sum(int(x) * int(y) for x, y in zip(a, b))),
@@ -443,7 +446,7 @@ def lane_regs(lane, key=None):
     for k in range(1, 8):
         vgpr[k] = EDGE[(lane + k) % len(EDGE)]
     sgpr = {k: mix32((key * 0xC2B2AE35 + k * 0x27D4EB2F) & 0xFFFFFFFF) for k in range(0, 106)}
-    return vid, vgpr, sgpr, mix32(lane * 0x165667B1) & 1
+    return vid, vgpr, sgpr, 0
 
 
 PS_INPUT_WIDTHS = (2, 2, 2, 3, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1)
