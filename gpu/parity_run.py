@@ -25,6 +25,9 @@ PROFILE = {"VS": "vs_6_0", "PS": "ps_6_0", "CS": "cs_6_0", "GS": "gs_6_0", "MS":
 
 
 S_PROLOGUE = re.compile(r"^\s*uint (s\d+) = _rc\(")
+PS_PIXEL_POSITION = (0x3F000000, 0x3F000000, 0x00000000)
+PS_FRONT_FACING = False
+PS_SYSTEM_PARAMS = ("svpos", "isfront")
 
 
 def init_lines(text, vid):
@@ -34,6 +37,14 @@ def init_lines(text, vid):
         m = re.match(r"\s*uint (v\d+) = (\d+)u;\s*$", line)
         if m:
             v[int(m.group(1)[1:])] = int(m.group(2))
+            continue
+        m = re.match(r"\s*uint v(\d+) = asuint\(svpos\.([xyz])\);\s*$", line)
+        if m:
+            v[int(m.group(1))] = PS_PIXEL_POSITION["xyz".index(m.group(2))]
+            continue
+        m = re.match(r"\s*uint v(\d+) = \(isfront \? 1u : 0u\);\s*$", line)
+        if m:
+            v[int(m.group(1))] = 1 if PS_FRONT_FACING else 0
             continue
         if not S_PROLOGUE.match(line):
             continue
@@ -83,6 +94,8 @@ def ps_capture_vs(text):
     for param in [p.strip() for p in m.group(1).split(",") if p.strip()]:
         name, sem = [x.strip() for x in param.split(":")]
         name = name.split()[-1]
+        if name in PS_SYSTEM_PARAMS:
+            continue
         attr = int(name[2:])
         words = [evaluate.interp_value(0, attr, c) for c in range(4)]
         fields.append("float4 %s : %s" % (name, sem))
@@ -128,9 +141,11 @@ def prepare(args):
         row = {"index": i, "name": rec[1].decode(), "stage": stage,
                "sha256": hashlib.sha256(dxbc).hexdigest()[:16]}
         try:
-            sig = lift.stage_signature(dxbc)
+            sig = lift.record_signature(dxbc, stage, stages[0]["fssm"])
             lifter, ins = lift.lift_function(stages[0]["code"], stage.lower(), sig)
             text = lifter.render()
+            if stage == "VS" and (lifter.vs_attrs or lifter.vs_instance):
+                raise lift.Unsupported("parity_vertex_inputs", 0)
         except lift.Unsupported as e:
             row.update({"status": "unsupported", "detail": "%s@%d" % (e.op, e.offset)})
             rows.append(row)
@@ -253,7 +268,8 @@ def compare(args):
         i = row["index"]
         dxbc = rpf9_shaders.inflate_record(mm, records[i][3], records[i][4], records[i][5])
         stage, stages = stage_of(dxbc)
-        lifter, ins = lift.lift_function(stages[0]["code"], stage.lower(), lift.stage_signature(dxbc))
+        lifter, ins = lift.lift_function(stages[0]["code"], stage.lower(),
+                                         lift.record_signature(dxbc, stage, stages[0]["fssm"]))
         text = lifter.render()
         outs = lifter.targets()
         targets = [t for t, sem in outs]
