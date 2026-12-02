@@ -1,7 +1,9 @@
 import json
 import os
+import shutil
 import struct
 import sys
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -12,6 +14,12 @@ import parity_run
 
 
 class TypedCompareExitTest(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix="typed-exit-")
+
+    def tearDown(self):
+        shutil.rmtree(self.root, ignore_errors=True)
+
     def build(self, root, tamper):
         widths = [8, 8, 8, 8]
         count = 4
@@ -46,16 +54,12 @@ class TypedCompareExitTest(unittest.TestCase):
         return parity_run.typed_compare(argparse.Namespace(dir=root))
 
     def test_a_matching_device_output_exits_zero(self):
-        root = os.path.join(os.environ["WARDMOTE_RUN_SCRATCH_DIR"], "typed-ok")
-        os.makedirs(root, exist_ok=True)
-        self.build(root, False)
-        self.assertEqual(self.compare(root), 0)
+        self.build(self.root, False)
+        self.assertEqual(self.compare(self.root), 0)
 
     def test_a_mismatching_device_output_exits_non_zero(self):
-        root = os.path.join(os.environ["WARDMOTE_RUN_SCRATCH_DIR"], "typed-bad")
-        os.makedirs(root, exist_ok=True)
-        self.build(root, True)
-        self.assertEqual(self.compare(root), 1)
+        self.build(self.root, True)
+        self.assertEqual(self.compare(self.root), 1)
 
 
 if __name__ == "__main__":
