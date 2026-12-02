@@ -5,6 +5,7 @@ EXP_TARGETS = {12: "pos0", 13: "pos1", 14: "pos2", 15: "pos3", 8: "mrtz", 9: "nu
                3: "mrt3", 4: "mrt4", 5: "mrt5", 6: "mrt6", 7: "mrt7"}
 for _i in range(32):
     EXP_TARGETS[32 + _i] = "param%d" % _i
+EXP_TARGETS[20] = "prim"
 
 
 class Unsupported(Exception):
@@ -44,7 +45,7 @@ ALU1 = {
     "v_cvt_f32_ubyte1": ("(float)((a >> 8) & 0xFFu)", F),
     "v_cvt_f32_ubyte2": ("(float)((a >> 16) & 0xFFu)", F),
     "v_cvt_f32_ubyte3": ("(float)((a >> 24) & 0xFFu)", F),
-    "v_rcp_f32": ("rcp(f(a))", F), "v_rsq_f32": ("rsqrt(f(a))", F),
+    "v_rcp_f32": ("rcp(f(a))", F), "v_rcp_iflag_f32": ("rcp_iflag(f(a))", F), "v_rsq_f32": ("rsqrt(f(a))", F),
     "v_sqrt_f32": ("sqrt(f(a))", F), "v_rsq_clamp_f32": ("saturate(rsqrt(f(a)))", F),
     "v_rcp_clamp_f32": ("saturate(rcp(f(a)))", F),
     "v_floor_f32": ("floor(f(a))", F), "v_ceil_f32": ("ceil(f(a))", F),
@@ -73,7 +74,7 @@ ALU3 = {
     "v_lshrrev_b32": ("b >> (a & 31u)", U), "v_ashrrev_i32": ("asuint(asint(b) >> (a & 31u))", U),
     "v_lshlrev_b32": ("b << (a & 31u)", U), "v_and_b32": ("a & b", U), "v_or_b32": ("a | b", U),
     "v_xor_b32": ("a ^ b", U), "v_xnor_b32": ("~(a ^ b)", U), "v_fmac_f32": ("mad(f(a), f(b), f(d))", F),
-    "v_xad_u32": ("a + (b << (c & 31u))", U), "v_lshl_add_u32": ("(a << (b & 31u)) + c", U),
+    "v_xad_u32": ("a + (b << (c & 31u))", U), "v_perm_b32": ("perm_b32(a, b, c)", U), "v_lshl_add_u32": ("(a << (b & 31u)) + c", U),
     "v_add_lshl_u32": ("a + (b << (c & 31u))", U), "v_and_or_b32": ("(a & b) | c", U),
     "v_or3_b32": ("a | b | c", U), "v_xor3_b32": ("a ^ b ^ c", U), "v_div_fmas_f32": ("fma(f(a), f(b), f(c))", F),
     "v_div_fixup_f32": ("Unsupported", U),
@@ -111,7 +112,7 @@ SOP2 = {
 }
 SOP1 = {"s_mov_b32": ("a", U), "s_mov_b64": ("a", U), "s_not_b32": ("~a", U), "s_brev_b32": ("reversebits(a)", U),
         "s_ff1_i32_b32": ("firstbitlow(a)", U), "s_flbit_i32_b32": ("firstbithigh(a)", U),
-        "s_abs_i32": ("abs(asint(a))", U), "s_sext_i32_i8": ("asuint((int)(int)(a << 24) >> 24)", U),
+        "s_bitset1_b32": ("d | (1u << (a & 31u))", U), "s_abs_i32": ("abs(asint(a))", U), "s_sext_i32_i8": ("asuint((int)(int)(a << 24) >> 24)", U),
         "s_sext_i32_i16": ("asuint((int)(short)(a & 0xFFFFu))", U)}
 SOPC = {
     "s_cmp_eq_i32": ("asint(a) == asint(b)", U), "s_cmp_lg_i32": ("asint(a) != asint(b)", U),
@@ -160,9 +161,11 @@ IMAGE_DIM_2D = 1
 IMAGE_DIM_2D_ARRAY = 5
 IMAGE_STORE = "image_store"
 SCALAR_BRANCHES = {"s_cbranch_scc1": "scc != 1u", "s_cbranch_scc0": "scc != 0u", "s_branch": "1u == 0u",
-                   "s_cbranch_execnz": "1u == 0u", "s_cbranch_execz": "1u != 0u"}
+                   "s_cbranch_execnz": "1u == 0u", "s_cbranch_execz": "1u != 0u",
+                   "s_cbranch_vccnz": "vcc_lo == 0u", "s_cbranch_vccz": "vcc_lo != 0u"}
 TAKEN = {"s_cbranch_scc1": "scc == 1u", "s_cbranch_scc0": "scc == 0u", "s_branch": "1u != 0u",
-         "s_cbranch_execnz": "1u != 0u", "s_cbranch_execz": "1u == 0u"}
+         "s_cbranch_execnz": "1u != 0u", "s_cbranch_execz": "1u == 0u",
+         "s_cbranch_vccnz": "vcc_lo != 0u", "s_cbranch_vccz": "vcc_lo == 0u"}
 
 TESTED = {
     "s_abs_i32", "s_absdiff_i32", "s_add_i32", "s_add_u32", "s_addc_u32", "s_and_b32", "s_andn2_b32", "s_ashr_i32",

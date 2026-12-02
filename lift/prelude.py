@@ -8,6 +8,10 @@ uint _ld(uint a) { return g_mem.Load(a); }
 """
 PRELUDE_MATH = """uint _mix(uint x) { x = (x ^ (x >> 16)) * 0x7FEB352Du; x = (x ^ (x >> 15)) * 0x846CA68Bu; return x ^ (x >> 16); }
 uint _rc(uint v, uint k) { return _mix(v * 0xC2B2AE35u + k * 0x27D4EB2Fu); }
+float rcp_iflag(float a) { return 1.0 / asfloat(((asuint(a) & 0x7F800000u) == 0u) ? (asuint(a) & 0x80000000u) : asuint(a)); }
+uint perm_fill(uint byte, uint n) { return ((n & 8u) != 0u) ? (((byte & 0x80u) != 0u) ? 0xFFu : 0u) : byte; }
+uint perm_byte(uint a, uint b, uint n) { return perm_fill(((n & 7u) < 4u ? a : b) >> (((n & 3u) * 8u)), n) & 0xFFu; }
+uint perm_b32(uint a, uint b, uint sel) { return perm_byte(a, b, sel) | (perm_byte(a, b, sel >> 4) << 8u) | (perm_byte(a, b, sel >> 8) << 16u) | (perm_byte(a, b, sel >> 12) << 24u); }
 uint mbcnt_lo(uint mask, uint base, uint lane) { uint m = (lane >= 32u) ? 0xFFFFFFFFu : ((1u << (lane & 31u)) - 1u); return base + countbits(mask & m); }
 uint mbcnt_hi(uint mask, uint base, uint lane) { uint m = (lane < 32u) ? 0u : ((1u << (lane & 31u)) - 1u); return base + countbits(mask & m); }
 uint sdwa_src(uint v, uint sel) { return (sel == 6u) ? v : ((sel >= 4u) ? ((v >> ((sel - 4u) * 16u)) & 0xFFFFu) : ((v >> (sel * 8u)) & 0xFFu)); }
