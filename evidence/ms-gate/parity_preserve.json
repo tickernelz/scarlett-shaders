@@ -46,6 +46,8 @@
    "vertices": 63,
    "words": 48,
    "written": 756,
+   "nan_both": 11,
+   "decidable": 37,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -65,6 +67,8 @@
    "vertices": 63,
    "words": 48,
    "written": 756,
+   "nan_both": 11,
+   "decidable": 37,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -90,6 +94,8 @@
    "vertices": 63,
    "words": 48,
    "written": 756,
+   "nan_both": 13,
+   "decidable": 35,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -109,6 +115,8 @@
    "vertices": 63,
    "words": 48,
    "written": 756,
+   "nan_both": 13,
+   "decidable": 35,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -182,6 +190,8 @@
    "vertices": 63,
    "words": 24,
    "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -200,6 +210,8 @@
    "vertices": 63,
    "words": 24,
    "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -248,6 +260,8 @@
    "vertices": 63,
    "words": 24,
    "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -266,6 +280,8 @@
    "vertices": 63,
    "words": 24,
    "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -296,6 +312,8 @@
    "vertices": 63,
    "words": 106,
    "written": 1512,
+   "nan_both": 73,
+   "decidable": 33,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -318,6 +336,8 @@
    "vertices": 63,
    "words": 106,
    "written": 1512,
+   "nan_both": 73,
+   "decidable": 33,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -352,6 +372,8 @@
    "vertices": 63,
    "words": 71,
    "written": 1008,
+   "nan_both": 28,
+   "decidable": 43,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -372,6 +394,8 @@
    "vertices": 63,
    "words": 71,
    "written": 1008,
+   "nan_both": 28,
+   "decidable": 43,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -398,6 +422,8 @@
    "vertices": 63,
    "words": 24,
    "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -416,6 +442,8 @@
    "vertices": 63,
    "words": 24,
    "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -488,6 +516,8 @@
    "vertices": 63,
    "words": 24,
    "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -506,6 +536,8 @@
    "vertices": 63,
    "words": 24,
    "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -560,6 +592,8 @@
    "vertices": 63,
    "words": 60,
    "written": 1008,
+   "nan_both": 24,
+   "decidable": 36,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -580,6 +614,8 @@
    "vertices": 63,
    "words": 60,
    "written": 1008,
+   "nan_both": 24,
+   "decidable": 36,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -600,6 +636,8 @@
    "vertices": 63,
    "words": 71,
    "written": 1008,
+   "nan_both": 28,
+   "decidable": 43,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -620,6 +658,8 @@
    "vertices": 63,
    "words": 71,
    "written": 1008,
+   "nan_both": 28,
+   "decidable": 43,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -646,6 +686,8 @@
    "vertices": 63,
    "words": 54,
    "written": 1008,
+   "nan_both": 37,
+   "decidable": 17,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -666,6 +708,8 @@
    "vertices": 63,
    "words": 54,
    "written": 1008,
+   "nan_both": 37,
+   "decidable": 17,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -692,6 +736,8 @@
    "vertices": 63,
    "words": 71,
    "written": 1008,
+   "nan_both": 28,
+   "decidable": 43,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -712,6 +758,8 @@
    "vertices": 63,
    "words": 71,
    "written": 1008,
+   "nan_both": 28,
+   "decidable": 43,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -744,6 +792,8 @@
    "vertices": 63,
    "words": 24,
    "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -762,6 +812,8 @@
    "vertices": 63,
    "words": 24,
    "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -810,6 +862,8 @@
    "vertices": 63,
    "words": 24,
    "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -828,6 +882,8 @@
    "vertices": 63,
    "words": 24,
    "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -858,6 +914,8 @@
    "vertices": 63,
    "words": 92,
    "written": 1260,
+   "nan_both": 73,
+   "decidable": 19,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -879,6 +937,8 @@
    "vertices": 63,
    "words": 92,
    "written": 1260,
+   "nan_both": 73,
+   "decidable": 19,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -912,6 +972,8 @@
    "vertices": 63,
    "words": 57,
    "written": 756,
+   "nan_both": 28,
+   "decidable": 29,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -931,6 +993,8 @@
    "vertices": 63,
    "words": 57,
    "written": 756,
+   "nan_both": 28,
+   "decidable": 29,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -962,6 +1026,8 @@
    "vertices": 63,
    "words": 24,
    "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -980,6 +1046,8 @@
    "vertices": 63,
    "words": 24,
    "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -998,6 +1066,8 @@
    "vertices": 63,
    "words": 71,
    "written": 1008,
+   "nan_both": 28,
+   "decidable": 43,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -1018,6 +1088,8 @@
    "vertices": 63,
    "words": 71,
    "written": 1008,
+   "nan_both": 28,
+   "decidable": 43,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -1044,6 +1116,8 @@
    "vertices": 63,
    "words": 54,
    "written": 1008,
+   "nan_both": 37,
+   "decidable": 17,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -1064,6 +1138,8 @@
    "vertices": 63,
    "words": 54,
    "written": 1008,
+   "nan_both": 37,
+   "decidable": 17,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -1156,6 +1232,8 @@
    "vertices": 63,
    "words": 24,
    "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -1174,6 +1252,8 @@
    "vertices": 63,
    "words": 24,
    "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -1222,6 +1302,8 @@
    "vertices": 63,
    "words": 24,
    "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
    "mismatch": 0,
    "first": "",
    "targets": [
@@ -1240,6 +1322,8 @@
    "vertices": 63,
    "words": 24,
    "written": 504,
+   "nan_both": 24,
+   "decidable": 0,
    "mismatch": 0,
    "first": "",
    "targets": [

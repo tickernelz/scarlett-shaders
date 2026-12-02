@@ -235,12 +235,25 @@ def same_word(a, b, ulps=0):
     b &= 0xFFFFFFFF
     if a == b or (is_nan_bits(a) and is_nan_bits(b)):
         return True
-    return ulps > 0 and vectors.ulp_distance(a, b) <= ulps
+    return ulps > 0 and ulp_distance(a, b) <= ulps
+
+
+def ulp_distance(a, b):
+    a &= 0xFFFFFFFF
+    b &= 0xFFFFFFFF
+    if a == b or (is_nan_bits(a) and is_nan_bits(b)):
+        return 0
+    if is_nan_bits(a) or is_nan_bits(b):
+        return 0xFFFFFFFF
+    def key(x):
+        return (~x & 0xFFFFFFFF) if x & 0x80000000 else (x | 0x80000000)
+    d = key(a) - key(b)
+    return d if d >= 0 else -d
 
 
 def nudge_word(word, steps):
     w = word & 0xFFFFFFFF
-    if is_nan_bits(w):
+    if (w & 0x7F800000) == 0x7F800000:
         return w
     return (w & 0x80000000) | (((w & 0x7FFFFFFF) + steps) & 0x7FFFFFFF)
 
@@ -304,6 +317,7 @@ def compare(args):
                 continue
             words = struct.unpack("<%dI" % (os.path.getsize(so_path) // 4), open(so_path, "rb").read())
             checked = 0
+            nan_both = 0
             bad = 0
             tolerated = 0
             widest = 0
@@ -320,10 +334,12 @@ def compare(args):
                         if want[k] is None:
                             continue
                         got = words[base + n * 4 + k]
+                        if is_nan_bits(got) and is_nan_bits(want[k]):
+                            nan_both += 1
                         if args.nudge:
                             got = nudge_word(got, args.nudge)
                         budget = args.force_budget or (tgt_tol[k] if tgt_tol else 0)
-                        delta = 0 if same_word(got, want[k], 0) else 0xFFFFFFFF
+                        delta = ulp_distance(got, want[k])
                         checked += 1
                         if budget:
                             tolerated += 1
@@ -336,6 +352,7 @@ def compare(args):
                                     vid, tgt, "xyzw"[k], got, want[k] & 0xFFFFFFFF, delta, budget)
             results.append({"index": i, "name": row["name"], "variant": tag, "status": "ok",
                             "vertices": per_vertex, "words": checked, "written": per_vertex * len(targets) * 4,
+                            "nan_both": nan_both, "decidable": checked - nan_both,
                             "mismatch": bad, "first": first,
                             "targets": targets, "dxil_sha256": info["sha256"],
                             "tolerated_words": tolerated, "widest_ulp": widest})
@@ -350,10 +367,14 @@ def compare(args):
         passed = [r for r in sel if r["mismatch"] == 0]
         words = sum(r["words"] for r in sel)
         written = sum(r.get("written", 0) for r in sel)
+        nan = sum(r.get("nan_both", 0) for r in sel)
+        decidable = words - nan
         mism = sum(r["mismatch"] for r in sel)
         print(json.dumps({"variant": tag, "denorm": args.denorm, "records": len(sel), "pass": len(passed),
-                          "words": words, "written": written,
-                          "coverage": round(words / written, 4) if written else None, "mismatch": mism,
+                          "words": words, "written": written, "nan_both": nan, "decidable": decidable,
+                          "coverage": round(words / written, 4) if written else None,
+                          "coverage_decidable": round(decidable / written, 4) if written else None,
+                          "mismatch": mism,
                           "tolerated_words": sum(r["tolerated_words"] for r in sel),
                           "widest_ulp": max([r["widest_ulp"] for r in sel] or [0]),
                           "failing": [r["name"] for r in sel if r["mismatch"]][:8]}, indent=1))
@@ -732,7 +753,7 @@ def probe_math_compare(args):
             op, ref, expr = MATH_OPS[vid & 7]
             model = vectors.REF[ref](inb)
             got = w[base + 1]
-            delta = vectors.ulp_distance(got, model)
+            delta = ulp_distance(got, model)
             row = {"vid": vid, "op": op, "in": "0x%08x" % inb, "device": "0x%08x" % got,
                    "model": "0x%08x" % model, "ulp": delta, "exact": same_word(got, model)}
             rows.append(row)

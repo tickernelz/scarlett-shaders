@@ -1,5 +1,17 @@
-command: python3 gpu/parity_run.py compare <rpf> --dir <d> --denorm flush --nudge 1
-file: parity_vid_offset0_mem_offset0_nudge1_budget0_denorm_flush.json
-denorm=flush denorm_recorded=flush
-plain records=21 pass=9 mismatch=395 first=vid=8 pos0.x gpu=ff800001 isa=ff800000 ulp=4294967295 budget=0
-Gis records=21 pass=9 mismatch=395 first=vid=8 pos0.x gpu=ff800001 isa=ff800000 ulp=4294967295 budget=0
+commands (from the repository root, <d> = a readback directory, <rpf> = shaders.rpf)
+  python3 gpu/parity_run.py compare <rpf> --dir <d> --denorm flush --nudge 1
+  python3 gpu/parity_run.py compare <rpf> --dir <d> --denorm flush --nudge 1 --force-budget 1
+  python3 gpu/parity_run.py compare <rpf> --dir <d> --denorm flush --nudge 2 --force-budget 1
+
+nudge 1, no budget (parity_vid_offset0_mem_offset0_nudge1_budget0_denorm_flush.json):
+  plain: records=21 pass=9 words=1019 nan_both=624 decidable=395 mismatch=361 widest_ulp=0 first=vid=8 param0.x gpu=00000001 isa=00000000 ulp=1 budget=0
+  Gis: records=21 pass=9 words=1019 nan_both=624 decidable=395 mismatch=361 widest_ulp=0 first=vid=8 param0.x gpu=00000001 isa=00000000 ulp=1 budget=0
+  34 of the 361 are not finite: +-inf and NaN words are kept unchanged, so no shift is claimed for them.
+
+nudge 1 with budget 1:
+  plain: records=21 pass=21 words=1019 nan_both=624 decidable=395 mismatch=0 widest_ulp=1 first=
+  Gis: records=21 pass=21 words=1019 nan_both=624 decidable=395 mismatch=0 widest_ulp=1 first=
+
+nudge 2 with budget 1:
+  plain: records=21 pass=9 words=1019 nan_both=624 decidable=395 mismatch=361 widest_ulp=2 first=vid=8 param0.x gpu=00000002 isa=00000000 ulp=2 budget=1
+  Gis: records=21 pass=9 words=1019 nan_both=624 decidable=395 mismatch=361 widest_ulp=2 first=vid=8 param0.x gpu=00000002 isa=00000000 ulp=2 budget=1

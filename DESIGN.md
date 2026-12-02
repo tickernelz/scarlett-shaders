@@ -854,15 +854,21 @@ inputs give 0.
 - `measure.py --count 100 --lanes 16 --stage MS`: compiles 21, equivalent 21/21 (main: 0 compiles).
 - `gpu/parity_run.py prepare ... --stage MS --denorm flush`: 21 lifted, 42 jobs; the device runs
   all 42 with no unwritten word.
-- `compare --denorm flush`: plain 21/21 and Gis 21/21, 0 of 1,019 words mismatched. The
-  comparator checks 1,019 of the 16,632 words the device wrote (6.1%) because a lane outside the
-  record's EXEC mask leaves no expected value; each row and the summary now report the ratio.
+- `compare --denorm flush`: plain 21/21 and Gis 21/21, 0 of 1,019 words mismatched. Of those
+  1,019 words 624 are NaN on both sides, where the comparison cannot fail, so 395 are decidable:
+  raw coverage is 6.13% of the 16,632 words the device wrote and decidable coverage is 2.37%.
+  Two gaps stack: a lane outside the record's EXEC mask leaves no expected value, and a NaN pair
+  adds nothing. Nine records hold only NaN pairs, so their pass is vacuous. Each row reports
+  `words`, `written`, `nan_both` and `decidable`, and the summary reports both ratios.
 - `compare --denorm preserve` on a readback whose DXIL sha256 is identical to the flush readback:
   also 21/21. Under these seeds the 21 records do not hit a denormal arithmetic path, so the
   preserve mode does not separate here; the mode itself is exercised by vectors.py.
 - Negative controls: one bit flipped in the readback of record 46 gives plain 20/21 with one
   mismatched word; one ulp added to every compared word (`--nudge 1`) gives plain 9/21 and
-  Gis 9/21 with 395 mismatched words.
+  Gis 9/21 with 361 mismatched words (34 decidable words are +-inf, which the nudge keeps
+  unchanged). With the tolerance applied, `--nudge 1 --force-budget 1` passes 21/21 with
+  `widest_ulp` 1 and `--nudge 2 --force-budget 1` fails 361 words with `widest_ulp` 2, so
+  `ulp_distance` itself is exercised.
 - Guard: `compare --denorm preserve` against a `--denorm flush` directory prints
   `{"error": "denorm mode mismatch", ...}` and exits 2 without writing a file.
 - `vectors.py` and `vectors.py --denorm preserve`: every section fail=0 including the denorm
