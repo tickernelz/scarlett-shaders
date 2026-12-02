@@ -635,9 +635,17 @@ def texture_ops():
         ("image_load_dmask_5", coords(0) + [tex(8, "image_load", 0, 4, 2, 0x5), exp_mrt(16, [4, 4, 5, 5]), end(24)]),
         ("image_sample_lz", coords(0) + [tex(8, "image_sample_lz", 39, 4, 2, 0xF), exp_mrt(16, [4, 5, 6, 7]), end(24)]),
         ("image_sample_l", coords(0) + [tex(8, "image_sample_l", 36, 4, 2, 0xF), exp_mrt(16, [4, 5, 6, 7]), end(24)]),
-        ("image_sample_b", coords(0) + [tex(8, "image_sample_b", 37, 4, 2, 0xF), exp_mrt(16, [4, 5, 6, 7]), end(24)]),
-        ("image_sample_c_lz", coords(0) + [tex(8, "image_sample_c_lz", 47, 4, 2, 0xF), exp_mrt(16, [4, 5, 6, 7]), end(24)]),
-        ("image_sample_d", coords(0) + [tex(8, "image_sample_d", 34, 4, 2, 0xF), exp_mrt(16, [4, 5, 6, 7]), end(24)]),
+        ("image_sample_b", [ins(0, "vop1", "v_mov_b32", 1, 4, {"vdst": 0, "src0": amdgcn.Operand("fconst", 3.0)}),
+                            ins(4, "vop1", "v_mov_b32", 1, 4, {"vdst": 1, "src0": amdgcn.Operand("fconst", 1.0)}),
+                            ins(8, "vop1", "v_mov_b32", 1, 4, {"vdst": 2, "src0": amdgcn.Operand("fconst", 2.0)}),
+                            tex(12, "image_sample_b", 37, 4, 0, 0xF), exp_mrt(20, [4, 5, 6, 7]), end(28)]),
+        ("image_sample_d_lead", [ins(0, "vop1", "v_mov_b32", 1, 4, {"vdst": 0, "src0": amdgcn.Operand("fconst", 5.0)}),
+                                 ins(4, "vop1", "v_mov_b32", 1, 4, {"vdst": 1, "src0": amdgcn.Operand("fconst", 6.0)}),
+                                 ins(8, "vop1", "v_mov_b32", 1, 4, {"vdst": 2, "src0": amdgcn.Operand("fconst", 7.0)}),
+                                 ins(12, "vop1", "v_mov_b32", 1, 4, {"vdst": 3, "src0": amdgcn.Operand("fconst", 8.0)}),
+                                 ins(16, "vop1", "v_mov_b32", 1, 4, {"vdst": 4, "src0": amdgcn.Operand("fconst", 1.5)}),
+                                 ins(20, "vop1", "v_mov_b32", 1, 4, {"vdst": 5, "src0": amdgcn.Operand("fconst", 2.5)}),
+                                 tex(24, "image_sample_d", 0x22, 6, 0, 0xF), exp_mrt(32, [6, 7, 8, 9]), end(40)]),
         ("image_gather4_lz", coords(0) + [tex(8, "image_gather4_lz", 71, 4, 2, 0x2), exp_mrt(16, [4, 5, 6, 7]), end(24)]),
         ("image_sample_lz_a16", [ins(0, "vop1", "v_mov_b32", 1, 4, {"vdst": 2, "src0": amdgcn.Operand("sgpr", 4)}),
                                  tex(4, "image_sample_lz", 39, 4, 2, 0xF, a16=True), exp_mrt(12, [4, 5, 6, 7]), end(20)]),
@@ -703,6 +711,30 @@ def texture_ops():
     return rows
 
 
+def image_lead_positions():
+    def decoded(name, opcode, size, fields):
+        return amdgcn.Decoded(0, "mimg", opcode, name, [0] * (size // 4), fields)
+
+    def sample_b_with(bias_bits):
+        code = [
+            amdgcn.Decoded(0, "vop1", 1, "v_mov_b32", [0], {"vdst": 0, "src0": amdgcn.Operand("fconst", bias_bits)}),
+            amdgcn.Decoded(4, "vop1", 1, "v_mov_b32", [0], {"vdst": 1, "src0": amdgcn.Operand("fconst", 1.0)}),
+            amdgcn.Decoded(8, "vop1", 1, "v_mov_b32", [0], {"vdst": 2, "src0": amdgcn.Operand("fconst", 2.0)}),
+            decoded("image_sample_b", 0x25, 8, {"dim": 1, "nsa": 0, "a16": False, "tfe": False, "lwe": False,
+                                                "unorm": False, "vaddr_hi": [], "vdst": 4, "vaddr": 0,
+                                                "srsrc": 8, "ssamp": 4, "dmask": 0xF}),
+            amdgcn.Decoded(12, "exp", 0, "exp", [0, 0], {"target": 0, "en": (True, True, True, True), "done": True,
+                                                         "compr": False, "vm": True, "src": [4, 5, 6, 7]}),
+            amdgcn.Decoded(20, "sopp", 129, "s_endpgm", [0], {"simm16": 0, "simm16_signed": 0}),
+        ]
+        lifter, ins = lift.lift_function(None, "ps", {}, ins=code)
+        return ev.render_env(lifter.render(), 0).get("mrt0")
+
+    a = sample_b_with(0.5)
+    b = sample_b_with(6.5)
+    return [("bias_is_not_a_coordinate", a is not None and a == b)]
+
+
 def texture_model():
     base, w, h = 0x4000, 8, 8
     one, zero, half = ev.f32(0x3F800000), ev.f32(0), ev.f32(0x3F000000)
@@ -711,6 +743,7 @@ def texture_model():
         return ev.mem_word(base + (((y * w + x) << 4) + (c << 2)))
 
     checks = []
+    checks.extend(image_lead_positions())
     checks.append(("load_center", ev.img_load2(base, w, h, ev.f32(0x40000000), ev.f32(0x40400000), 1) == texel(2, 3, 1)))
     checks.append(("load_clamp_high", ev.img_load2(base, w, h, ev.f32(0x42C80000), zero, 0) == texel(7, 0, 0)))
     checks.append(("load_clamp_low", ev.img_load2(base, w, h, ev.f32(0xBF800000), ev.f32(0xBF800000), 3) == texel(0, 0, 3)))

@@ -403,8 +403,8 @@ can be read from the instruction stream alone.
   (`u = s * w - 0.5`), take the 2x2 footprint and bilinear-filter with `a + (b - a) * t` and one rounding per
   operation, clamp addressing. Mip chains, derivatives, LOD bias, unorm/d16 conversion, sRGB and anisotropy are not
   modelled: every sample resolves at LOD 0. `image_gather4_lz` returns the four footprint texels of the single enabled
-  dmask channel as v0..v3. `_o`, `_c` (PCF), `_pck`, atomics, stores, non-2D dims, tfe and lwe are refused; `image_sample_c_lz` and `image_sample_d`
-  lift as the same level-0 sample, because the `_c` clamp bits and the `_d` derivative registers are outside the model.
+  dmask channel as v0..v3. `_o`, `_c` (PCF), `_pck`, atomics, stores, non-2D dims, tfe and lwe are refused. The VADDR components before the coordinates are
+  skipped per opcode (`IMAGE_VADDR_LEAD`): `image_sample_b` carries a bias and `image_sample_d` four derivatives before `s, t`, and both then sample at level 0 like the other variants; `image_sample_c_lz` stays refused because its result is a depth comparison, not a texel color.
   The model is a CPU-reference model: "equivalent" here means the lifted HLSL and the ISA reference agree on it, not
   that the image unit behaves like hardware. The GPU stage replaces the helpers with real texture bindings.
 - MIMG field layout, measured with `llvm-mc --show-encoding` on gfx1030. The previous decode was wrong:
