@@ -562,6 +562,12 @@ def texture_ops():
     def interp(offset, name, opcode, vdst, vaddr, chan):
         return ins(offset, "vintrp", name, opcode, 4, {"op": opcode, "vdst": vdst, "vaddr": vaddr, "attr": 0, "attrchan": chan})
 
+    def mix(offset, vdst, src0, src1, src2, op_sel=(0, 0, 0), hi=(False, False, False)):
+        return ins(offset, "vop3p", "v_fma_mix_f32", 0x20, 8,
+                   {"op": 0x20, "vdst": vdst, "clamp": False, "omod": 0, "neg": (0, 0, 0), "abs": (0, 0, 0),
+                    "op_sel": (op_sel[0], op_sel[1], op_sel[2], 1 if hi[2] else 0), "hi": hi,
+                    "src0": src0, "src1": src1, "src2": src2})
+
     def interp16(offset, name, opcode, vdst, chan, src1=0, high=False):
         return ins(offset, "vop3", name, opcode, 8,
                    {"op": opcode, "vdst": vdst, "attr": 2, "attrchan": chan, "high": high,
@@ -598,6 +604,19 @@ def texture_ops():
                                                interp16(4, "v_interp_p1ll_f16", 0x742, 4, 2),
                                                interp16(12, "v_interp_p2_f16", 0x75A, 6, 2, src1=1),
                                                exp_mrt(20, [6, 6, 6, 6]), end(28)]),
+        ("fma_mix_f32_f32_sources", [ins(0, "vop1", "v_mov_b32", 1, 4, {"vdst": 2, "src0": amdgcn.Operand("fconst", 1.5)}),
+                                      ins(4, "vop1", "v_mov_b32", 1, 4, {"vdst": 3, "src0": amdgcn.Operand("fconst", 2.0)}),
+                                      mix(8, 4, amdgcn.Operand("vgpr", 2), amdgcn.Operand("vgpr", 3), amdgcn.Operand("fconst", 0.0)),
+                                      exp_mrt(16, [4, 4, 4, 4]), end(24)]),
+        ("fma_mix_f32_f16_low", [ins(0, "vop1", "v_mov_b32", 1, 4, {"vdst": 2, "src0": amdgcn.Operand("fconst", 1.5)}),
+                                 ins(4, "vop1", "v_mov_b32", 1, 4, {"vdst": 3, "src0": amdgcn.Operand("fconst", 2.0)}),
+                                 mix(8, 4, amdgcn.Operand("vgpr", 2), amdgcn.Operand("vgpr", 3), amdgcn.Operand("vgpr", 3),
+                                     hi=(True, True, False)),
+                                 exp_mrt(16, [4, 4, 4, 4]), end(24)]),
+        ("fma_mix_f32_f16_high", [ins(0, "vop1", "v_mov_b32", 1, 4, {"vdst": 2, "src0": amdgcn.Operand("fconst", 1.5)}),
+                                  mix(4, 4, amdgcn.Operand("vgpr", 2), amdgcn.Operand("vgpr", 2), amdgcn.Operand("vgpr", 2),
+                                      op_sel=(1, 1, 1), hi=(True, True, True)),
+                                  exp_mrt(12, [4, 4, 4, 4]), end(20)]),
         ("interp_pair", [interp(0, "v_interp_p1_f32", 0, 2, 0, 0), interp(4, "v_interp_p1_f32", 0, 3, 0, 1),
                          interp(8, "v_interp_p2_f32", 1, 2, 1, 0), interp(12, "v_interp_p2_f32", 1, 3, 1, 1),
                          tex(16, "image_sample_lz", 39, 4, 2, 0xF), exp_mrt(24, [4, 5, 6, 7]), end(32)]),
@@ -759,6 +778,10 @@ def run():
         0xBBFD0000: {"name": "s_waitcnt_vscnt"},
         0xF100110A: {"name": "image_gather4"},
         0xD7111011: {"name": "v_pack_b32_f16", "op_sel": (0, 1, 0, 0)},
+        (0xCC200005, 0x040E0501): {"name": "v_fma_mix_f32", "vdst": 5, "hi": (False, False, False)},
+        (0xCC204005, 0x040E0501): {"name": "v_fma_mix_f32", "vdst": 5, "hi": (False, False, True)},
+        (0xCC200005, 0x0C0E0501): {"name": "v_fma_mix_f32", "vdst": 5, "hi": (True, False, False)},
+        (0xCC200005, 0x140E0501): {"name": "v_fma_mix_f32", "vdst": 5, "hi": (False, True, False)},
         0xD7420005: {"name": "v_interp_p1ll_f16", "vdst": 5, "attr": 4, "attrchan": 1, "high": False},
         0xD75A000F: {"name": "v_interp_p2_f16", "vdst": 15, "attr": 1, "attrchan": 0, "high": False},
         0xD75A0005: {"name": "v_interp_p2_f16", "vdst": 5, "attr": 4, "attrchan": 1, "high": True},
@@ -829,6 +852,10 @@ def run():
         (0xf0001f08, 0x00010002, None, 8),
         (0xf09c0f0a, 0x00010002, 0x00000009, None, 12),
         (0xf09c0f08, 0x40010002, None, 8),
+        (0xCC200005, 0x040E0501, None, 8),
+        (0xCC204005, 0x040E0501, None, 8),
+        (0xCC200005, 0x0C0E0501, None, 8),
+        (0xCC200005, 0x140E0501, None, 8),
         (0xD7420005, 0x00020644, None, 8),
         (0xD75A000F, 0x042E0201, None, 8),
         (0xD75A0005, 0x04260744, None, 8),
@@ -839,7 +866,7 @@ def run():
     for case in decoder_cases:
         d = amdgcn.decode_at(list(case[:-2]), 0)
         want = {"modifier": case[-2], "size": case[-1]}
-        want.update(case_field_expect.get(case[0], {}))
+        want.update(case_field_expect.get(tuple(case[:-2]), case_field_expect.get(case[0], {})))
         got = {"modifier": d.fields.get("modifier"), "size": d.size}
         got.update({k: v for k, v in d.fields.items() if k in want})
         if "name" in want:

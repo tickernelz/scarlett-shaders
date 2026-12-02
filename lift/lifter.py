@@ -247,6 +247,14 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
                 raise Unsupported("interp_chan_outside_ISG1_mask", ins.offset)
         self.interp_attrs.add(attr)
 
+    def mix_operand(self, op, high_half, is16):
+        if not is16:
+            return "f(%s)" % self.operand(op)
+        if op.kind in ("fconst", "literal") or (op.kind == "iconst" and op.value != 0):
+            raise Unsupported("vop3p_mix_f16_const", self.offset)
+        base = self.operand(op)
+        return "f16tof32(%s >> 16)" % base if high_half else "f16tof32(%s & 0xFFFFu)" % base
+
     def vw(self, idx, expr):
         if self.predicated:
             self.body.append("    v%d = (%s) ? %s : v%d;" % (idx, self.exec_test(), expr, idx))
@@ -298,7 +306,7 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
         offsets = {i.offset for i in ins}
         limit = self.limit = ins[-1].offset + ins[-1].size
         spans = []
-        blocks = False
+        blocks = any(i.name == "s_endpgm" for i in ins[:-1])
         for i in ins:
             if i.format != "sopp" or i.name not in SCALAR_BRANCHES:
                 continue
@@ -334,7 +342,7 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
             if not starts or tail or i.offset in targets:
                 if not starts or starts[-1] != i.offset:
                     starts.append(i.offset)
-            tail = i.format == "sopp" and i.name in SCALAR_BRANCHES
+            tail = i.format == "sopp" and (i.name in SCALAR_BRANCHES or i.name == "s_endpgm")
         self.blocks = starts
         self.block_tail = {}
         self.block_of = {}
@@ -809,5 +817,13 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
             return
         if ins.format == "ds":
             self.ds(ins)
+            return
+        if ins.format == "vop3p":
+            if name != "v_fma_mix_f32":
+                raise Unsupported("%s_%s" % (ins.format, name), ins.offset)
+            if f["clamp"] or f["omod"] or any(f["neg"]) or any(f["abs"]):
+                raise Unsupported("vop3p_modifier", ins.offset)
+            self.vw(f["vdst"], "mad(%s, %s, %s)" % tuple(
+                self.mix_operand(f["src%d" % k], f["op_sel"][k], f["hi"][k]) for k in range(3)))
             return
         raise Unsupported("%s_%s" % (ins.format, name), ins.offset)
