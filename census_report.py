@@ -149,6 +149,21 @@ def build(rows, meta):
                      "a class is a blocker family; unlocks = records whose only blocker is that class"}
 
 
+def dump(report):
+    lines = ["{"]
+    keys = list(report)
+    for i, k in enumerate(keys):
+        v = report[k]
+        tail = "," if i < len(keys) - 1 else ""
+        if isinstance(v, list) and v:
+            lines.append(" %s: [" % json.dumps(k))
+            lines += ["  %s%s" % (json.dumps(x, sort_keys=True), "," if j < len(v) - 1 else "") for j, x in enumerate(v)]
+            lines.append(" ]" + tail)
+        else:
+            lines.append(" %s: %s%s" % (json.dumps(k), json.dumps(v, sort_keys=True), tail))
+    return "\n".join(lines + ["}"]) + "\n"
+
+
 def read_history(path):
     try:
         with open(path) as fp:

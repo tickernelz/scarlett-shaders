@@ -162,8 +162,7 @@ def main():
             fp.writelines(json.dumps(h, sort_keys=True) + "\n" for h in history)
     os.makedirs(args.docs, exist_ok=True)
     with open(os.path.join(args.docs, "coverage.json"), "w") as fp:
-        json.dump(report, fp, indent=1)
-        fp.write("\n")
+        fp.write(census_report.dump(report))
     with open(os.path.join(args.docs, "coverage.md"), "w") as fp:
         fp.write(census_report.render(report, history))
     if args.rows:

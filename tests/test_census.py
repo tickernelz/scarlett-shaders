@@ -1,3 +1,4 @@
+import json
 import os
 import struct
 import sys
@@ -106,6 +107,13 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(by["dxc: bad '*'"]["unlocks_by_stage"], {"VS": 1})
         self.assertEqual(r["classes"][0]["unlocks"], 1)
         self.assertEqual(r["burndown"][-1]["reached"], 4)
+
+    def test_dump_round_trips_with_one_list_item_per_line(self):
+        text = census_report.dump(self.report)
+        self.assertEqual(json.loads(text), self.report)
+        lines = [line.strip().rstrip(",") for line in text.splitlines()]
+        for c in self.report["classes"]:
+            self.assertIn(json.dumps(c, sort_keys=True), lines)
 
     def test_render_states_the_headline(self):
         text = census_report.render(self.report, [census_report.history_entry(self.report)])
