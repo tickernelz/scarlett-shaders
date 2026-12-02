@@ -248,9 +248,11 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
         self.interp_attrs.add(attr)
 
     def mix_operand(self, op, high_half, is16):
-        base = self.operand(op)
         if not is16:
-            return "f(%s)" % base
+            return "f(%s)" % self.operand(op)
+        if op.kind in ("fconst", "literal") or (op.kind == "iconst" and op.value != 0):
+            raise Unsupported("vop3p_mix_f16_const", self.offset)
+        base = self.operand(op)
         return "f16tof32(%s >> 16)" % base if high_half else "f16tof32(%s & 0xFFFFu)" % base
 
     def vw(self, idx, expr):

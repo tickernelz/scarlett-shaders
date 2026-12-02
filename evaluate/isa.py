@@ -168,6 +168,8 @@ class Isa(object):
         bits = self.val(op)
         if not is16:
             return bits
+        if op.kind in ("fconst", "literal") or (op.kind == "iconst" and op.value != 0):
+            raise lift.Unsupported("vop3p_mix_f16_const", 0)
         return f16_to_f32((bits >> 16) if high_half else (bits & 0xFFFF))
 
     def interp(self, attr, chan):

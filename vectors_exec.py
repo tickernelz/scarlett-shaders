@@ -430,6 +430,51 @@ def exec_ops():
     rows.append(("exec tail after s_endpgm runs only on the branch",
                  "ok" if bad11 == 0 and 0 < live11 < 8 and lifter11.mode == "blocks"
                  else "mismatch=%d live=%d/%d mode=%s" % (bad11, live11, 8, lifter11.mode)))
+    mix16 = ins(8, "vop3p", "v_fma_mix_f32", 0x20, 8, {"vdst": 1, "clamp": False, "omod": 0,
+                                                       "neg": (0, 0, 0), "abs": (0, 0, 0),
+                                                       "op_sel": (0, 0, 0, 0), "hi": (False, False, True),
+                                                       "src0": amdgcn.Operand("vgpr", 2),
+                                                       "src1": amdgcn.Operand("vgpr", 3),
+                                                       "src2": amdgcn.Operand("fconst", 1.0)})
+    mix32 = ins(8, "vop3p", "v_fma_mix_f32", 0x20, 8, dict(mix16.fields, hi=(False, False, False)))
+    move23 = [ins(0, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 2, "src0": amdgcn.Operand("fconst", 0.5)}),
+              ins(4, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 3, "src0": amdgcn.Operand("fconst", 2.0)})]
+    export1 = ins(16, "exp", "exp", 0, 8, {"target": 0, "en": (True, False, False, False), "done": True,
+                                           "compr": False, "vm": False, "src": [1, 0, 0, 0]})
+    endpgm = ins(24, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0})
+    refused = ""
+    try:
+        lift.lift_function(None, "ps", {"ps_input_ena": 0}, ins=move23 + [mix16, export1, endpgm])
+    except lift.Unsupported as e:
+        refused = e.op
+    isa_refused = ""
+    try:
+        ev.Isa(move23 + [mix16, export1, endpgm], 0, 0, ps_ena=0, stage="ps").run()
+    except lift.Unsupported as e:
+        isa_refused = e.op
+    rows.append(("vop3p f16 inline constant is refused",
+                 "ok" if refused == isa_refused == "vop3p_mix_f16_const"
+                 else "lifter=%s isa=%s" % (refused, isa_refused)))
+
+    code12 = move23 + [mix32, export1, endpgm]
+    lifter12, decoded12 = lift.lift_function(None, "ps", {"ps_input_ena": 0}, ins=code12)
+    text12 = lifter12.render()
+    bad12 = 0
+    for lane in range(8):
+        isa = ev.Isa(decoded12, lane, 0, ps_ena=0, stage="ps")
+        isa.run()
+        hl = ev.render_env(text12, lane)
+        for k in range(4):
+            want = isa.out.get("mrt0", [None] * 4)[k]
+            if want is None:
+                continue
+            got = hl.get("mrt0", [None] * 4)[k]
+            got_bits = bits(got) if isinstance(got, float) else got
+            if not ev.same_bits(want, got_bits):
+                bad12 += 1
+    rows.append(("vop3p 32-bit inline constant still matches",
+                 "ok" if bad12 == 0 and "mad(" in text12
+                 else "mismatch=%d" % bad12))
 
     rows.append(("exec masked by a scalar mov predicates the export",
                  "ok" if bad7 == 0 and live7 == 0
