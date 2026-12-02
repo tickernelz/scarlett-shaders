@@ -667,6 +667,10 @@ class section 18 refuses offline.
   The combination `omod` + `clamp` is encodable (llvm-mc accepts `clamp mul:2`) and the manual defines both but not their order;
   the model multiplies first and clamps last. The pair is therefore **model-only**: 61 occurrences in a 400-record-per-stage
   sample, and no console readback exists for it.
+- **The measured profile for MS is `vs_6_0`.** `measure.py` previously named `ms_6_0`, which DXC rejects as an invalid profile,
+  and the record was never lifted so the mapping was never exercised. The lifter emits a vertex-shaped entry for the MS stage
+  (`VSOut main(uint vid : SV_VertexID)`) with the `prim` export as a custom semantic, so the first-100 gate compiles it with
+  `-T vs_6_0 -Gis` and validates with dxv; the mesh profile is a later step.
 - **VOP3 compares write an SGPR mask.** On GFX10 the VOPC form inside a VOP3 word (top byte 0xD4, opcode class 0x4xx) writes the
   comparison mask to the SGPR pair at VDST (llvm-mc prints `v_cmp_le_u32_e64 s12, ...` and `v_cmp_ge_f32_e64 vcc_lo, ...` for
   VDST 106), not to a VGPR. The per-lane model keeps the predicate in the low word and zero in the high word, the same
