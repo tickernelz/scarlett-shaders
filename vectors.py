@@ -8,6 +8,7 @@ import amdgcn
 import evaluate as ev
 
 import lift
+import vectors_exec
 import vectors_mtbuf
 from evaluate import bits, f16_round, f16_to_f32, f2i, f2u, f32, f32bits, i2f, i32, u2f, u32, u32 as U32
 
@@ -64,6 +65,13 @@ def ref_rcp(x):
     if math.isinf(v):
         return 0 if v > 0 else 0x80000000
     return f32bits(1.0 / v)
+
+
+def ref_rcp_iflag(x):
+    b = u32(x)
+    if (b & 0x7F800000) == 0:
+        b &= 0x80000000
+    return ref_rcp(b)
 
 
 def ref_rsq(x):
@@ -262,9 +270,21 @@ def scc(fn):
     return lambda a, b: 1 if fn(a, b) else 0
 
 
+def ftz_bits(b):
+    b = u32(b)
+    return (b & 0x80000000) if (b & 0x7F800000) == 0 else b
+
+
+def mul_legacy_bits(a, b):
+    sa, sb = ftz_bits(a), ftz_bits(b)
+    if (sa & 0x7FFFFFFF) == 0 or (sb & 0x7FFFFFFF) == 0:
+        return (sa ^ sb) & 0x80000000
+    return ftz_bits(f32bits(f32(sa) * f32(sb)))
+
+
 REF = {
     "v_add_f32": ff2(lambda a, b: a + b), "v_sub_f32": ff2(lambda a, b: a - b), "v_subrev_f32": ff2(lambda a, b: b - a),
-    "v_mul_f32": ff2(lambda a, b: a * b), "v_mul_legacy_f32": ff2(lambda a, b: 0.0 if (a == 0.0 or b == 0.0) else a * b),
+    "v_mul_f32": ff2(lambda a, b: a * b), "v_mul_legacy_f32": mul_legacy_bits,
     "v_min_f32": ff2(_mn), "v_max_f32": ff2(_mx),
     "v_and_b32": lambda a, b: u32(a & b), "v_or_b32": lambda a, b: u32(a | b), "v_xor_b32": lambda a, b: u32(a ^ b), "v_xnor_b32": lambda a, b: u32(~(a ^ b)),
     "v_lshlrev_b32": lambda a, b: u32(b << (a & 31)), "v_lshrrev_b32": lambda a, b: u32(b >> (a & 31)),
@@ -284,7 +304,7 @@ REF = {
     "v_cvt_f32_i32": ref_i2f, "v_cvt_f32_u32": ref_u2f, "v_cvt_i32_f32": ref_f2i, "v_cvt_u32_f32": ref_f2u,
     "v_cvt_f32_ubyte0": lambda a: fb(a & 0xFF), "v_cvt_f32_ubyte1": lambda a: fb((a >> 8) & 0xFF),
     "v_cvt_f32_ubyte2": lambda a: fb((a >> 16) & 0xFF), "v_cvt_f32_ubyte3": lambda a: fb((a >> 24) & 0xFF),
-    "v_rcp_f32": ref_rcp, "v_rsq_f32": ref_rsq, "v_sqrt_f32": ref_sqrt,
+    "v_rcp_f32": ref_rcp, "v_rcp_iflag_f32": ref_rcp_iflag, "v_rsq_f32": ref_rsq, "v_sqrt_f32": ref_sqrt,
     "v_rsq_clamp_f32": lambda a: ref_sat(ref_rsq(a)), "v_rcp_clamp_f32": lambda a: ref_sat(ref_rcp(a)),
     "v_floor_f32": ff(_fl), "v_ceil_f32": ff(_ce), "v_trunc_f32": ff(_tr),
     "v_rndne_f32": ff(_rn), "v_fract_f32": ff(_fr),
@@ -334,6 +354,7 @@ REF = {
     "s_mul_i32": lambda a, b: u32(a * b),
     "s_bfe_u32": lambda a, b: bfe(b, a & 0x7F, (a >> 16) & 0x7F), "s_bfe_i32": lambda a, b: bfe_i(b, a & 0x7F, (a >> 16) & 0x7F),
     "s_absdiff_i32": lambda a, b: u32(i32(a) - i32(b)) if i32(a) >= i32(b) else u32(i32(b) - i32(a)), "s_mul_hi_u32": ref_mulhi, "s_mul_hi_i32": ref_mulhi_i,
+    "s_bitset1_b32": lambda a, d: u32(u32(d) | (1 << (u32(a) & 31))), "v_perm_b32": lambda a, b, c: ev.perm_b32(a, b, c),
     "s_mov_b32": lambda a: u32(a), "s_mov_b64": lambda a: u32(a), "s_not_b32": lambda a: u32(~a), "s_brev_b32": ref_bfrev,
     "s_ff1_i32_b32": ref_ffbl, "s_flbit_i32_b32": ref_ffbh,
     "s_abs_i32": lambda a: u32(abs(i32(a))),
@@ -386,7 +407,7 @@ def ref_logic(name, a, b):
 for _n in ("s_and_b32", "s_or_b32", "s_xor_b32", "s_andn2_b32", "s_orn2_b32", "s_nand_b32", "s_nor_b32", "s_xnor_b32", "s_lshl_b32", "s_lshr_b32", "s_ashr_i32"):
     SCC_REF[_n] = (lambda nm: lambda a, b, d, scc: 1 if u32(ref_logic(nm, a, b)) != 0 else 0)(_n)
 
-APPROX = {"v_rcp_f32", "v_rsq_f32", "v_sqrt_f32", "v_exp_f32", "v_log_f32", "v_sin_f32", "v_cos_f32", "v_rsq_clamp_f32", "v_rcp_clamp_f32"}
+APPROX = {"v_rcp_iflag_f32", "v_rcp_f32", "v_rsq_f32", "v_sqrt_f32", "v_exp_f32", "v_log_f32", "v_sin_f32", "v_cos_f32", "v_rsq_clamp_f32", "v_rcp_clamp_f32"}
 U = [0x00000000, 0x00000001, 0x00000002, 0x00000003, 0x0000007F, 0x000000FF, 0x00000100, 0x0000FFFF, 0x00010000, 0x12345678, 0x7FFFFFFF, 0x80000000, 0x80000001, 0xDEADBEEF, 0xFFFFFFFF, 0x00F0F0F0, 0xF0F0F0F0, 0xFF00FF00, 0x0F0F0F0F, 0x08080808]
 Fv = [0x00000000, 0x80000000, 0x3F800000, 0xBF800000, 0x40000000, 0x3F000000, 0x3FC00000, 0xBFC00000, 0x40490FDB, 0x7F800000, 0xFF800000, 0x7FC00000, 0x00800000, 0x00000001, 0x4F000000, 0xCF000000, 0x4B7FFFFF, 0x43480000]
 
@@ -473,7 +494,7 @@ def program_cases():
         bad = 0
         try:
             for lane in range(4):
-                isa = ev.Isa(ins_list, lane, 0).run()
+                isa = ev.Isa(ins_list, lane, 0, stage="ps").run()
                 hl = ev.render_env(text, lane)
                 for tgt in sorted(set(isa) | set(hl)):
                     for k in range(4):
@@ -531,7 +552,7 @@ def pair_ops():
             text = lifter.render()
             bad = 0
             for lane in range(4):
-                isa = ev.Isa(ins_list, lane, 0).run()
+                isa = ev.Isa(ins_list, lane, 0, stage="ps").run()
                 hl = ev.render_env(text, lane)
                 for tgt in sorted(set(isa) | set(hl)):
                     for k in range(4):
@@ -602,7 +623,7 @@ def texture_ops():
             text = lifter.render()
             bad = 0
             for lane in range(4):
-                isa = ev.Isa(ins_list, lane, 0).run()
+                isa = ev.Isa(ins_list, lane, 0, stage="ps").run()
                 hl = ev.render_env(text, lane)
                 for tgt in sorted(set(isa) | set(hl)):
                     for k in range(4):
@@ -902,6 +923,20 @@ def run():
             conv_fail += 1
     print("mtbuf_model fail=%d" % conv_fail)
     total_fail += conv_fail
+    exec_fail = 0
+    for name, status in vectors_exec.exec_ops():
+        print("exec %-24s %s" % (name, status))
+        if status != "ok":
+            exec_fail += 1
+    print("exec_ops fail=%d" % exec_fail)
+    total_fail += exec_fail
+    vop3_fail = 0
+    for name, status in vectors_exec.vop3_sendmsg_ops():
+        print("vop3 %-24s %s" % (name, status))
+        if status != "ok":
+            vop3_fail += 1
+    print("vop3_sendmsg_ops fail=%d" % vop3_fail)
+    total_fail += vop3_fail
     if bad_gate or missing:
         print("TESTED gate out of sync: in-gate-but-failing=%s passing-not-in-gate=%s" % (sorted(bad_gate), sorted(missing)))
     return 1 if (total_fail or bad_gate or missing) else 0

@@ -29,7 +29,7 @@ class LaneOps(object):
                          % (peer, lin, lin, and_mask, or_mask, xor_mask))
         self.body.append("    _sput(%s, %s);" % (lin, self.v(f["vaddr"])))
         self.body.append("    _bar();")
-        self.body.append("    v%d = _sget(%s);" % (f["vdst"], peer))
+        self.vw(f["vdst"], "_sget(%s)" % peer)
         self.body.append("    _bar();")
         self.defined.add(f["vdst"])
 

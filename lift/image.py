@@ -60,14 +60,12 @@ class ImageOps(object):
         if kind == "gather":
             chan = (f["dmask"] & -f["dmask"]).bit_length() - 1
             for k in range(4):
-                self.body.append("    v%d = %s, %du, %du);" % (f["vdst"] + k, call, chan, k))
-                self.defined.add(f["vdst"] + k)
+                self.vw(f["vdst"] + k, "%s, %du, %du)" % (call, chan, k))
             return
         for k in range(4):
             if not (f["dmask"] >> k) & 1:
                 continue
-            self.body.append("    v%d = %s, %du);" % (f["vdst"] + k, call, k))
-            self.defined.add(f["vdst"] + k)
+            self.vw(f["vdst"] + k, "%s, %du)" % (call, k))
 
     def image_store(self, ins):
         f = ins.fields
@@ -254,16 +252,13 @@ class ImageOps(object):
             self.body.append("    _sts(%s + 0x%Xu, %s);" % (addr, f["offset0"], self.v(f["data0"])))
             return
         if n == "ds_read_b32":
-            self.body.append("    v%d = _lds(%s + 0x%Xu);" % (f["vdst"], addr, f["offset0"]))
-            self.defined.add(f["vdst"])
+            self.vw(f["vdst"], "_lds(%s + 0x%Xu)" % (addr, f["offset0"]))
             return
         if n == "ds_swizzle_b32":
             self.swizzle(ins)
             return
         if n == "ds_read2_b32":
-            self.body.append("    v%d = _lds(%s + 0x%Xu); v%d = _lds(%s + 0x%Xu);"
-                             % (f["vdst"], addr, 4 * f["offset0"], f["vdst"] + 1, addr, 4 * f["offset1"]))
-            self.defined.add(f["vdst"])
-            self.defined.add(f["vdst"] + 1)
+            self.vw(f["vdst"], "_lds(%s + 0x%Xu)" % (addr, 4 * f["offset0"]))
+            self.vw(f["vdst"] + 1, "_lds(%s + 0x%Xu)" % (addr, 4 * f["offset1"]))
             return
         raise Unsupported("%s_%s" % (ins.format, n), ins.offset)
