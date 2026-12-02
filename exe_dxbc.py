@@ -100,7 +100,7 @@ def describe(body, chunks):
 def lift_stream(code, stage, workdir, tag, n, lanes, sig=None):
     ins = stream_of(code)
     row = {"hw_stage": n, "stage": stage, "instructions": len(ins)}
-    isa = evaluate.Isa(ins, 0)
+    isa = evaluate.Isa(ins, 0, stage=stage.lower())
     try:
         isa.run()
     except lift.Unsupported as e:

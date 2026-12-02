@@ -8,6 +8,7 @@ import amdgcn
 import evaluate as ev
 
 import lift
+import vectors_exec
 import vectors_mtbuf
 from evaluate import bits, f16_round, f16_to_f32, f2i, f2u, f32, f32bits, i2f, i32, u2f, u32, u32 as U32
 
@@ -531,7 +532,7 @@ def pair_ops():
             text = lifter.render()
             bad = 0
             for lane in range(4):
-                isa = ev.Isa(ins_list, lane, 0).run()
+                isa = ev.Isa(ins_list, lane, 0, stage="ps").run()
                 hl = ev.render_env(text, lane)
                 for tgt in sorted(set(isa) | set(hl)):
                     for k in range(4):
@@ -745,6 +746,8 @@ def run():
         0xF100110A: {"name": "image_gather4"},
         0xD7111011: {"name": "v_pack_b32_f16", "op_sel": (0, 1, 0, 0)},
         0xD8000000: {"name": "ds_add_u32"},
+        0xF8001881: {"name": "exp", "target": 8, "en": (True, False, False, False), "done": True, "vm": True, "compr": False},
+        0xF8001890: {"name": "exp", "target": 9, "en": (False, False, False, False), "done": True, "vm": True, "compr": False},
         0xD707000A: {"name": "v_lshrrev_b16"},
         0xD4E20000: {"name": "v_cmp_eq_u64"},
         0xBE870F07: {"name": "s_bcnt1_i32_b32", "sdst": 7, "ssrc0": 7},
@@ -758,6 +761,8 @@ def run():
         0xf09c0f0a: {"name": "image_sample_lz", "vaddr": 2, "vaddr_hi": [9, 0, 0], "nsa": 1, "dmask": 15},
     }
     decoder_cases = [
+        (0xF8001881, 0, None, 8),
+        (0xF8001890, 0, None, 8),
         (0x7e2416f9, 0, "sdwa", 8),
         (0x3e5b81f9, 0, None, 4),
         (0x3a4040f9, 0, "sdwa", 8),
@@ -874,6 +879,13 @@ def run():
             pair_fail += 1
     print("pair_ops fail=%d" % pair_fail)
     total_fail += pair_fail
+    exec_fail = 0
+    for name, status in vectors_exec.exec_ops():
+        print("exec %-24s %s" % (name, status))
+        if status != "ok":
+            exec_fail += 1
+    print("exec_ops fail=%d" % exec_fail)
+    total_fail += exec_fail
     tex_fail = 0
     for name, status in texture_ops():
         print("texture %-22s %s" % (name, status))

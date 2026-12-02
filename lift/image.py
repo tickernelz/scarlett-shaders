@@ -60,12 +60,10 @@ class ImageOps(object):
         if kind == "gather":
             chan = (f["dmask"] & -f["dmask"]).bit_length() - 1
             for k in range(4):
-                self.body.append("    v%d = %s, %du, %du);" % (f["vdst"] + k, call, chan, k))
-                self.defined.add(f["vdst"] + k)
+                self.vw(f["vdst"] + k, "%s, %du, %du)" % (call, chan, k))
             return
         for slot, k in enumerate([c for c in range(4) if (f["dmask"] >> c) & 1]):
-            self.body.append("    v%d = %s, %du);" % (f["vdst"] + slot, call, k))
-            self.defined.add(f["vdst"] + slot)
+            self.vw(f["vdst"] + slot, "%s, %du)" % (call, k))
 
     def image_store(self, ins):
         f = ins.fields
@@ -184,8 +182,7 @@ class ImageOps(object):
                 self.body.append("    int xi%d_%d = img_int(img_floor(gu%d)) + (int)(%du & 1u);" % (n, k, n, k))
                 self.body.append("    int yi%d_%d = img_int(img_floor(gv%d)) + (int)(%du >> 1);" % (n, k, n, k))
                 self.body.append("    uint4 g%d_%d = %s;" % (n, k, load("img_clamp(xi%d_%d, %s)" % (n, k, w), "img_clamp(yi%d_%d, %s)" % (n, k, h))))
-                self.body.append("    v%d = _pick(g%d_%d, %du);" % (f["vdst"] + k, n, k, chan))
-                self.defined.add(f["vdst"] + k)
+                self.vw(f["vdst"] + k, "_pick(g%d_%d, %du)" % (n, k, chan))
             return
         self.body.append("    float gfu%d = img_floor(gu%d);" % (n, n))
         self.body.append("    float gfv%d = img_floor(gv%d);" % (n, n))
@@ -197,14 +194,12 @@ class ImageOps(object):
             for tag, xe, ye in taps:
                 self.body.append("    uint4 t%s%d = %s;" % (tag, n, load(xe, ye)))
             for slot, k in enumerate([c for c in range(4) if (f["dmask"] >> c) & 1]):
-                self.body.append("    v%d = img_sample4(t00%d, t10%d, t01%d, t11%d, gu%d - gfu%d, gv%d - gfv%d, %du);"
-                                 % (f["vdst"] + slot, n, n, n, n, n, n, n, n, k))
-                self.defined.add(f["vdst"] + slot)
+                self.vw(f["vdst"] + slot, "img_sample4(t00%d, t10%d, t01%d, t11%d, gu%d - gfu%d, gv%d - gfv%d, %du)"
+                        % (n, n, n, n, n, n, n, n, k))
             return
         self.body.append("    uint4 l%d = %s;" % (n, load("img_clamp(img_int(%s), %s)" % (s, w), "img_clamp(img_int(%s), %s)" % (t, h))))
         for slot, k in enumerate([c for c in range(4) if (f["dmask"] >> c) & 1]):
-            self.body.append("    v%d = _pick(l%d, %du);" % (f["vdst"] + slot, n, k))
-            self.defined.add(f["vdst"] + slot)
+            self.vw(f["vdst"] + slot, "_pick(l%d, %du)" % (n, k))
 
     def gpu_image_store(self, ins):
         f = ins.fields
@@ -244,16 +239,13 @@ class ImageOps(object):
             self.body.append("    _sts(%s + 0x%Xu, %s);" % (addr, f["offset0"], self.v(f["data0"])))
             return
         if n == "ds_read_b32":
-            self.body.append("    v%d = _lds(%s + 0x%Xu);" % (f["vdst"], addr, f["offset0"]))
-            self.defined.add(f["vdst"])
+            self.vw(f["vdst"], "_lds(%s + 0x%Xu)" % (addr, f["offset0"]))
             return
         if n == "ds_swizzle_b32":
             self.swizzle(ins)
             return
         if n == "ds_read2_b32":
-            self.body.append("    v%d = _lds(%s + 0x%Xu); v%d = _lds(%s + 0x%Xu);"
-                             % (f["vdst"], addr, 4 * f["offset0"], f["vdst"] + 1, addr, 4 * f["offset1"]))
-            self.defined.add(f["vdst"])
-            self.defined.add(f["vdst"] + 1)
+            self.vw(f["vdst"], "_lds(%s + 0x%Xu)" % (addr, 4 * f["offset0"]))
+            self.vw(f["vdst"] + 1, "_lds(%s + 0x%Xu)" % (addr, 4 * f["offset1"]))
             return
         raise Unsupported("%s_%s" % (ins.format, n), ins.offset)

@@ -13,7 +13,9 @@ class RenderOps(object):
     def targets(self):
         outs = []
         for tgt in sorted(self.exports, key=lambda t: (t.startswith("param"), t)):
-            if tgt.startswith("mrt"):
+            if tgt == "mrtz":
+                sem = "SV_Depth"
+            elif tgt.startswith("mrt"):
                 sem = "SV_Target%d" % int(tgt[3:])
                 if self.sig_out:
                     slots = [e for e in self.sig_out if e["semantic"] == "SV_Target" and e["index"] == int(tgt[3:])]
@@ -45,7 +47,7 @@ class RenderOps(object):
         self.check_fetch_return()
         out_struct = "PSOut" if self.stage == "ps" else "VSOut"
         outs = [] if cs else self.targets()
-        struct = "struct %s { %s };" % (out_struct, " ".join("float4 %s : %s;" % (t, s) for t, s in outs))
+        struct = "struct %s { %s };" % (out_struct, " ".join(("float %s : %s;" if t == "mrtz" else "float4 %s : %s;") % (t, s) for t, s in outs))
         used_s = set()
         body_lines = self.body if self.mode != "blocks" else [l for s in self.blocks for l in self.chunks.get(s, [])]
         for line in body_lines:
@@ -85,7 +87,7 @@ class RenderOps(object):
             lines.append("%s %s(%s) {" % (out_struct, entry_name, ", ".join(params)))
         lines.append("    uint vcc_lo = 0u; uint exec_lo = 0xFFFFFFFFu; uint scc = 0u; uint m0 = 0u;")
         for name in sorted(self.extra):
-            lines.append("    uint %s = 0u;" % name)
+            lines.append("    uint %s = %s;" % (name, "0xFFFFFFFFu" if name == "exec_hi" else "0u"))
         for idx in sorted(self.defined | set(self.read_unwritten)):
             if cs and idx < 3:
                 continue
@@ -145,7 +147,10 @@ class RenderOps(object):
             lines.append("    %s o;" % out_struct)
             for tgt, sem in outs:
                 comps = ["asfloat(%s)" % name for name in self.exports[tgt]] if self.mode == "blocks" else self.exports[tgt]
-                lines.append("    o.%s = float4(%s);" % (tgt, ", ".join(comps)))
+                if tgt == "mrtz":
+                    lines.append("    o.mrtz = %s;" % comps[0])
+                else:
+                    lines.append("    o.%s = float4(%s);" % (tgt, ", ".join(comps)))
             lines.append("    return o;")
         lines.append("}")
         return "\n".join(lines)

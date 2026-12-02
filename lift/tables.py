@@ -1,7 +1,7 @@
 """Shared GFX10 tables: opcode names, operand roles and the unsupported error."""
 
 S_ENDPGM = 1
-EXP_TARGETS = {12: "pos0", 13: "pos1", 14: "pos2", 15: "pos3", 0: "mrt0", 1: "mrt1", 2: "mrt2",
+EXP_TARGETS = {12: "pos0", 13: "pos1", 14: "pos2", 15: "pos3", 8: "mrtz", 9: "null", 0: "mrt0", 1: "mrt1", 2: "mrt2",
                3: "mrt3", 4: "mrt4", 5: "mrt5", 6: "mrt6", 7: "mrt7"}
 for _i in range(32):
     EXP_TARGETS[32 + _i] = "param%d" % _i

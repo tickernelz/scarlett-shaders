@@ -56,7 +56,7 @@ def equivalence(code, stage, lanes, sig=None):
     ps_ena = (sig or {}).get("ps_input_ena") if stage == "ps" else None
     vs_fetch = evaluate.vs_fetch_writes((sig or {}).get("in")) if stage == "vs" else None
     for lane in range(lanes):
-        isa = evaluate.Isa(ins, lane, key, ps_ena=ps_ena, vs_fetch=vs_fetch).run()
+        isa = evaluate.Isa(ins, lane, key, ps_ena=ps_ena, vs_fetch=vs_fetch, stage=stage).run()
         hl = evaluate.render_env(text, lane, ps_ena=ps_ena)
         for tgt in set(isa) | set(hl):
             for k in range(4):

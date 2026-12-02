@@ -576,6 +576,10 @@ def exec_nodes(nodes, env, out):
             m = re.match(r"^o\.(\w+) = float4\((.*)\)$", text)
             if m:
                 out[m.group(1)] = [Interp(env).run(c) for c in re.findall(r"[^,]+", m.group(2))]
+                continue
+            m = re.match(r"^o\.(\w+) = (.*)$", text)
+            if m:
+                out[m.group(1)] = [Interp(env).run(m.group(2))] + [None] * 3
             continue
         if node[0] == "if":
             branch = node[2] if cond_value(env, node[1]) else node[3]
