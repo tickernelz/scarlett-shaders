@@ -740,7 +740,7 @@ decoder had no entry for: `exp mrtz v0, off, off, off done vm` (target 8) and
   image stores, data-share writes and the export snapshots. The lifter decides "this record
   predicates" once, from `masks_exec`: any `v_cmpx_*`, any `s_and_saveexec_b64` or `s_or_saveexec_b64` (whose
   saved destination need not be EXEC itself), or any sop1/sop2/sopk whose destination is
-  126/127 (pair ALU, scalar ALU or move, `s_mov_b64` included, one vectors row per writer). CS keeps the return model it was verified
+  126/127 (pair ALU, scalar ALU or move, `s_mov_b64` included, one vectors row per writer, and for the mov two rows: a literal that kills every lane and one that keeps them all). CS keeps the return model it was verified
   with: a CS `v_cmpx` still ends the lane, and CS writes are never predicated.
 - **Pixel validity is the EXEC at the last `vm` export**, which is the ISA's rule
   (RDNA2 ISA 11.2.1, Pixel Shader Exports: the mask from the final export with VM set is
