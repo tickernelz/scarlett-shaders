@@ -11,6 +11,7 @@ from .prelude import PS_INPUT_HLSL, cs_layout, ps_input_vgprs
 from .lane import LaneOps
 from .image import ImageOps
 from .render import RenderOps
+from .vertex import VertexOps
 
 
 def mtb_field_expr(addr, bit, n):
@@ -57,7 +58,7 @@ def mtb_pad_expr(k, numfmt):
     return "1u" if numfmt in ("UINT", "SINT") else "0x3F800000u"
 
 
-class Lifter(LaneOps, ImageOps, RenderOps):
+class Lifter(LaneOps, ImageOps, RenderOps, VertexOps):
     def __init__(self, stage, sig=None, bindings=None):
         self.stage = stage
         self.gpu = bindings
@@ -84,7 +85,12 @@ class Lifter(LaneOps, ImageOps, RenderOps):
         self.inputs = []
         self.read_unwritten = []
         self.ps_reads = {}
-        self.ps_late_reads = {}
+        self.late_reads = {}
+        self.vs_instance = False
+        self.vs_attrs = []
+        self.fetch_return = None
+        self.fetch_site = None
+        self.branch_seen = False
         self.snapshots = 0
         self.scc_known = True
         self.temps = 0
@@ -107,6 +113,8 @@ class Lifter(LaneOps, ImageOps, RenderOps):
         if index not in self.defined:
             if self.stage == "ps":
                 self.ps_input(index)
+            elif self.stage == "vs":
+                self.vs_input(index)
             self.read_unwritten.append(index)
         return "v%d" % index
 
@@ -115,7 +123,7 @@ class Lifter(LaneOps, ImageOps, RenderOps):
             raise Unsupported("ps_input_ena_missing", self.offset)
         field = ps_input_vgprs(self.sig["ps_input_ena"]).get(index)
         if field is None and self.mode == "blocks":
-            self.ps_late_reads.setdefault(index, self.offset)
+            self.late_reads.setdefault(index, self.offset)
             return
         if field not in PS_INPUT_HLSL:
             raise Unsupported("ps_input_%s" % (field or "uninitialized"), self.offset)
@@ -539,6 +547,9 @@ class Lifter(LaneOps, ImageOps, RenderOps):
             self.update_scc(name, sdst, a, b)
             return
         if ins.format == "sop1":
+            if name == "s_swappc_b64":
+                self.fetch_call(f)
+                return
             if name == "s_mov_b64":
                 self.mov_b64(f)
                 return
@@ -565,6 +576,7 @@ class Lifter(LaneOps, ImageOps, RenderOps):
             raise Unsupported(name, ins.offset)
         if ins.format == "sopp":
             if name in SCALAR_BRANCHES:
+                self.branch_seen = True
                 self.branch_block(ins)
                 return
             if name in NOP_SOPP or name == "s_endpgm":

@@ -12,8 +12,9 @@ from .harness import (img_addr2, img_addr3, img_gather2, img_gather2m, img_gathe
 class Isa(object):
     """Reference semantics per op (vectors.REF, from the RDNA2 ISA) driven by the decoder's operands."""
 
-    def __init__(self, ins, lane, key=None, regs=None, mem=None, lds=None, ps_ena=None):
+    def __init__(self, ins, lane, key=None, regs=None, mem=None, lds=None, ps_ena=None, vs_fetch=None):
         self.lane = lane
+        self.vs_fetch = vs_fetch
         if regs is None:
             vid, self.v, self.s, self.vcc = lane_regs(lane, key)
             self.v[0] = vid
@@ -388,7 +389,14 @@ class Isa(object):
                 return None
             raise lift.Unsupported("isa-" + str(n), i.offset)
         elif i.format == "sop1":
-            if n == "s_mov_b32":
+            if n == "s_swappc_b64":
+                if self.vs_fetch is None:
+                    raise lift.Unsupported("isa-s_swappc_b64_without_fetch_model", i.offset)
+                self.s[f["sdst"]] = u32(i.offset + 4)
+                self.s[f["sdst"] + 1] = 0
+                for vgpr, reg, chan in self.vs_fetch:
+                    self.v[vgpr] = interp_value(self.lane, reg, chan)
+            elif n == "s_mov_b32":
                 self.s[f["sdst"]] = self.ssrc(f["ssrc0"], f["literal"])
             elif n == "s_mov_b64":
                 lo, hi = self.ssrc64(f["ssrc0"], f.get("literal"), f.get("literal_hi"))

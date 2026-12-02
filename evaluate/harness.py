@@ -377,6 +377,27 @@ def ps_system_values(lane, ena, vgpr):
     return {"svpos": svpos, "isfront": PS_FRONT_FACE_BIT in first and vgpr[first[PS_FRONT_FACE_BIT]] != 0}
 
 
+VS_FETCH_FIRST_VGPR = 4
+
+
+def vs_fetch_writes(sig_in):
+    """(VGPR, ISG1 register, channel) the fetch subroutine writes: four VGPRs per register the shader reads."""
+    regs = {}
+    for e in sig_in or []:
+        if e["system"]:
+            continue
+        mask, used = regs.get(e["register"], (0, 0))
+        regs[e["register"]] = (mask | e["mask"], used | e["rw"])
+    out = []
+    slot = 0
+    for reg in sorted(regs):
+        mask, used = regs[reg]
+        if used:
+            out.extend((VS_FETCH_FIRST_VGPR + 4 * slot + c, reg, c) for c in range(4) if (mask >> c) & 1)
+            slot += 1
+    return out
+
+
 def tid_of(lane, numthreads):
     nx, ny, nz = numthreads
     return (lane % nx, (lane // nx) % ny, lane // (nx * ny))
@@ -399,13 +420,14 @@ def render_env(text, lane, ps_ena=None):
     vid, vgpr, sgpr, vcc = lane_regs(lane)
     if ps_ena is not None:
         env.update(ps_system_values(lane, ps_ena, vgpr))
-    env.update({"vcc_lo": vcc, "exec_lo": 0xFFFFFFFF, "scc": 0, "vid": vid})
+    env.update({"vcc_lo": vcc, "exec_lo": 0xFFFFFFFF, "scc": 0, "vid": vid, "iid": vgpr[3]})
     env.update({"v%d" % k: v for k, v in vgpr.items() if k})
     env.update({"s%d" % k: v for k, v in sgpr.items()})
     entry = re.search(r"^(?:VSOut|PSOut) \w+\(([^)]*)\)", text, re.M)
-    for m in re.finditer(r"\bin(\d+) :", entry.group(1)):
-        idx = int(m.group(1))
-        env["in%d" % idx] = tuple(f32(interp_value(lane, idx, c)) for c in range(4))
+    for m in re.finditer(r"\b(\w+) in(\d+) :", entry.group(1)):
+        idx = int(m.group(2))
+        word = u32 if m.group(1).startswith(("uint", "int")) else f32
+        env["in%d" % idx] = tuple(word(interp_value(lane, idx, c)) for c in range(4))
     out = {}
     exec_nodes(parse_block(entry_lines(text, entry), 0)[0], env, out)
     return out
