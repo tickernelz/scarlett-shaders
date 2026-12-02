@@ -1,6 +1,6 @@
 import copy
-import json
 import os
+import struct
 import sys
 import unittest
 
@@ -40,7 +40,7 @@ class LayoutTest(unittest.TestCase):
         self.assertEqual(lay["constant_sgpr"], 5)
         self.assertEqual([lay["slots"][s]["register"] for s in lay["order"]], ["u55"])
 
-    def test_signature_round_trips_through_the_shared_parser(self):
+    def test_each_slot_is_one_range_at_its_own_table_index(self):
         plan = load_plan()
         for rec in plan["shaders"]:
             lay = gpu_bindings.layout(plan, rec)
@@ -48,12 +48,57 @@ class LayoutTest(unittest.TestCase):
             self.assertEqual([p["kind"] for p in parsed["params"]],
                              ["descriptor_table"] + (["constants"] if lay["constants"] else []))
             ranges = parsed["params"][0]["ranges"]
-            self.assertEqual([(r["kind"], r["register"], r["space"], r["count"]) for r in ranges],
-                             [(k, lay["bases"][k][0] + str(lay["bases"][k][1]), lay["bases"][k][2], lay["counts"][k])
-                              for k in gpu_bindings.KINDS if lay["counts"][k]])
+            self.assertEqual([r["descriptor_offset"] for r in ranges], lay["order"])
+            for rng in ranges:
+                entry = lay["slots"][rng["descriptor_offset"]]
+                self.assertEqual(rng["count"], 1)
+                self.assertEqual((rng["kind"], rng["register"], rng["space"]),
+                                 (entry["kind"], entry["register"], entry["space"]))
+                self.assertEqual(entry["register"],
+                                 lay["bases"][entry["kind"]][0] + str(lay["bases"][entry["kind"]][1] + entry["index"]))
             if lay["constants"]:
                 self.assertEqual((parsed["params"][1]["register"], parsed["params"][1]["space"], parsed["params"][1]["count"]),
                                  ("b502", 0, 1))
+
+    def test_the_emitted_signature_matches_its_layout(self):
+        plan = load_plan()
+        for rec in plan["shaders"]:
+            lay = gpu_bindings.layout(plan, rec)
+            self.assertEqual(gpu_bindings.signature_matches(gpu_bindings.signature(lay), lay), [], rec["rpf_name"])
+
+    def test_a_shifted_table_offset_is_refused(self):
+        plan = load_plan()
+        rec = plan["shaders"][0]
+        lay = gpu_bindings.layout(plan, rec)
+        problems = gpu_bindings.signature_matches(gpu_bindings.signature(lay, offset_shift=1), lay)
+        self.assertTrue(problems)
+
+    def test_a_wrong_range_register_is_refused(self):
+        plan = load_plan()
+        rec = plan["shaders"][0]
+        lay = gpu_bindings.layout(plan, rec)
+        blob = bytearray(gpu_bindings.signature(lay))
+        entry = lay["slots"][lay["order"][0]]
+        marker = struct.pack("<6I", gpu_bindings.RANGE_KIND[entry["kind"]], 1, int(entry["register"][1:]),
+                             entry["space"], 1, lay["order"][0])
+        self.assertIn(marker, bytes(blob))
+        wrong = struct.pack("<6I", gpu_bindings.RANGE_KIND[entry["kind"]], 1, int(entry["register"][1:]) + 100,
+                            entry["space"], 1, lay["order"][0])
+        blob = bytes(blob).replace(marker, wrong, 1)
+        self.assertTrue(gpu_bindings.signature_matches(blob, lay))
+
+    def test_two_ranges_for_one_kind_in_the_game_signature_are_refused(self):
+        plan = load_plan()
+        rec = copy.deepcopy(plan["shaders"][0])
+        rs = plan["root_signatures"][rec["rs_sha256"]]
+        second = dict(rs["params"][0]["ranges"][0])
+        second["register"] = second["register"][0] + str(int(second["register"][1:]) + 40)
+        plan2 = copy.deepcopy(plan)
+        plan2["shaders"] = [rec]
+        plan2["root_signatures"] = {rec["rs_sha256"]: copy.deepcopy(rs)}
+        plan2["root_signatures"][rec["rs_sha256"]]["params"][0]["ranges"].append(second)
+        with self.assertRaises(ValueError):
+            gpu_bindings.layout(plan2, rec)
 
     def test_game_root_signature_keeps_every_register_the_layout_uses(self):
         plan = load_plan()

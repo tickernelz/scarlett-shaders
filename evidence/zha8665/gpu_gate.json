@@ -18,7 +18,7 @@
    "rpf_name": "im:CS_Texture2DArrayMipmap1_R_9f0a3c71_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 1.001,
+   "lift_ms": 0.858,
    "instructions": 33,
    "slots": [
     [
@@ -42,6 +42,9 @@
     "uav": 1,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)"
+   ],
    "widening": [],
    "status": "valid",
    "detail": "Validation succeeded."
@@ -51,7 +54,7 @@
    "rpf_name": "im:CS_Texture2DArrayMipmap2_R_8ecf99eb_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 1.068,
+   "lift_ms": 0.616,
    "instructions": 47,
    "slots": [
     [
@@ -80,6 +83,10 @@
     "uav": 2,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 2 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "uav slots 2, game declares 1"
    ],
@@ -91,7 +98,7 @@
    "rpf_name": "im:CS_Texture2DArrayMipmap3_R_1e337d20_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 1.249,
+   "lift_ms": 0.732,
    "instructions": 64,
    "slots": [
     [
@@ -125,6 +132,10 @@
     "uav": 3,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 3 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "uav slots 3, game declares 1"
    ],
@@ -136,7 +147,7 @@
    "rpf_name": "im:CS_Texture2DArrayMipmap4_R_27b9a8ad_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 1.602,
+   "lift_ms": 1.08,
    "instructions": 79,
    "slots": [
     [
@@ -175,6 +186,10 @@
     "uav": 4,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 4 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "uav slots 4, game declares 1"
    ],
@@ -186,7 +201,7 @@
    "rpf_name": "im:CS_Texture2DArrayMipmap1_RG_1495f81d_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 0.734,
+   "lift_ms": 0.431,
    "instructions": 32,
    "slots": [
     [
@@ -210,6 +225,9 @@
     "uav": 1,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)"
+   ],
    "widening": [],
    "status": "valid",
    "detail": "Validation succeeded."
@@ -219,7 +237,7 @@
    "rpf_name": "im:CS_Texture2DArrayMipmap2_RG_9d85dc65_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 1.115,
+   "lift_ms": 0.611,
    "instructions": 52,
    "slots": [
     [
@@ -248,6 +266,10 @@
     "uav": 2,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 2 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "uav slots 2, game declares 1"
    ],
@@ -259,7 +281,7 @@
    "rpf_name": "im:CS_Texture2DArrayMipmap3_RG_5c3aa20f_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 1.444,
+   "lift_ms": 0.988,
    "instructions": 78,
    "slots": [
     [
@@ -293,6 +315,10 @@
     "uav": 3,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 3 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "uav slots 3, game declares 1"
    ],
@@ -304,7 +330,7 @@
    "rpf_name": "im:CS_Texture2DArrayMipmap4_RG_632d1151_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 2.036,
+   "lift_ms": 1.239,
    "instructions": 101,
    "slots": [
     [
@@ -343,6 +369,10 @@
     "uav": 4,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 4 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "uav slots 4, game declares 1"
    ],
@@ -354,7 +384,7 @@
    "rpf_name": "im:CS_Texture2DArrayMipmap1_RGB_e02f7f1a_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 0.712,
+   "lift_ms": 0.687,
    "instructions": 31,
    "slots": [
     [
@@ -378,6 +408,9 @@
     "uav": 1,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)"
+   ],
    "widening": [],
    "status": "valid",
    "detail": "Validation succeeded."
@@ -387,7 +420,7 @@
    "rpf_name": "im:CS_Texture2DArrayMipmap2_RGB_84ad2d02_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 1.149,
+   "lift_ms": 0.676,
    "instructions": 57,
    "slots": [
     [
@@ -416,6 +449,10 @@
     "uav": 2,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 2 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "uav slots 2, game declares 1"
    ],
@@ -427,7 +464,7 @@
    "rpf_name": "im:CS_Texture2DArrayMipmap3_RGB_15b6c08e_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 1.729,
+   "lift_ms": 1.001,
    "instructions": 89,
    "slots": [
     [
@@ -461,6 +498,10 @@
     "uav": 3,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 3 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "uav slots 3, game declares 1"
    ],
@@ -472,7 +513,7 @@
    "rpf_name": "im:CS_Texture2DArrayMipmap4_RGB_35426940_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 2.615,
+   "lift_ms": 1.471,
    "instructions": 122,
    "slots": [
     [
@@ -511,6 +552,10 @@
     "uav": 4,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 4 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "uav slots 4, game declares 1"
    ],
@@ -522,7 +567,7 @@
    "rpf_name": "im:CS_Texture2DArrayMipmap1_RGBA_0d1c2b26_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 0.712,
+   "lift_ms": 0.433,
    "instructions": 29,
    "slots": [
     [
@@ -546,6 +591,9 @@
     "uav": 1,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)"
+   ],
    "widening": [],
    "status": "valid",
    "detail": "Validation succeeded."
@@ -555,7 +603,7 @@
    "rpf_name": "im:CS_Texture2DArrayMipmap2_RGBA_ad956f74_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 1.305,
+   "lift_ms": 0.775,
    "instructions": 62,
    "slots": [
     [
@@ -584,6 +632,10 @@
     "uav": 2,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 2 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "uav slots 2, game declares 1"
    ],
@@ -595,7 +647,7 @@
    "rpf_name": "im:CS_Texture2DArrayMipmap3_RGBA_7e5ece2b_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 2.054,
+   "lift_ms": 1.172,
    "instructions": 104,
    "slots": [
     [
@@ -629,6 +681,10 @@
     "uav": 3,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 3 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "uav slots 3, game declares 1"
    ],
@@ -640,7 +696,7 @@
    "rpf_name": "im:CS_Texture2DArrayMipmap4_RGBA_a4f80f0b_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 2.856,
+   "lift_ms": 2.119,
    "instructions": 141,
    "slots": [
     [
@@ -679,6 +735,10 @@
     "uav": 4,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 4 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "uav slots 4, game declares 1"
    ],
@@ -690,7 +750,7 @@
    "rpf_name": "im:CS_Texture2DMipmap1_R_d27fbc1a_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 0.741,
+   "lift_ms": 0.475,
    "instructions": 31,
    "slots": [
     [
@@ -714,6 +774,9 @@
     "uav": 1,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)"
+   ],
    "widening": [],
    "status": "valid",
    "detail": "Validation succeeded."
@@ -723,7 +786,7 @@
    "rpf_name": "im:CS_Texture2DMipmap2_R_63038e69_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 0.967,
+   "lift_ms": 0.617,
    "instructions": 45,
    "slots": [
     [
@@ -752,6 +815,10 @@
     "uav": 2,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 2 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "uav slots 2, game declares 1"
    ],
@@ -763,7 +830,7 @@
    "rpf_name": "im:CS_Texture2DMipmap3_R_b73e89de_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 1.218,
+   "lift_ms": 0.939,
    "instructions": 62,
    "slots": [
     [
@@ -797,6 +864,10 @@
     "uav": 3,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 3 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "uav slots 3, game declares 1"
    ],
@@ -808,7 +879,7 @@
    "rpf_name": "im:CS_Texture2DMipmap4_R_bccc3060_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 1.573,
+   "lift_ms": 1.209,
    "instructions": 78,
    "slots": [
     [
@@ -847,6 +918,10 @@
     "uav": 4,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 4 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "uav slots 4, game declares 1"
    ],
@@ -858,7 +933,7 @@
    "rpf_name": "im:CS_Texture2DMipmap1_RG_013bc999_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 0.786,
+   "lift_ms": 0.503,
    "instructions": 30,
    "slots": [
     [
@@ -882,6 +957,9 @@
     "uav": 1,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)"
+   ],
    "widening": [],
    "status": "valid",
    "detail": "Validation succeeded."
@@ -891,7 +969,7 @@
    "rpf_name": "im:CS_Texture2DMipmap2_RG_c2d1e01c_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 1.075,
+   "lift_ms": 0.682,
    "instructions": 50,
    "slots": [
     [
@@ -920,6 +998,10 @@
     "uav": 2,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 2 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "uav slots 2, game declares 1"
    ],
@@ -931,7 +1013,7 @@
    "rpf_name": "im:CS_Texture2DMipmap3_RG_75f46e7d_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 1.531,
+   "lift_ms": 1.396,
    "instructions": 76,
    "slots": [
     [
@@ -965,6 +1047,10 @@
     "uav": 3,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 3 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "uav slots 3, game declares 1"
    ],
@@ -976,7 +1062,7 @@
    "rpf_name": "im:CS_Texture2DMipmap4_RG_51c43f7c_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 1.955,
+   "lift_ms": 2.178,
    "instructions": 98,
    "slots": [
     [
@@ -1015,6 +1101,10 @@
     "uav": 4,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 4 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "uav slots 4, game declares 1"
    ],
@@ -1026,7 +1116,7 @@
    "rpf_name": "im:CS_Texture2DMipmap1_RGB_20ca6d48_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 0.712,
+   "lift_ms": 0.569,
    "instructions": 29,
    "slots": [
     [
@@ -1050,6 +1140,9 @@
     "uav": 1,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)"
+   ],
    "widening": [],
    "status": "valid",
    "detail": "Validation succeeded."
@@ -1059,7 +1152,7 @@
    "rpf_name": "im:CS_Texture2DMipmap2_RGB_b3e45d1c_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 1.14,
+   "lift_ms": 0.857,
    "instructions": 55,
    "slots": [
     [
@@ -1088,6 +1181,10 @@
     "uav": 2,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 2 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "uav slots 2, game declares 1"
    ],
@@ -1099,7 +1196,7 @@
    "rpf_name": "im:CS_Texture2DMipmap3_RGB_a5bc75f1_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 1.766,
+   "lift_ms": 1.156,
    "instructions": 87,
    "slots": [
     [
@@ -1133,6 +1230,10 @@
     "uav": 3,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 3 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "uav slots 3, game declares 1"
    ],
@@ -1144,7 +1245,7 @@
    "rpf_name": "im:CS_Texture2DMipmap4_RGB_038137d9_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 2.228,
+   "lift_ms": 2.303,
    "instructions": 118,
    "slots": [
     [
@@ -1183,6 +1284,10 @@
     "uav": 4,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 4 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "uav slots 4, game declares 1"
    ],
@@ -1194,7 +1299,7 @@
    "rpf_name": "im:CS_Texture2DMipmap1_RGBA_0c205662_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 0.702,
+   "lift_ms": 0.576,
    "instructions": 27,
    "slots": [
     [
@@ -1218,6 +1323,9 @@
     "uav": 1,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)"
+   ],
    "widening": [],
    "status": "valid",
    "detail": "Validation succeeded."
@@ -1227,7 +1335,7 @@
    "rpf_name": "im:CS_Texture2DMipmap2_RGBA_746a5848_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 1.273,
+   "lift_ms": 0.855,
    "instructions": 60,
    "slots": [
     [
@@ -1256,6 +1364,10 @@
     "uav": 2,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 2 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "uav slots 2, game declares 1"
    ],
@@ -1267,7 +1379,7 @@
    "rpf_name": "im:CS_Texture2DMipmap3_RGBA_991bcc7b_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 2.004,
+   "lift_ms": 1.55,
    "instructions": 102,
    "slots": [
     [
@@ -1301,6 +1413,10 @@
     "uav": 3,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 3 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "uav slots 3, game declares 1"
    ],
@@ -1312,7 +1428,7 @@
    "rpf_name": "im:CS_Texture2DMipmap4_RGBA_c84bb738_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 2.687,
+   "lift_ms": 2.47,
    "instructions": 138,
    "slots": [
     [
@@ -1351,6 +1467,10 @@
     "uav": 4,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 4 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "uav slots 4, game declares 1"
    ],
@@ -1362,7 +1482,7 @@
    "rpf_name": "im:CS_CopyDepth_ad74dcab_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 0.461,
+   "lift_ms": 0.387,
    "instructions": 15,
    "slots": [
     [
@@ -1381,6 +1501,9 @@
     "uav": 1,
     "cbv": 0
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)"
+   ],
    "widening": [],
    "status": "valid",
    "detail": "Validation succeeded."
@@ -1390,7 +1513,7 @@
    "rpf_name": "im:CS_CopyDepthStencil_fbc475fa_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 0.588,
+   "lift_ms": 0.415,
    "instructions": 25,
    "slots": [
     [
@@ -1419,6 +1542,11 @@
     "uav": 2,
     "cbv": 0
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "srv range split per slot: 2 descriptors in the PC table, the game declares 1",
+    "uav range split per slot: 2 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "srv slots 2, game declares 1",
     "uav slots 2, game declares 1"
@@ -1431,7 +1559,7 @@
    "rpf_name": "im:CS_DepthCopy_9c3b492b_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 1.073,
+   "lift_ms": 0.666,
    "instructions": 49,
    "slots": [
     [
@@ -1455,6 +1583,9 @@
     "uav": 1,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)"
+   ],
    "widening": [],
    "status": "valid",
    "detail": "Validation succeeded."
@@ -1464,7 +1595,7 @@
    "rpf_name": "im:CS_DepthCopyDownsample_9c3b492b_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 1.28,
+   "lift_ms": 0.813,
    "instructions": 63,
    "slots": [
     [
@@ -1493,6 +1624,10 @@
     "uav": 2,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 2 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "uav slots 2, game declares 1"
    ],
@@ -1504,7 +1639,7 @@
    "rpf_name": "im:CS_DepthCopyDoubleDownsample_9c3b492b_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 1.719,
+   "lift_ms": 1.281,
    "instructions": 91,
    "slots": [
     [
@@ -1538,6 +1673,10 @@
     "uav": 3,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 3 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "uav slots 3, game declares 1"
    ],
@@ -1549,7 +1688,7 @@
    "rpf_name": "im:CS_DepthCopyDoubleDownsampleHalfWidth_9c3b492b_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 1.799,
+   "lift_ms": 0.99,
    "instructions": 94,
    "slots": [
     [
@@ -1583,6 +1722,10 @@
     "uav": 3,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 3 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "uav slots 3, game declares 1"
    ],
@@ -1594,7 +1737,7 @@
    "rpf_name": "im:CS_DepthDownsample_9c3b492b_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 0.908,
+   "lift_ms": 0.647,
    "instructions": 40,
    "slots": [
     [
@@ -1618,6 +1761,9 @@
     "uav": 1,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)"
+   ],
    "widening": [],
    "status": "valid",
    "detail": "Validation succeeded."
@@ -1627,7 +1773,7 @@
    "rpf_name": "im:CS_DepthDoubleDownsample_9c3b492b_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 1.322,
+   "lift_ms": 0.719,
    "instructions": 68,
    "slots": [
     [
@@ -1656,6 +1802,10 @@
     "uav": 2,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 2 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "uav slots 2, game declares 1"
    ],
@@ -1667,7 +1817,7 @@
    "rpf_name": "im:CS_DepthDoubleDownsampleHalfWidth_9c3b492b_Wrapped",
    "rs_sha256": "6d7fd31d026631ab5c796b657d85159d02fa2ecb33a912ba8b2c1c88a1ad6159",
    "caller": "0x247fe6d",
-   "lift_ms": 1.354,
+   "lift_ms": 0.816,
    "instructions": 71,
    "slots": [
     [
@@ -1696,6 +1846,10 @@
     "uav": 2,
     "cbv": 1
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)",
+    "uav range split per slot: 2 descriptors in the PC table, the game declares 1"
+   ],
    "widening": [
     "uav slots 2, game declares 1"
    ],
@@ -1707,7 +1861,7 @@
    "rpf_name": "im:CS_UIOverlayAlphaCompensation_a4006c24_Wrapped",
    "rs_sha256": "16a3165714a35eea5d1771e8f422d254fe331dd9b8a262faf6d70c5b1134849d",
    "caller": "0x247fe6d",
-   "lift_ms": 0.441,
+   "lift_ms": 0.334,
    "instructions": 14,
    "slots": [
     [
@@ -1721,6 +1875,9 @@
     "uav": 1,
     "cbv": 0
    },
+   "differences": [
+    "22 static samplers dropped (the GPU path samples with the reference filter, no sampler resource)"
+   ],
    "widening": [],
    "status": "valid",
    "detail": "Validation succeeded."

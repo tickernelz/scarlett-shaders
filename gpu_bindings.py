@@ -65,7 +65,10 @@ def layout(plan, rec):
     for param in rs["params"]:
         if param["kind"] == "descriptor_table":
             for rng in param["ranges"]:
-                bases.setdefault(rng["kind"], (rng["register"][0], int(rng["register"][1:]), rng["space"]))
+                base = (rng["register"][0], int(rng["register"][1:]), rng["space"])
+                if bases.setdefault(rng["kind"], base) != base:
+                    raise ValueError("%s: the game root signature has two %s ranges (%s and %s%d space %d)"
+                                     % (rec["rpf_name"], rng["kind"], bases[rng["kind"]], base[0], base[1], base[2]))
         elif param["kind"] == "constants":
             constants = param["count"]
     for slot in order:
@@ -118,13 +121,14 @@ def declarations(lay, dims, sizes):
 RANGE_KIND = {"srv": 0, "uav": 1, "cbv": 2}
 
 
-def ranges(lay):
-    return [(RANGE_KIND[kind], lay["counts"][kind], lay["bases"][kind][1], lay["bases"][kind][2], 1, 0)
-            for kind in KINDS if lay["counts"][kind]]
+def ranges(lay, offset_shift=0):
+    return [(RANGE_KIND[lay["slots"][slot]["kind"]], 1, int(lay["slots"][slot]["register"][1:]),
+             lay["slots"][slot]["space"], 1, slot + offset_shift)
+            for slot in lay["order"]]
 
 
-def signature(lay):
-    params = [(0, ranges(lay))]
+def signature(lay, offset_shift=0):
+    params = [(0, ranges(lay, offset_shift))]
     if lay["constants"]:
         params.append((1, (ROOT_REGISTER[1], 0, lay["constants"])))
     body = bytearray(struct.pack("<6I", VERSION, len(params), 24, 0, 0, 0))
@@ -143,6 +147,44 @@ def signature(lay):
     return b"DXBC" + bytes(16) + struct.pack("<IIII", 1, 36 + len(chunk), 1, 36) + chunk
 
 
+
+def signature_matches(blob, lay):
+    out = []
+    parsed = binding_plan_root_signature(blob)
+    params = parsed["params"]
+    want = ["descriptor_table"] + (["constants"] if lay["constants"] else [])
+    if [p["kind"] for p in params] != want:
+        out.append("emitted parameter kinds %s" % [p["kind"] for p in params])
+        return out
+    seen = set()
+    by_offset = {r["descriptor_offset"]: r for r in params[0]["ranges"]}
+    for slot in lay["order"]:
+        entry = lay["slots"][slot]
+        rng = by_offset.get(slot)
+        if rng is None:
+            out.append("no emitted range at table offset %d" % slot)
+            continue
+        if rng["count"] != 1:
+            out.append("range at offset %d has count %d" % (slot, rng["count"]))
+        if (rng["kind"], rng["register"], rng["space"]) != (entry["kind"], entry["register"], entry["space"]):
+            out.append("range at offset %d is %s %s space %d, the slot is %s %s space %d"
+                       % (slot, rng["kind"], rng["register"], rng["space"], entry["kind"], entry["register"], entry["space"]))
+        seen.add(slot)
+    extra = sorted(set(by_offset) - seen)
+    if extra:
+        out.append("emitted ranges with no slot: %s" % extra)
+    if lay["constants"]:
+        game = params[1]
+        if (game["register"], game["space"], game["count"]) != ("b%d" % ROOT_REGISTER[1], 0, lay["constants"]):
+            out.append("root constant %s space %d count %d" % (game["register"], game["space"], game["count"]))
+    return out
+
+
+def binding_plan_root_signature(blob):
+    import binding_plan
+    return binding_plan.root_signature(blob)
+
+
 def problems(game_rs, lay):
     out = []
     params = game_rs["params"]
@@ -151,13 +193,17 @@ def problems(game_rs, lay):
         out.append("parameter kinds %s differ from the game root signature %s"
                    % (want, [p["kind"] for p in params]))
         return out
-    game_ranges = {(r["kind"], r["register"], r["space"]) for r in params[0]["ranges"]}
+    ranges = params[0]["ranges"]
     for kind in KINDS:
         if not lay["counts"][kind]:
             continue
         letter, number, space = lay["bases"][kind]
-        if (kind, "%s%d" % (letter, number), space) not in game_ranges:
-            out.append("the game root signature has no %s range at %s%d space %d" % (kind, letter, number, space))
+        same = [r for r in ranges if r["kind"] == kind and r["space"] == space]
+        if not same:
+            out.append("the game root signature has no %s range in space %d" % (kind, space))
+        elif all(int(r["register"][1:]) != number for r in same):
+            out.append("the game root signature puts %s at %s space %d, the plan at %s%d space %d"
+                       % (kind, same[0]["register"], space, letter, number, space))
     if lay["constants"]:
         game = params[1]
         if (game["register"], game["space"], game["count"]) != ("b%d" % ROOT_REGISTER[1], 0, lay["constants"]):
@@ -169,8 +215,27 @@ def problems(game_rs, lay):
 def widening(game_rs, lay):
     out = []
     for rng in game_rs["params"][0]["ranges"]:
-        for kind in KINDS:
-            if lay["counts"].get(kind) and lay["bases"].get(kind, (None, None))[1] == int(rng["register"][1:]) \
-                    and lay["counts"][kind] > rng["count"]:
-                out.append("%s slots %d, game declares %d" % (kind, lay["counts"][kind], rng["count"]))
+        kind = rng["kind"]
+        if not lay["counts"].get(kind):
+            continue
+        letter, number, space = lay["bases"][kind]
+        if (rng["register"][0], int(rng["register"][1:]), rng["space"]) != (letter, number, space):
+            continue
+        if lay["counts"][kind] > rng["count"]:
+            out.append("%s slots %d, game declares %d" % (kind, lay["counts"][kind], rng["count"]))
+    return out
+
+
+def differences(game_rs, lay):
+    out = []
+    samplers = game_rs.get("static_samplers") or []
+    if samplers:
+        out.append("%d static samplers dropped (the GPU path samples with the reference filter, no sampler resource)" % len(samplers))
+    for kind in KINDS:
+        if lay["counts"][kind] and game_rs["params"][0]["ranges"]:
+            declared = [r["count"] for r in game_rs["params"][0]["ranges"]
+                        if r["kind"] == kind and r["register"] == lay["bases"][kind][0] + str(lay["bases"][kind][1])]
+            if declared and declared[0] != lay["counts"][kind]:
+                out.append("%s range split per slot: %d descriptors in the PC table, the game declares %d"
+                           % (kind, lay["counts"][kind], declared[0]))
     return out
