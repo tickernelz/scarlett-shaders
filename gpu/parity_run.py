@@ -541,13 +541,16 @@ def typed_compare(args):
         json.dump(results, f, indent=1)
     ok = [r for r in results if r["status"] == "ok"]
     emitted = [r for r in ok if r.get("dxgi") == "emitted text"]
+    bad_rows = [r for r in results if r["status"] != "ok" or r["mismatch"]]
     print(json.dumps({"formats": len(results), "measured": len(ok), "pass": sum(1 for r in ok if r["mismatch"] == 0),
                       "emitted": {"measured": len(emitted), "words": sum(r["words"] for r in emitted),
                                   "mismatch": sum(r["mismatch"] for r in emitted)},
                       "words": sum(r["words"] for r in ok), "mismatch": sum(r["mismatch"] for r in ok),
                       "failing": [r["name"] + ": " + r["first"] for r in ok if r["mismatch"]][:6],
                       "skipped": [r["name"] for r in results if r["status"] != "ok"]}, indent=1))
-    return 0
+    for row in bad_rows:
+        print("typed-compare fail: %s %s" % (row["name"], row.get("first") or row["status"]))
+    return 1 if bad_rows else 0
 
 
 PROBE_VS = """struct O { float4 pos0 : SV_Position; float4 param0 : TEXCOORD0; float4 param1 : TEXCOORD1; };
