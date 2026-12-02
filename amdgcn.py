@@ -271,6 +271,7 @@ def format_of(w):
 
 
 LONG_FORMATS = {"vop3", "vop3p", "exp", "mubuf", "mtbuf", "smem", "ds", "flat", "mimg"}
+VOP3_INTRP = {0x742, 0x75A}
 
 def MIMG_NSA(w):
     return (w >> 1) & 3
@@ -557,6 +558,12 @@ def decode_at(words, pos):
                   "src0": src9(w1 & 0x1FF, w2 if n == 3 else None),
                   "src1": src9((w1 >> 9) & 0x1FF, w2 if n == 3 else None),
                   "src2": src9((w1 >> 18) & 0x1FF, w2 if n == 3 else None)}
+        if fmt == "vop3" and opcode in VOP3_INTRP:
+            field = w1 & 0xFF
+            fields["attr"] = field & 0x3F
+            fields["attrchan"] = (field >> 6) & 3
+            fields["high"] = bool((w1 >> 8) & 1)
+            del fields["src0"]
         name = OPCODES.get((fmt, opcode))
     elif fmt == "exp":
         fields = {"target": (w >> 4) & 0x3F, "en": tuple(bool((w >> k) & 1) for k in range(4)),
