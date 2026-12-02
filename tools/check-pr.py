@@ -25,8 +25,8 @@ INDONESIAN = re.compile(
 )
 COMMENT = re.compile(r"<!--.*?-->", re.S)
 FENCE_LINE = re.compile(r"^\s*(```|~~~)")
-HEADING = re.compile(r"^#{1,2}\s+(.+?)\s*#*\s*$")
-ITEM = re.compile(r"^\s*[-*+]\s+\[([ xX])\]\s*(.*?)\s*$")
+HEADING = re.compile(r"^#{1,2}\s+(\S.*)$")
+ITEM = re.compile(r"^\s*[-*+]\s+\[([ xX])\]\s*(.*)$")
 WORD = re.compile(r"[A-Za-z][A-Za-z'-]+")
 INLINE_CODE = re.compile(r"`([^`\n]+)`")
 COMMAND = re.compile(
@@ -72,7 +72,7 @@ def split_sections(text):
         elif not fenced:
             heading = HEADING.match(line)
             if heading:
-                title = heading.group(1).strip()
+                title = heading.group(1).rstrip().rstrip("#").rstrip()
                 name = title.lower()
                 if name not in found:
                     order.append(title)
@@ -120,7 +120,7 @@ def load_template(path):
     for line in sections["checklist"].split("\n"):
         item = ITEM.match(line)
         if item:
-            labels.append(item.group(2))
+            labels.append(item.group(2).rstrip())
     return order, [p for p in placeholders if p], labels
 
 
@@ -164,7 +164,7 @@ def check_title(title):
 def check_checklist(text, labels):
     findings = []
     items = [ITEM.match(line) for line in text.split("\n")]
-    items = [(item.group(1) != " ", item.group(2)) for item in items if item]
+    items = [(item.group(1) != " ", item.group(2).rstrip()) for item in items if item]
     if not items:
         return [("checklist-removed", "the checklist has no items")]
     matched = set()

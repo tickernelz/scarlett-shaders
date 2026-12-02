@@ -130,6 +130,19 @@ class CheckPullRequest(unittest.TestCase):
         self.assertIn("section-empty:", result.stdout)
         self.assertIn("checklist-reason:", result.stdout)
 
+    def test_long_space_runs_finish_quickly(self):
+        text = body() + "## a" + " " * 20000 + "b\n- [x] a" + " " * 60000 + "b\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "body.md"
+            path.write_text(text)
+            result = subprocess.run(
+                [sys.executable, str(CHECKER), "--title", TITLE, "--body-file", str(path)],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_body_from_environment(self):
         result = subprocess.run(
             [sys.executable, str(CHECKER)],
