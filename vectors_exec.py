@@ -284,6 +284,43 @@ def exec_ops():
                 bits_got = bits(value) if isinstance(value, float) else value
                 if not ev.same_bits(want, bits_got):
                     bad7 += 1
+    code8 = [
+        ins(0, "vintrp", "v_interp_p2_f32", 1, 4, {"vdst": 1, "vaddr": 2, "attr": 0, "attrchan": 0}),
+        ins(4, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 2, "src0": amdgcn.Operand("fconst", 0.5)}),
+        ins(8, "vopc", "v_cmp_lt_f32", 0x01, 4, {"src0": amdgcn.Operand("vgpr", 1), "src1": amdgcn.Operand("vgpr", 2), "sdst": 106}),
+        ins(12, "sop1", "s_and_saveexec_b64", 0x24, 4, {"sdst": 4, "ssrc0": 106}),
+        ins(16, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 3, "src0": amdgcn.Operand("fconst", 2.0)}),
+        ins(20, "exp", "exp", 0, 8, {"target": 0, "en": (True, True, False, False), "done": True,
+                                     "compr": False, "vm": True, "src": [3, 3, 0, 0]}),
+        ins(28, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0}),
+    ]
+    lifter8, decoded8 = lift.lift_function(None, "ps", {"ps_input_ena": 0}, ins=code8)
+    text8 = lifter8.render()
+    bad8 = 0
+    dead8 = []
+    for lane in range(8):
+        isa = ev.Isa(decoded8, lane, 0, ps_ena=0, stage="ps")
+        isa.run()
+        hl = ev.render_env(text8, lane)
+        got = pixel_out(hl)
+        if isa.valid == 0:
+            dead8.append(lane)
+        if set(got) != set(isa.out):
+            bad8 += 1
+            continue
+        for tgt in isa.out:
+            for k in range(4):
+                want = isa.out[tgt][k]
+                if want is None:
+                    continue
+                value = got[tgt][k]
+                bits_got = bits(value) if isinstance(value, float) else value
+                if not ev.same_bits(want, bits_got):
+                    bad8 += 1
+    rows.append(("exec saveexec alone predicates the export",
+                 "ok" if bad8 == 0 and 0 < len(dead8) < 8
+                 else "mismatch=%d dead=%s" % (bad8, dead8)))
+
     rows.append(("exec masked by a scalar mov predicates the export",
                  "ok" if bad7 == 0 and live7 == 0
                  else "mismatch=%d live=%d/0" % (bad7, live7)))

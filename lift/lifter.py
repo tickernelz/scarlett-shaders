@@ -237,6 +237,10 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
     def masks_exec(i):
         if (i.name or "").startswith("v_cmpx"):
             return True
+        if i.name in ("s_and_saveexec_b64", "s_or_saveexec_b64"):
+            return True
+        if i.format == "sop1" and i.name == "s_mov_b64" and i.fields["sdst"] == 126 and i.fields["ssrc0"] < 128:
+            return True
         if i.format in ("sop1", "sop2", "sopk"):
             return i.fields.get("sdst") in (126, 127)
         return False
