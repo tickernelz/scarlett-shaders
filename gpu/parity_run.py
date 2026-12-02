@@ -59,9 +59,9 @@ def init_lines(text, vid):
 def oracle(text, ins, vid, stage=None, cost=None):
     v, s = init_lines(text, vid)
     v[0] = vid
-    state = evaluate.Isa(ins, vid, regs=(v, s, 0), stage=stage, ulp_cost=cost)
+    state = evaluate.Isa(ins, vid, regs=(v, s, 0), stage=stage)
     out = state.run()
-    return out, state.out_tol
+    return out, {}
 
 
 def gs_source(outs):
@@ -123,6 +123,7 @@ def memory_uses(text):
 
 
 def prepare(args):
+    evaluate.set_flush(args.denorm == "flush")
     os.makedirs(args.dir, exist_ok=True)
     for sub in ("hlsl", "dxil", "gs", "so", "logs"):
         os.makedirs(os.path.join(args.dir, sub), exist_ok=True)
@@ -212,9 +213,12 @@ def prepare(args):
     indices = list(range(args.vertices))
     with open(os.path.join(args.dir, "indices.bin"), "wb") as f:
         f.write(struct.pack("<%dI" % len(indices), *indices))
-    words = [evaluate.mem_word(4 * k) for k in range(evaluate.MEM_WINDOW // 4 + 1)]
+    words = int(os.environ.get("MS_MEM_WORDS", "65536"))
     with open(os.path.join(args.dir, "mem.bin"), "wb") as f:
-        f.write(struct.pack("<%dI" % len(words), *words))
+        f.write(struct.pack("<%dI" % words, *[evaluate.mem_word(4 * k) for k in range(words)]))
+    with open(os.path.join(args.dir, "run.json"), "w") as f:
+        json.dump({"denorm": args.denorm, "stage": args.stage, "count": args.count,
+                   "vertices": args.vertices}, indent=1)
     counts = {}
     for r in rows:
         counts[r["status"]] = counts.get(r["status"], 0) + 1
@@ -248,6 +252,16 @@ def ulp_table():
 
 
 def compare(args):
+    recorded = None
+    run_path = os.path.join(args.dir, "run.json")
+    if os.path.exists(run_path):
+        with open(run_path) as f:
+            recorded = json.load(f).get("denorm")
+    if recorded != args.denorm:
+        print(json.dumps({"error": "denorm mode mismatch" if recorded else "no recorded denorm mode",
+                          "recorded": recorded, "run": args.denorm}))
+        return 2
+    evaluate.set_flush(args.denorm == "flush")
     if args.mem_offset:
         mem_word_orig = evaluate.mem_word
         evaluate.mem_word = lambda a: mem_word_orig(a + args.mem_offset)
@@ -839,6 +853,7 @@ def main():
     p.add_argument("--stage", default="VS")
     p.add_argument("--vertices", type=int, default=63)
     p.add_argument("--path-prefix", default="")
+    p.add_argument("--denorm", choices=("flush", "preserve"), default="flush")
     p.set_defaults(fn=prepare)
     pr = sub.add_parser("probe")
     pr.add_argument("--dir", required=True)
@@ -868,6 +883,7 @@ def main():
     c.add_argument("--mem-offset", type=int, default=0)
     c.add_argument("--nudge", type=int, default=0, help="add N ulps to every compared word: negative control for the tolerance")
     c.add_argument("--force-budget", type=int, default=0, help="override the per-word budget: comparator control on real readback")
+    c.add_argument("--denorm", choices=("flush", "preserve"), default="flush")
     c.set_defaults(fn=compare)
     args = ap.parse_args()
     return args.fn(args)
