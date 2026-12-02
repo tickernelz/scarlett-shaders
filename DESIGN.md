@@ -516,3 +516,40 @@ equivalent, 0 plan mismatches).
 - **Negative controls.** A plan whose `16a31657` loses its root constant fails `tests/test_binding_plan.py` and makes
   `cs_gate.py` report `plan_mismatch` for that shader; with the RSRC2 count check in `layout()` removed, the unit test that
   feeds RSRC2 one SGPR short fails.
+
+## 17. GPU-path bindings: the compute lifter loads through the plan (ZHA-8665)
+
+`lift.lift_function(code, "cs", sig, bindings=layout)` emits a second HLSL for each compute shader: the same body, but every
+memory access goes through a declared resource instead of the CPU reference model (`g_mem` ByteAddressBuffer, `g_out`
+RWByteAddressBuffer). The CPU model stays the evaluator's subject (`cs_gate.py`, unchanged, 42/42).
+
+- **Layout** (`gpu_bindings.layout`). Slots come from `compute_binding_plan.json` section 16. `image_read` resolves to SRV
+  (measured there); two kinds on one slot, or a kind with no PC binding, are refused. Each slot gets a per-kind ordinal and a
+  register: the base register and space of the game root signature's range for that kind (`t266`/`u23`/`b27` space 1 for
+  `6d7fd31d`; `u55` space 1 for `16a31657`), plus its ordinal. Counts are the slots used, not the game's declared 1.
+- **Declared resources.** SRV slots are `Texture2D<uint4>` (or `Texture2DArray<uint4>`), UAV slots `RWTexture2D<uint4>`,
+  CBV slots a `cbuffer` of `uint4` sized to the largest byte offset the shader reads. `16a31657` keeps its root constant:
+  `cbuffer g_rootc : register(b502, space0)`. Texel size is 16 bytes, the model's layout.
+- **Body rewrite.** A table load (`s_load_* sX, s[4:5], off`) records slot = off/32 and emits no words; the image op that
+  consumes `sX` loads through that slot (`Texture2D.Load`, `RWTexture2D[i]`) and takes its width/height from
+  `GetDimensions`, replacing the descriptor dword the CPU model reads. `s_buffer_load_*` becomes a dword read from the CBV
+  (`_pick(g_cbN[i >> 2], i & 3)`). Sampling keeps the reference bilinear math (`img_sample4`) on real loads, so the GPU path is
+  the same function as the evaluator, not a second model. A scalar register that is neither a group id, a root constant, nor
+  written by the shader itself is refused (`gpu_sgpr_sN`), and so is a table load outside the plan or with a non-zero soffset.
+- **Root signature contract.** `gpu_bindings.signature` writes one RTS0 1.1 blob per shader: one descriptor table with one
+  range per kind used (the game's base register and space, count = slots) plus the constants parameter `b502` where the game
+  has one. `binding_plan.root_signature` parses it back, so the emitter and the S4a parser agree by construction.
+  `gpu_bindings.problems` compares it with the game root signature for the PSO: parameter kinds and order, every range at the
+  game's register and space, the root constant unchanged. `gpu_bindings.widening` names the ranges the game declares with
+  count 1 while the shader reads more slots (30 of 42 shaders widen a UAV or CBV range) instead of hiding that.
+- **Measured** (`gpu_gate.py <zha8624 dump> <shaders.rpf> <workdir> <out.json>`): 42/42 lift, declare resources only from the
+  plan, carry no `g_mem`/`g_out`, pass dxc and dxv, and match their own signature (0 binding mismatches). The CPU gate is
+  unchanged: 42/42 valid and 42/42 equivalent. 30 shaders widen a game range; the other 12 read at most one slot per kind.
+- **Negative controls.** A plan with slot 1 of `CS_Texture2DArrayMipmap1_R` relabelled `cbv` makes the lifter refuse that
+  shader (`image_store_on_cbv`), gpu_gate 41/42. Unit tests in `tests/test_gpu_bindings.py` refuse an unknown slot kind, two
+  kinds on one slot, a table load outside the plan, and a game root signature with a range removed; and require the math
+  helpers shared between the two preludes to stay byte-identical.
+- **Not covered yet.** Sampler state: `image_sample_l`'s sampler descriptor (`ssamp`) and the descriptor's own format are not
+  consumed; the path assumes 16-byte texels and the reference bilinear filter. Real output still needs the GPU readback gate
+  of section 6; S5 wraps these DXIL modules into PC compute PSOs with the signature above.
+

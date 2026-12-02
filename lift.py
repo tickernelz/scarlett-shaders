@@ -2,6 +2,7 @@
 import re
 import struct
 import amdgcn
+import gpu_bindings
 from amdgcn import Operand
 
 S_ENDPGM = 1
@@ -196,9 +197,10 @@ TESTED = {
 
 
 
-PRELUDE = """ByteAddressBuffer g_mem : register(t0);
+PRELUDE_HEAD = """ByteAddressBuffer g_mem : register(t0);
 uint _ld(uint a) { return g_mem.Load(a); }
-uint _mix(uint x) { x = (x ^ (x >> 16)) * 0x7FEB352Du; x = (x ^ (x >> 15)) * 0x846CA68Bu; return x ^ (x >> 16); }
+"""
+PRELUDE_MATH = """uint _mix(uint x) { x = (x ^ (x >> 16)) * 0x7FEB352Du; x = (x ^ (x >> 15)) * 0x846CA68Bu; return x ^ (x >> 16); }
 uint _rc(uint v, uint k) { return _mix(v * 0xC2B2AE35u + k * 0x27D4EB2Fu); }
 uint f16_rtz(float x) { uint b = asuint(x); uint s = (b >> 16) & 0x8000u; uint e = (b >> 23) & 0xFFu; uint m = b & 0x7FFFFFu;
     if (e == 0xFFu) { return s | 0x7C00u | (m != 0u ? 0x200u : 0u); }
@@ -228,11 +230,13 @@ float f(uint v) { return asfloat(v); }
 float mul_legacy(float a, float b) { return (a == 0.0 || b == 0.0) ? 0.0 : a * b; }
 float mad_legacy(float a, float b, float c) { return mul_legacy(a, b) + c; }
 uint funnelshift_r(uint lo, uint hi, uint s) { uint sh = s & 31u; return (sh == 0u) ? lo : ((hi << (32u - sh)) | (lo >> sh)); }
-uint img_clamp(int x, uint n) { return (uint)(x < 0 ? 0 : (x >= (int)n ? (int)n - 1 : x)); }
+"""
+PRELUDE_IMAGE = """uint img_clamp(int x, uint n) { return (uint)(x < 0 ? 0 : (x >= (int)n ? (int)n - 1 : x)); }
 float img_floor(float x) { return (x != x || x > 1e9f || x < -1e9f) ? 0.0 : floor(x); }
 int img_int(float x) { return (x != x || x > 1e9f || x < -1e9f) ? 0 : (int)x; }
-uint img_word(uint base, uint w, uint h, uint x, uint y, uint c) { return _ld(base + (((y * w + x) << 4) + (c << 2))); }
-float img_lerp(float a, float b, float t) { return a + (b - a) * t; }
+"""
+PRELUDE_LERP = """float img_lerp(float a, float b, float t) { return a + (b - a) * t; }"""
+PRELUDE_IMAGE_MEM = """uint img_word(uint base, uint w, uint h, uint x, uint y, uint c) { return _ld(base + (((y * w + x) << 4) + (c << 2))); }
 uint img_load2(uint base, uint w, uint h, float s, float t, uint c) { return img_word(base, w, h, img_clamp(img_int(s), w), img_clamp(img_int(t), h), c); }
 uint img_sample2(uint base, uint w, uint h, float s, float t, uint c) {
     float u = s * (float)w - 0.5;
@@ -257,17 +261,32 @@ uint img_gather2(uint base, uint w, uint h, float s, float t, uint c, uint k) {
     return img_word(base, w, h, img_clamp(xi, w), img_clamp(yi, h), c);
 }
 """
+PRELUDE = "\n".join([PRELUDE_HEAD, PRELUDE_MATH, PRELUDE_IMAGE, PRELUDE_LERP, PRELUDE_IMAGE_MEM])
 
-PRELUDE_CS = """RWByteAddressBuffer g_out : register(u0);
-groupshared uint g_lds[4096];
+PRELUDE_GPU_IMAGE = """
+uint _pick(uint4 v, uint c) { return c == 0u ? v.x : (c == 1u ? v.y : (c == 2u ? v.z : v.w)); }
+uint4 _set(uint4 v, uint c, uint x) { if (c == 0u) { v.x = x; } else if (c == 1u) { v.y = x; } else if (c == 2u) { v.z = x; } else { v.w = x; } return v; }
+uint img_sample4(uint4 t00, uint4 t10, uint4 t01, uint4 t11, float du, float dv, uint c) {
+    float a = asfloat(_pick(t00, c));
+    float b = asfloat(_pick(t10, c));
+    float d = asfloat(_pick(t01, c));
+    float e = asfloat(_pick(t11, c));
+    return asuint(img_lerp(img_lerp(a, b, du), img_lerp(d, e, du), dv));
+}
+"""
+PRELUDE_GPU = "\n".join([PRELUDE_MATH, PRELUDE_IMAGE, PRELUDE_LERP, PRELUDE_GPU_IMAGE])
+
+PRELUDE_CS_OUT = """RWByteAddressBuffer g_out : register(u0);
+void _st(uint a, uint v) { g_out.Store(a & 0xFFFFFFFCu, v); }"""
+PRELUDE_CS_SHARED = """groupshared uint g_lds[4096];
 groupshared uint g_swz[256];
 void _sput(uint i, uint v) { g_swz[i & 255u] = v; }
 uint _sget(uint i) { return g_swz[i & 255u]; }
-void _st(uint a, uint v) { g_out.Store(a & 0xFFFFFFFCu, v); }
 uint _lds(uint a) { return g_lds[(a >> 2) & 4095u]; }
 void _sts(uint a, uint v) { g_lds[(a >> 2) & 4095u] = v; }
 void _bar() { GroupMemoryBarrierWithGroupSync(); }
-uint img_addr2(uint base, uint w, uint h, uint x, uint y, uint c) { return base + (((y * w + x) << 4) + (c << 2)); }
+"""
+PRELUDE_CS_ADDR = """uint img_addr2(uint base, uint w, uint h, uint x, uint y, uint c) { return base + (((y * w + x) << 4) + (c << 2)); }
 uint img_addr3(uint base, uint w, uint h, uint z, uint x, uint y, uint c) { return base + ((((z * h + y) * w + x) << 4) + (c << 2)); }
 uint img_word3(uint base, uint w, uint h, uint z, uint x, uint y, uint c) { return _ld(img_addr3(base, w, h, z, x, y, c)); }
 uint img_load3(uint base, uint w, uint h, uint z, float s, float t, uint c) { return img_word3(base, w, h, z, img_clamp(img_int(s), w), img_clamp(img_int(t), h), c); }
@@ -294,6 +313,8 @@ uint img_gather3(uint base, uint w, uint h, uint z, float s, float t, uint c, ui
     return img_word3(base, w, h, z, img_clamp(xi, w), img_clamp(yi, h), c);
 }
 """
+PRELUDE_CS = "\n".join([PRELUDE_CS_OUT, PRELUDE_CS_SHARED, PRELUDE_CS_ADDR])
+
 
 def cs_layout(rsrc2):
     if rsrc2 is None:
@@ -307,8 +328,15 @@ def cs_layout(rsrc2):
 
 
 class Lifter(object):
-    def __init__(self, stage, sig=None):
+    def __init__(self, stage, sig=None, bindings=None):
         self.stage = stage
+        self.gpu = bindings
+        if bindings is not None and stage != "cs":
+            raise Unsupported("gpu_bindings_stage_%s" % stage, 0)
+        self.table = {}
+        self.sgpr_written = set()
+        self.image_dims = {}
+        self.cbv_extent = {}
         self.sig = sig or {}
         self.sig_in = [e for e in self.sig.get("in") or [] if not e["system"]]
         self.sig_regs = []
@@ -836,6 +864,9 @@ class Lifter(object):
             if count is None:
                 raise Unsupported(name, ins.offset)
             soff = "s%d" % (f["soffset"] >> 1) if f["soffset"] != SMEM_NULL_SOFFSET else "0u"
+            if self.gpu is not None:
+                self.gpu_smem(name, f, count, soff, ins)
+                return
             self.load_words(["s%d" % (f["sdst"] + k) for k in range(count)],
                             "s%d + %s + 0x%Xu" % (f["sbase"], soff, f["offset"]))
             return
@@ -874,6 +905,9 @@ class Lifter(object):
         f = ins.fields
         if ins.name == IMAGE_STORE:
             self.image_store(ins)
+            return
+        if self.gpu is not None:
+            self.gpu_image(ins)
             return
         kind = IMAGE_OPS.get(ins.name)
         if kind is None:
@@ -919,6 +953,9 @@ class Lifter(object):
 
     def image_store(self, ins):
         f = ins.fields
+        if self.gpu is not None:
+            self.gpu_image_store(ins)
+            return
         if f["dim"] not in (IMAGE_DIM_2D, IMAGE_DIM_2D_ARRAY):
             raise Unsupported("image_dim_%d" % f["dim"], ins.offset)
         if f["tfe"] or f["lwe"]:
@@ -939,6 +976,155 @@ class Lifter(object):
             if not (f["dmask"] >> k) & 1:
                 continue
             self.body.append("    _st(%s, %du), %s);" % (call, k, self.v(f["vdst"] + k)))
+
+    def gpu_require(self, reg, ins):
+        slot = self.table.get(reg)
+        if slot is None:
+            raise Unsupported("gpu_s%d_unbound" % reg, ins.offset)
+        return self.gpu["slots"][slot]
+
+    def gpu_dims(self, entry, array, tag, ins):
+        dim = "arr" if array else "2d"
+        known = self.image_dims.setdefault(entry["slot"], dim)
+        if known != dim:
+            raise Unsupported("gpu_slot_%d_mixed_dim" % entry["slot"], ins.offset)
+        name = gpu_bindings.resource_name(entry)
+        w, h = "gw%d" % tag, "gh%d" % tag
+        if array:
+            self.body.append("    uint %s, %s, %s;" % (w, h, "ge%d" % tag))
+            self.body.append("    %s.GetDimensions(%s, %s, %s);" % (name, w, h, "ge%d" % tag))
+        else:
+            self.body.append("    uint %s, %s;" % (w, h))
+            self.body.append("    %s.GetDimensions(%s, %s);" % (name, w, h))
+        return w, h
+
+    def gpu_texel(self, entry, array, x, y, z):
+        name = gpu_bindings.resource_name(entry)
+        if entry["kind"] == "uav":
+            return "%s[%s]" % (name, "int3(%s, %s, %s)" % (x, y, z) if array else "int2(%s, %s)" % (x, y))
+        return "%s.Load(%s)" % (name, "int4(%s, %s, %s, 0)" % (x, y, z) if array else "int3(%s, %s, 0)" % (x, y))
+
+    def gpu_smem(self, name, f, count, soff, ins):
+        if name.startswith("s_buffer_load"):
+            entry = self.gpu_require(f["sbase"], ins)
+            if entry["kind"] != "cbv":
+                raise Unsupported("gpu_sbuffer_%s" % entry["kind"], ins.offset)
+            if soff != "0u":
+                raise Unsupported("gpu_sbuffer_soffset", ins.offset)
+            base = f["offset"] >> 2
+            self.cbv_extent[entry["slot"]] = max(self.cbv_extent.get(entry["slot"], 0), base + count)
+            for k in range(count):
+                self.body.append("    s%d = _pick(%s[%du], %du);"
+                                 % (f["sdst"] + k, gpu_bindings.buffer_name(entry), (base + k) >> 2, (base + k) & 3))
+                self.sgpr_written.add(f["sdst"] + k)
+            return
+        if f["sbase"] != self.gpu["table_sgpr"]:
+            raise Unsupported("gpu_sload_s%d" % f["sbase"], ins.offset)
+        if soff != "0u":
+            raise Unsupported("gpu_sload_soffset", ins.offset)
+        if f["offset"] % gpu_bindings.SLOT_BYTES:
+            raise Unsupported("gpu_sload_unaligned", ins.offset)
+        slot = f["offset"] // gpu_bindings.SLOT_BYTES
+        if slot not in self.gpu["slots"]:
+            raise Unsupported("gpu_slot_%d_unplanned" % slot, ins.offset)
+        self.table[f["sdst"]] = slot
+
+    def gpu_coords(self, f, array):
+        if f["a16"]:
+            if array:
+                raise Unsupported("image_a16_array", self.offset)
+            self.temps += 1
+            packed = "k%d" % self.temps
+            self.body.append("    uint %s = %s;" % (packed, self.v(f["vaddr"])))
+            return "f16tof32(%s & 0xFFFFu)" % packed, "f16tof32(%s >> 16)" % packed, None
+        regs = self.image_coords(f, 3 if array else 2)
+        return "f(%s)" % regs[0], "f(%s)" % regs[1], ("img_int(f(%s))" % regs[2]) if array else None
+
+    def gpu_image(self, ins):
+        f = ins.fields
+        kind = IMAGE_OPS.get(ins.name)
+        if kind is None:
+            raise Unsupported(ins.name, ins.offset)
+        if f["dim"] not in (IMAGE_DIM_2D, IMAGE_DIM_2D_ARRAY):
+            raise Unsupported("image_dim_%d" % f["dim"], ins.offset)
+        if f["tfe"] or f["lwe"]:
+            raise Unsupported("image_%s" % ("tfe" if f["tfe"] else "lwe"), ins.offset)
+        if f["dmask"] == 0:
+            raise Unsupported("image_dmask_0", ins.offset)
+        array = f["dim"] == IMAGE_DIM_2D_ARRAY
+        entry = self.gpu_require(f["srsrc"], ins)
+        if entry["kind"] == "cbv":
+            raise Unsupported("image_on_cbv_slot", ins.offset)
+        self.temps += 1
+        n = self.temps
+        w, h = self.gpu_dims(entry, array, n, ins)
+        s, t, z = self.gpu_coords(f, array)
+        load = lambda x, y: self.gpu_texel(entry, array, x, y, z if z is not None else "0")
+        self.body.append("    float gu%d = %s * f(%s) - 0.5;" % (n, s, w))
+        self.body.append("    float gv%d = %s * f(%s) - 0.5;" % (n, t, h))
+        if kind == "gather":
+            if bin(f["dmask"]).count("1") != 1:
+                raise Unsupported("image_gather_dmask", ins.offset)
+            chan = (f["dmask"] & -f["dmask"]).bit_length() - 1
+            for k in range(4):
+                self.body.append("    int xi%d_%d = img_int(img_floor(gu%d)) + (int)(%du & 1u);" % (n, k, n, k))
+                self.body.append("    int yi%d_%d = img_int(img_floor(gv%d)) + (int)(%du >> 1);" % (n, k, n, k))
+                self.body.append("    uint4 g%d_%d = %s;" % (n, k, load("img_clamp(xi%d_%d, %s)" % (n, k, w), "img_clamp(yi%d_%d, %s)" % (n, k, h))))
+                self.body.append("    v%d = _pick(g%d_%d, %du);" % (f["vdst"] + k, n, k, chan))
+                self.defined.add(f["vdst"] + k)
+            return
+        self.body.append("    float gfu%d = img_floor(gu%d);" % (n, n))
+        self.body.append("    float gfv%d = img_floor(gv%d);" % (n, n))
+        if kind == "sample":
+            taps = (("00", "img_clamp(img_int(gfu%d), %s)" % (n, w), "img_clamp(img_int(gfv%d), %s)" % (n, h)),
+                    ("10", "img_clamp(img_int(gfu%d + 1.0), %s)" % (n, w), "img_clamp(img_int(gfv%d), %s)" % (n, h)),
+                    ("01", "img_clamp(img_int(gfu%d), %s)" % (n, w), "img_clamp(img_int(gfv%d + 1.0), %s)" % (n, h)),
+                    ("11", "img_clamp(img_int(gfu%d + 1.0), %s)" % (n, w), "img_clamp(img_int(gfv%d + 1.0), %s)" % (n, h)))
+            for tag, xe, ye in taps:
+                self.body.append("    uint4 t%s%d = %s;" % (tag, n, load(xe, ye)))
+            for k in range(4):
+                if not (f["dmask"] >> k) & 1:
+                    continue
+                self.body.append("    v%d = img_sample4(t00%d, t10%d, t01%d, t11%d, gu%d - gfu%d, gv%d - gfv%d, %du);"
+                                 % (f["vdst"] + k, n, n, n, n, n, n, n, n, k))
+                self.defined.add(f["vdst"] + k)
+            return
+        self.body.append("    uint4 l%d = %s;" % (n, load("img_clamp(img_int(%s), %s)" % (s, w), "img_clamp(img_int(%s), %s)" % (t, h))))
+        for k in range(4):
+            if not (f["dmask"] >> k) & 1:
+                continue
+            self.body.append("    v%d = _pick(l%d, %du);" % (f["vdst"] + k, n, k))
+            self.defined.add(f["vdst"] + k)
+
+    def gpu_image_store(self, ins):
+        f = ins.fields
+        if f["dim"] not in (IMAGE_DIM_2D, IMAGE_DIM_2D_ARRAY):
+            raise Unsupported("image_dim_%d" % f["dim"], ins.offset)
+        if f["tfe"] or f["lwe"]:
+            raise Unsupported("image_%s" % ("tfe" if f["tfe"] else "lwe"), ins.offset)
+        if f["dmask"] == 0:
+            raise Unsupported("image_dmask_0", ins.offset)
+        if f["a16"]:
+            raise Unsupported("image_a16_array", ins.offset)
+        array = f["dim"] == IMAGE_DIM_2D_ARRAY
+        entry = self.gpu_require(f["srsrc"], ins)
+        if entry["kind"] != "uav":
+            raise Unsupported("image_store_on_%s" % entry["kind"], ins.offset)
+        dim = "arr" if array else "2d"
+        if self.image_dims.setdefault(entry["slot"], dim) != dim:
+            raise Unsupported("gpu_slot_%d_mixed_dim" % entry["slot"], ins.offset)
+        self.temps += 1
+        n = self.temps
+        regs = self.image_coords(f, 3 if array else 2)
+        index = "int3(%s, %s, %s)" % (regs[0], regs[1], ("int(%s)" % regs[2]) if array else "0") if array \
+            else "int2(int(%s), int(%s))" % (regs[0], regs[1])
+        name = gpu_bindings.resource_name(entry)
+        self.body.append("    uint4 gt%d = %s[%s];" % (n, name, index))
+        for k in range(4):
+            if not (f["dmask"] >> k) & 1:
+                continue
+            self.body.append("    gt%d = _set(gt%d, %du, v%d);" % (n, n, k, f["vdst"] + k))
+        self.body.append("    %s[%s] = gt%d;" % (name, index, n))
 
     def ds(self, ins):
         f = ins.fields
@@ -1034,7 +1220,11 @@ class Lifter(object):
             used_s.update(int(k) for k in re.findall(r"\bs(\d+)\b", line))
         if cs:
             params = ["uint3 tid : SV_GroupThreadID", "uint3 gid : SV_GroupID"]
-            lines = [PRELUDE, PRELUDE_CS]
+            if self.gpu is None:
+                lines = [PRELUDE, PRELUDE_CS]
+            else:
+                sizes = {slot: (extent + 3) // 4 for slot, extent in self.cbv_extent.items()}
+                lines = [PRELUDE_GPU, PRELUDE_CS_SHARED] + gpu_bindings.declarations(self.gpu, self.image_dims, sizes)
         else:
             if self.stage == "ps":
                 if self.sig_regs:
@@ -1065,9 +1255,23 @@ class Lifter(object):
                     lines.append("    uint v%d = tid.%s;" % (idx, "xyz"[idx]))
                 else:
                     lines.append("    uint v%d = 0u;" % idx)
-        for idx in sorted(used_s):
+        assigned_s = set()
+        for line in body_lines:
+            match = re.match(r"\s*s(\d+)\s*=", line)
+            if match:
+                assigned_s.add(int(match.group(1)))
+        for idx in sorted(used_s | assigned_s):
             if cs and idx in self.group_regs:
                 lines.append("    uint s%d = gid.%s;" % (idx, "xyz"[self.group_regs.index(idx)]))
+            elif self.gpu is not None:
+                if idx in self.sgpr_written or idx in assigned_s:
+                    lines.append("    uint s%d = 0u;" % idx)
+                elif self.gpu["constant_sgpr"] is not None and idx >= self.gpu["constant_sgpr"] \
+                        and idx < self.gpu["constant_sgpr"] + self.gpu["constants"]:
+                    lines.append("    uint s%d = _pick(g_rc[%du], %du);"
+                                 % (idx, (idx - self.gpu["constant_sgpr"]) >> 2, (idx - self.gpu["constant_sgpr"]) & 3))
+                else:
+                    raise Unsupported("gpu_sgpr_s%d" % idx, 0)
             else:
                 lines.append("    uint s%d = _rc(%s, %du);" % (idx, self.key, idx))
         if not cs and self.stage != "ps":
@@ -1109,20 +1313,20 @@ def stage_signature(dxbc_bytes):
             "out": rpf9_shaders.dxbc_signature(dxbc_bytes, b"OSG1")}
 
 
-def render_record(dxbc_bytes, stage="vs"):
+def render_record(dxbc_bytes, stage="vs", bindings=None):
     import rpf9_shaders
     stage_id, stages = rpf9_shaders.dxil_stages(dxbc_bytes)
     lifter, _ = lift_function(stages[0]["code"], (stage or rpf9_shaders.STAGE_ID.get(stage_id, "vs")).lower(),
-                              stage_signature(dxbc_bytes))
+                              stage_signature(dxbc_bytes), bindings=bindings)
     return lifter.render()
 
 
-def lift_function(code, stage="vs", sig=None, ins=None):
+def lift_function(code, stage="vs", sig=None, ins=None, bindings=None):
     if ins is None:
         body, tail = amdgcn.split_stream(code)
         body = body[amdgcn.ENTRY_HEADER_WORDS + amdgcn.ENTRY_PREFIX_WORDS:]
         ins = amdgcn.decode(struct.pack("<%dI" % len(body), *body))
-    lifter = Lifter(stage, sig)
+    lifter = Lifter(stage, sig, bindings)
     lifter.plan_control_flow(ins)
     for i in ins:
         lifter.lift(i)
