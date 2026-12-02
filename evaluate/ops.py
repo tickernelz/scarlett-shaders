@@ -174,15 +174,20 @@ def f16_to_f32(h):
     return sign | ((exp - 15 + 127) << 23) | (mant << 13)
 
 
+def flush_denormal_bits(b):
+    b = u32(b)
+    return (b & 0x80000000) if (b & 0x7F800000) == 0 else b
+
+
 def rcp(x):
-    v = f32(x)
+    v = f32(flush_denormal_bits(u32(x)))
     if math.isnan(v):
         return 0x7FC00000
     if v == 0.0:
         return 0x7F800000 if math.copysign(1, v) > 0 else 0xFF800000
     if math.isinf(v):
         return 0 if v > 0 else 0x80000000
-    return f32bits(1.0 / v)
+    return flush_denormal_bits(f32bits(1.0 / v))
 
 
 def rcp_iflag(x):
@@ -193,21 +198,21 @@ def rcp_iflag(x):
 
 
 def rsq(x):
-    v = f32(x)
+    v = f32(flush_denormal_bits(u32(x)))
     if math.isnan(v) or v < 0.0:
         return 0x7FC00000
     if v == 0.0:
         return 0x7F800000
     if math.isinf(v):
         return 0
-    return f32bits(1.0 / math.sqrt(v))
+    return flush_denormal_bits(f32bits(1.0 / math.sqrt(v)))
 
 
 def sqrt_(x):
-    v = f32(x)
+    v = f32(flush_denormal_bits(u32(x)))
     if math.isnan(v) or v < 0.0:
         return 0x7FC00000
-    return f32bits(math.sqrt(v))
+    return flush_denormal_bits(f32bits(math.sqrt(v)))
 
 
 def funnelshift_r(lo, hi, s):
