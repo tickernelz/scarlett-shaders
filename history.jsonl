@@ -1,1 +1,2 @@
 {"compiles": 1412, "date": "2026-12-02", "equivalent": 1359, "lift_clean": 1417, "lifter_digest": "bdba273973973e23", "main": "ff3cfe6b60e7aca7df4ecfe896300f2fcadc23a7", "records": 26503, "stages": {"CS": [86, 2689], "GS": [0, 195], "MS": [0, 9282], "PS": [1171, 12101], "VS": [155, 2236]}}
+{"compiles": 1416, "date": "2026-12-02", "equivalent": 1363, "lift_clean": 1421, "lifter_digest": "30c08fe437f42bc5", "main": "e9e49d1e4061e0527281e3e9ae13bd497f5eb129", "records": 26503, "stages": {"CS": [86, 2689], "GS": [0, 195], "MS": [0, 9282], "PS": [1171, 12101], "VS": [159, 2236]}}
