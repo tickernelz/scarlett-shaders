@@ -53,6 +53,11 @@ uint bfe(uint src, uint off, uint len) { uint m = (len >= 32u) ? 0xFFFFFFFFu : (
 uint bfe_i(uint src, uint off, uint len) { off &= 31u; if (len == 0u) { return 0u; } uint v = (src >> off) & ((len >= 32u) ? 0xFFFFFFFFu : ((1u << len) - 1u)); if (len < 32u && ((v >> (len - 1u)) & 1u) != 0u) { v |= 0xFFFFFFFFu << len; } return v; }
 uint bfi(uint src0, uint src1, uint src2) { return (src0 & src2) | (src1 & ~src2); }
 float med3(float a, float b, float c) { return max(min(a, b), min(max(a, b), c)); }
+uint class_f32(uint a, uint mask) { uint e = (a >> 23) & 0xFFu; uint m = a & 0x7FFFFFu; uint s = a >> 31; uint bit;
+    if (e == 0xFFu) { if (m) { bit = ((m >> 22) & 1u) ? 1u : 0u; } else { bit = s ? 2u : 9u; } }
+    else if (e == 0u) { bit = m ? (s ? 4u : 7u) : (s ? 5u : 6u); }
+    else { bit = s ? 3u : 8u; }
+    return (1u << bit) & mask; }
 float rcp(float a) { return 1.0 / a; }
 float rsqrt(float a) { return 1.0 / sqrt(a); }
 float2 f16topair(uint v) { return float2(f16tof32(v & 0xFFFFu), f16tof32(v >> 16)); }

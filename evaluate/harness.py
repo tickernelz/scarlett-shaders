@@ -6,7 +6,7 @@ import re
 import lift
 
 from .ops import (FTZ_KEY, Interp, bfe, bfe_i, bfi, bits, dot2c, dot4c, f16_round, f16_to_f32, f32, f32bits,
-                  firstbithigh, firstbitlow, flush_denormal_bits, flushed, fma_float, ftz_of, funnelshift_r,
+                  class_f32, firstbithigh, firstbitlow, flush_denormal_bits, flushed, fma_float, ftz_of, funnelshift_r,
                   hlsl_max, hlsl_min, i32, med3,
                   mul_i24, mul_u24, mulhi, mulhi_i, mulhi_i24, mulhi_u24, rcp, rcp_iflag, reversebits, rsq, sat,
                   u32, unpack_i8)
@@ -65,7 +65,7 @@ def make_env(ftz=None):
         "isnan": lambda x: 1 if math.isnan(f32(x)) else 0,
         "mulhi": mulhi, "mulhi_i": mulhi_i, "mul_u24": mul_u24, "mul_i24": mul_i24, "mulhi_u24": mulhi_u24, "mulhi_i24": mulhi_i24,
         "bfe": bfe, "bfe_i": bfe_i, "bfi": bfi,
-        "med3": lambda a, b, c: med3(a, b, c, ftz), "rcp": rcp, "rsqrt": rsq, "rcp_iflag": rcp_iflag,
+        "med3": lambda a, b, c: med3(a, b, c, ftz), "class_f32": class_f32, "rcp": rcp, "rsqrt": rsq, "rcp_iflag": rcp_iflag,
         "sdwa_src": lambda v, sel: sdwa_src(v, u32(sel)),
         "sdwa_dst": lambda old, res, sel, unused: sdwa_dst(old, res, u32(sel), u32(unused)),
         "mbcnt_lo": lambda mask, base, lane: u32(u32(base) + bin(u32(mask) & ((0xFFFFFFFF if u32(lane) >= 32 else ((1 << (u32(lane) & 31)) - 1)))).count("1")),
