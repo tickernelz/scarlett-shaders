@@ -531,13 +531,16 @@ class Isa(object):
                 return None
             if ref is None:
                 raise lift.Unsupported("isa-" + str(n), i.offset)
-            spec = lift.ALU3[n]
+            spec = lift.ALU3[n] if n in lift.ALU3 else (lift.ALU2[n] if n in lift.ALU2 else lift.ALU1[n])
             mods = lift.modifiers.check(f, i.offset, spec[1], sources=(1, 1, 1 if lift.modifiers.uses_c(spec) else 0))
-            args = [self.modified_src(i, 0), self.modified_src(i, 1)]
-            if lift.modifiers.uses_c(spec):
+            letters = lift.modifiers.template_letters(spec[0])
+            args = [self.modified_src(i, 0)]
+            if "b" in letters:
+                args.append(self.modified_src(i, 1))
+            if "c" in letters:
                 args.append(self.modified_src(i, 2))
-            if "f(d)" in spec[0]:
-                args = args + [self.v.get(f["vdst"], 0)]
+            if "d" in letters:
+                args.append(self.v.get(f["vdst"], 0))
             self.wr(f["vdst"], u32(lift.modifiers.bits_result(ref(*args), mods[0], mods[1])))
         elif i.format == "vop3p":
             if n != "v_fma_mix_f32":

@@ -23,6 +23,15 @@ def uses_c(spec):
                for i, ch in enumerate(text))
 
 
+def template_letters(text):
+    found = set()
+    for i, ch in enumerate(text):
+        if ch in "abcd" and (i + 1 == len(text) or not (text[i + 1].isalnum() or text[i + 1] == "_")) \
+                and (i == 0 or not (text[i - 1].isalnum() or text[i - 1] == "_")):
+            found.add(ch)
+    return found
+
+
 def any_set(fields):
     return bool(fields["omod"] or fields["clamp"] or any(fields["neg"]) or any(fields["abs"]) or any(fields["op_sel"]))
 
