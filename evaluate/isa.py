@@ -436,6 +436,20 @@ class Isa(object):
             if self.stage == "cs" or self.exec_bit():
                 self.lds.st(addr + f["offset0"], self.v.get(f["data0"], 0))
             return
+        if n in ("ds_write2_b32", "ds_write2st64_b32"):
+            scale = 4 if n == "ds_write2_b32" else 8
+            if self.stage == "cs" or self.exec_bit():
+                self.lds.st(addr + scale * f["offset0"], self.v.get(f["data0"], 0))
+                self.lds.st(addr + scale * f["offset1"], self.v.get(f["data1"], 0))
+            return
+        if n in ("ds_add_u32", "ds_or_b32", "ds_add_rtn_u32"):
+            if self.stage == "cs" or self.exec_bit():
+                old = self.lds.ld(addr + f["offset0"])
+                new = u32(old + self.v.get(f["data0"], 0)) if n.startswith("ds_add") else u32(old | self.v.get(f["data0"], 0))
+                self.lds.st(addr + f["offset0"], new)
+                if n == "ds_add_rtn_u32":
+                    self.wr(f["vdst"], old)
+            return
         if n == "ds_read_b32":
             self.wr(f["vdst"], self.lds.ld(addr + f["offset0"]))
             return
