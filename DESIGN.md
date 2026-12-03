@@ -1047,15 +1047,37 @@ only mismatch. `cs_cmpx_exec_restored` no longer appears in the blocker table.
 save/kill/restore program is compared against the workgroup reference word for word,
 a second program writes inside a killed block and again after the restore (8 groupshared
 words, none from the dead lanes, values included), and the same program lifted with
-predication off must differ. All 22 exec rows pass, `vectors.py` exits 0, and
+predication off must differ. All 24 exec rows pass, `vectors.py` exits 0, and
 `unittest discover -s tests` is 99 tests OK, 1 skipped.
 
-**Not covered.** Two newly lifted CS records are not equivalent:
-`deferred_tiled:CS_GenerateNormalConesSecondPass` (504 of 764 words; a loop with
-`s_cbranch_scc1` back over the save/kill/restore region whose later stores depend on
-words the group wrote) and the already-mismatching
-`water_tessellation_textures:CS_CalcGradientsRootNode`. The first is attributed to
-neither side yet: per-thread runs on a fixed memory image agree, the group run with
-cross-thread reads does not. Both stay outside the equivalent set. `s_wqm_b32` and
-`s_and_saveexec_b32` (the 32-bit saveexec) are now the largest single blockers behind
-the class.
+**The remaining mismatch, attributed.** `deferred_tiled:CS_GenerateNormalConesSecondPass`
+(record 22420) was the only newly lifted CS record that still differed, and the cause was
+the ISA reference, not the lifted HLSL. The reference fetched `s_load`/`s_buffer_load`,
+`buffer_load` and the typed-buffer reads through the pure `mem_word` function, so they
+saw the pristine window; their lifted counterparts (and the reference's own image path)
+read through `Mem`, which layers the workgroup's stores on top. The record makes the
+alias real: `s_load_dwordx8 s[4:11], s[0:1], 0` at byte 100 uses user SGPR s0 = 0 as the
+descriptor-table address, the same offset the first `image_store` (byte 992) writes. The
+first thread stores 0xa27d483d at 0; thread 1's table load then sees 0 on the ISA side
+(pristine `mem_word(0)`) and 0xa27d483d on the HLSL side (the written word). That word is
+the image base s4 of the later store: measured s4 0 against 0xa27d483d and descriptor
+word s6 0x9c58bb47 against 0x94a7e8c1, moving every store of 63 of 64 threads; 504 of 764
+words mismatch.
+
+Fix: `Isa.load_word`/`load_byte` read `self.mem` when a workgroup binds one, and the
+scalar, buffer and typed-buffer loads use them; with no memory bound (VS and PS lanes)
+the scalar path stays `mem_word`, unchanged. Measured: record 22420 checks 512 words with
+0 mismatches. A/B over all 195 CS records that lift, same lift with the old and the new
+load path: one verdict changes (this record, not equivalent -> equivalent); two records
+keep their verdict and change word count (`cs_clear_material_tiles` 2108 -> 1148,
+`CS_CombinedReflectionsFast` 540 -> 316); no record is lost and none regresses. For
+`cs_clear_material_tiles` the old union held 960 ISA-only keys (stale zero-valued writes
+from a stale descriptor) and 60 HLSL-only keys; the fixed run has 124 keys on both sides,
+identical.
+
+**Not covered.** `water_tessellation_textures:CS_CalcGradientsRootNode` still differs on
+all 2048 words, and CS records that raise `cs_nested_barrier` or write no words remain
+outside the compared set. The comparison still cannot see a write of 0 (a key absent from
+one side defaults to 0), which is why the two stale zero-write records above passed
+before the fix. `s_wqm_b32` and `s_and_saveexec_b32` (the 32-bit saveexec) are now the
+largest single blockers behind the class.

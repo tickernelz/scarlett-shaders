@@ -119,6 +119,29 @@ def exec_ops():
     rows.append(("exec cs kill without a predicate differs",
                  "ok" if hl_lds.w != isa_lds.w else "control matched isa=%d" % len(isa_lds.w)))
 
+    store = {"op": 8, "nsa": 0, "dim": 1, "slc": False, "glc": False, "unorm": False, "tfe": False, "lwe": False,
+             "srsrc": 8, "ssamp": 0, "dmask": 1, "a16": False, "vaddr_hi": []}
+    cs_table = [
+        ins(0, "sop1", "s_mov_b32", 0x03, 4, {"sdst": 8, "ssrc0": 128}),
+        ins(4, "sop1", "s_mov_b32", 0x03, 4, {"sdst": 10, "ssrc0": 128}),
+        ins(8, "sop1", "s_mov_b32", 0x03, 4, {"sdst": 0, "ssrc0": 128}),
+        ins(12, "sop1", "s_mov_b32", 0x03, 4, {"sdst": 1, "ssrc0": 128}),
+        ins(16, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 2, "src0": amdgcn.Operand("literal", 0x12345678)}),
+        ins(20, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 3, "src0": amdgcn.Operand("literal", 0xCAFEBABE)}),
+        ins(24, "mimg", "image_store", 8, 8, dict(store, vdst=2, vaddr=0)),
+        ins(32, "smem", "s_load_dword", 0x00, 8, {"sdst": 0, "sbase": 0, "soffset": 0xFA, "offset": 0}),
+        ins(40, "sop1", "s_mov_b32", 0x03, 4, {"sdst": 8, "ssrc0": 0}),
+        ins(44, "mimg", "image_store", 8, 8, dict(store, vdst=3, vaddr=0)),
+        ins(52, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0}),
+    ]
+    isa_mem, isa_lds, hl_mem, hl_lds = cs_compare(cs_table)
+    rows.append(("exec cs table load sees a store",
+                 "ok" if (hl_mem.w, hl_lds.w) == (isa_mem.w, isa_lds.w) else "mem=%s/%s"
+                 % (sorted(isa_mem.w)[:4], sorted(hl_mem.w)[:4])))
+    rows.append(("exec cs table load uses the stored base",
+                 "ok" if 0x12345678 in isa_mem.w and 0x12345678 in hl_mem.w else "isa=%d hlsl=%d"
+                 % (0x12345678 in isa_mem.w, 0x12345678 in hl_mem.w)))
+
     code2 = [
         ins(0, "vintrp", "v_interp_p2_f32", 1, 4, {"vdst": 1, "vaddr": 2, "attr": 0, "attrchan": 0}),
         ins(4, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 2, "src0": amdgcn.Operand("fconst", 0.5)}),
