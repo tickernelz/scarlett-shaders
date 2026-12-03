@@ -1,4 +1,6 @@
 import argparse
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -69,7 +71,8 @@ class StaleReadbackTest(unittest.TestCase):
         parity_run.lift.lift_function = lambda code, stage, sig: (FakeLifter(self.compare_text), [])
         args = argparse.Namespace(rpf=os.path.join(self.root, "rpf.bin"), dir=self.root,
                                   vid_offset=0, mem_offset=0, nudge=0, force_budget=0, denorm="flush")
-        return parity_run.compare(args)
+        with contextlib.redirect_stdout(io.StringIO()):
+            return parity_run.compare(args)
 
     def parity_files(self):
         return [n for n in os.listdir(self.root) if n.startswith("parity")]

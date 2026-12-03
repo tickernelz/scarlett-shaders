@@ -333,7 +333,9 @@ def compare(args):
             if not os.path.exists(so_path):
                 results.append({"index": i, "name": row["name"], "variant": tag, "status": "no_readback"})
                 continue
-            words = struct.unpack("<%dI" % (os.path.getsize(so_path) // 4), open(so_path, "rb").read())
+            with open(so_path, "rb") as f:
+                readback = f.read()
+            words = struct.unpack("<%dI" % (len(readback) // 4), readback)
             checked = 0
             nan_both = 0
             bad = 0
@@ -374,6 +376,8 @@ def compare(args):
                             "mismatch": bad, "first": first,
                             "targets": targets, "dxil_sha256": info["sha256"],
                             "tolerated_words": tolerated, "widest_ulp": widest})
+    mm.close()
+    fp.close()
     stale = [r for r in results if r["status"] == "stale_readback"]
     if stale:
         print(json.dumps({"error": "stale readback", "denorm": args.denorm, "count": len(stale),
