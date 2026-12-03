@@ -119,7 +119,8 @@ def summarize(args):
            "before": {"rows": os.path.basename(args.before)}, "after": {"rows": os.path.basename(args.after)},
            "counts": {}, "equivalence_gained": [], "newly_lifted_equivalent": [],
            "newly_lifted_unchecked": [], "newly_lifted_mismatch": [],
-           "lost_checks": [], "not_equivalent_after": [], "equivalence_regressions": []}
+           "lost_checks": [], "checked_gained": [], "not_equivalent_after": [],
+           "equivalence_regressions": []}
     reasons = {}
     for index, a in sorted(after.items()):
         b = before.get(index)
@@ -128,6 +129,9 @@ def summarize(args):
         entry = {"index": index, "name": a["name"]}
         if sb in ("equivalent", "mismatch") and sa == "unchecked":
             out["lost_checks"].append(dict(entry, before=sb, after_detail=a.get("equiv_detail", "")))
+        if sb == "unchecked" and sa in ("equivalent", "mismatch"):
+            out["checked_gained"].append(dict(entry, before_detail=(b or {}).get("equiv_detail", ""),
+                                              after_detail=a.get("equiv_detail", "")))
         if sb == "mismatch" and sa == "equivalent":
             out["equivalence_gained"].append(dict(entry, before_detail=(b or {}).get("equiv_detail", ""),
                                                   after_detail=a.get("equiv_detail", "")))

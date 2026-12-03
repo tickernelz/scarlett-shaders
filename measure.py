@@ -106,24 +106,27 @@ def equivalence_cs(code, sig):
         return None, "refused: " + e.op
     checked = bad = 0
     first = ""
-    for gid in ((0, 0, 0), (1, 0, 2)):
-        isa_mem, isa_lds = evaluate.Mem(), evaluate.Lds()
-        states = evaluate.cs_workgroup(ins, numthreads, gid, isa_mem, isa_lds, layout=layout,
-                                       wave32=(sig or {}).get("wave32"))
-        divergent = evaluate.branch_divergence(states)
-        if divergent:
-            return None, "refused: live lanes take different sides at 0x%x" % divergent[0]
-        hl_mem, hl_lds = evaluate.Mem(), evaluate.Lds()
-        evaluate.run_hlsl_cs(text, numthreads, gid, 0, hl_mem, hl_lds, layout=layout)
-        for kind, want_map, got_map in (("mem", isa_mem.w, hl_mem.w), ("lds", isa_lds.w, hl_lds.w)):
-            for k in sorted(set(want_map) | set(got_map)):
-                checked += 1
-                want = want_map.get(k, 0)
-                got = got_map.get(k, 0)
-                if not evaluate.same_bits(want, got):
-                    bad += 1
-                    if not first:
-                        first = "%s[0x%x] isa=%08x hlsl=%08x" % (kind, k, want & 0xFFFFFFFF, got & 0xFFFFFFFF)
+    try:
+        for gid in ((0, 0, 0), (1, 0, 2)):
+            isa_mem, isa_lds = evaluate.Mem(), evaluate.Lds()
+            states = evaluate.cs_workgroup(ins, numthreads, gid, isa_mem, isa_lds, layout=layout,
+                                           wave32=(sig or {}).get("wave32"))
+            divergent = evaluate.branch_divergence(states)
+            if divergent:
+                return None, "refused: live lanes take different sides at 0x%x" % divergent[0]
+            hl_mem, hl_lds = evaluate.Mem(), evaluate.Lds()
+            evaluate.run_hlsl_cs(text, numthreads, gid, 0, hl_mem, hl_lds, layout=layout)
+            for kind, want_map, got_map in (("mem", isa_mem.w, hl_mem.w), ("lds", isa_lds.w, hl_lds.w)):
+                for k in sorted(set(want_map) | set(got_map)):
+                    checked += 1
+                    want = want_map.get(k, 0)
+                    got = got_map.get(k, 0)
+                    if not evaluate.same_bits(want, got):
+                        bad += 1
+                        if not first:
+                            first = "%s[0x%x] isa=%08x hlsl=%08x" % (kind, k, want & 0xFFFFFFFF, got & 0xFFFFFFFF)
+    except lift.Unsupported as e:
+        return None, "refused: " + e.op
     if checked == 0:
         return None, "no writes"
     return (bad == 0), ("words=%d mismatch=%d %s" % (checked, bad, first)).strip()

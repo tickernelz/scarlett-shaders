@@ -5,6 +5,8 @@ import re
 from fractions import Fraction
 import struct
 
+from lift.tables import Unsupported
+
 FTZ_KEY = "__ftz"
 FLUSH = True
 
@@ -98,6 +100,13 @@ def u32(x):
     if isinstance(x, float):
         return f32bits(x)
     return int(x) & 0xFFFFFFFF
+
+
+def bit_operand(value, op):
+    """A raw-bit operator needs an integer-tagged operand; a float one is refused, never converted."""
+    if isinstance(value, float):
+        raise Unsupported("hlsl_bitop_float", 0, op)
+    return int(value)
 
 
 def i32(x):
@@ -419,7 +428,7 @@ class Interp(object):
             v = -v
         elif t == "~":
             v, pos = self.parse(toks, pos, 12)
-            v = u32(~int(v))
+            v = u32(~bit_operand(v, "~"))
         elif t == "!":
             v, pos = self.parse(toks, pos, 12)
             v = 0 if truthy(v) else 1
@@ -495,8 +504,9 @@ class Interp(object):
             r = {"==": fa == fb, "!=": fa != fb, "<": fa < fb, ">": fa > fb, "<=": fa <= fb, ">=": fa >= fb}[op]
             return 1 if r else 0
         if op in ("<<", ">>", "&", "|", "^", "%"):
-            return {"<<": lambda: u32(int(a) << (int(b) & 31)), ">>": lambda: u32(int(a) >> (int(b) & 31)), "&": lambda: u32(int(a) & int(b)),
-                    "|": lambda: u32(int(a) | int(b)), "^": lambda: u32(int(a) ^ int(b)), "%": lambda: u32(int(a) % int(b))}[op]()
+            a, b = bit_operand(a, op), bit_operand(b, op)
+            return {"<<": lambda: u32(a << (b & 31)), ">>": lambda: u32(a >> (b & 31)), "&": lambda: u32(a & b),
+                    "|": lambda: u32(a | b), "^": lambda: u32(a ^ b), "%": lambda: u32(a % b)}[op]()
         if isinstance(a, float) or isinstance(b, float):
             fa, fb = flushed(f32(a), self.ftz), flushed(f32(b), self.ftz)
             if op == "/":
