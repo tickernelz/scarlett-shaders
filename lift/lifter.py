@@ -162,6 +162,17 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
             return "0x%08Xu" % struct.unpack("<I", struct.pack("<f", amdgcn.inline_const(raw)))[0]
         return self.s(raw)
 
+    def inline_hi(self, raw):
+        if 193 <= raw <= 208:
+            return "0xFFFFFFFFu"
+        return "0u"
+
+    def pair_const(self, raw):
+        pair = amdgcn.F64_CONST.get(raw)
+        if pair is None:
+            return None
+        return "0x%08Xu" % pair[0], "0x%08Xu" % pair[1]
+
     def operand(self, op):
         if op.kind == "vgpr":
             return self.v(op.value)
@@ -505,7 +516,10 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
         if raw in (107, 124, 127):
             raise Unsupported("sop_src_%d" % raw, self.offset)
         if raw >= 128:
-            return self.sop_src(raw), "0u"
+            pair = self.pair_const(raw)
+            if pair is not None:
+                return pair
+            return self.sop_src(raw), self.inline_hi(raw)
         return self.s(raw), self.s(raw + 1)
 
     def pair_dst(self, dst):
@@ -659,8 +673,10 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
             self.body.append("%s = exec_hi;" % dhi)
             return
         if raw >= 128:
-            self.body.append("%s = %s;" % (dlo, self.sop_src(raw)))
-            self.body.append("%s = 0u;" % dhi)
+            pair = self.pair_const(raw)
+            lo, hi = pair if pair is not None else (self.sop_src(raw), self.inline_hi(raw))
+            self.body.append("%s = %s;" % (dlo, lo))
+            self.body.append("%s = %s;" % (dhi, hi))
             return
         self.temps += 1
         self.body.append("uint c%da = s%d; uint c%db = s%d;" % (self.temps, raw, self.temps, raw + 1))
