@@ -27,17 +27,15 @@ Readback provenance and the freshness rule:
 
 Coverage of the comparator:
   each record writes 63 vertices x 3 targets x 4 words = 756 words (16,632 for 21 records).
-  compare checks 1,019 of them, but 624 of those are NaN on both sides, where same_word can
-  never fail, so only 395 words are decidable. Raw coverage is 6.13% and decidable coverage is
-  2.37%. Two gaps stack: the EXEC gate leaves a lane outside the record's mask with no expected
-  value (record 46 checks 48 words across 6 of its 63 vertices), and a NaN pair adds nothing on
-  top of that. Nine of the 21 records (eight TransformSkin_PositionOnly and
-  CascadeShadows_drawskinned_65459485) hold only NaN pairs, so their pass is vacuous. Every
-  result row carries "words", "written", "nan_both" and "decidable", and the summary prints
-  "coverage" and "coverage_decidable", so both ratios are auditable. At this coverage the
-  device preserve control cannot separate flush from preserve; its own numbers are in the
-  preserve section. Whether device coverage must be restored (expected value for inactive
-  lanes) or vectors.py alone carries the mode is an open decision on the parent issue.
+  compare checks all 16,632: the 1,019 words the record exports (of which 624 are NaN on both
+  sides, where same_word can never fail, so 395 are decidable) plus the 15,613 words it does
+  not export, where it expects the declared default 0. Coverage is 100%, decidable coverage is
+  2.37% of the exported set. The rule is --default-words expect (a word the record does not
+  export must be 0); --default-words skip restores the exported-only comparison. Measured
+  before the rule: only 1,019 of 16,632 words were checked (6.13%), and all 15,613 skipped
+  words were exactly 0x00000000 on the device. Every result row carries "words", "written",
+  "nan_both", "decidable", "default_words" and "default_mismatch", and the summary prints
+  "coverage" and "coverage_decidable".
 
 Preserve mode:
   python3 gpu/parity_run.py prepare ... --denorm preserve, then compare --denorm preserve on a readback
@@ -48,6 +46,8 @@ Preserve mode:
 Controls:
   - one bit flipped in the readback of record 46 (0046_plain.bin word 96): plain 20/21 with one
     mismatched word, Gis 21/21; the corrupt copy was deleted afterwards.
+  - one bit flipped on a word the record does not export (0046_plain.bin word 1): plain 20/21
+    with default_mismatch 1, Gis 21/21; restored, plain 21/21. The default rule can fail.
   - compare --denorm preserve against the flush directory: {"error": "denorm mode mismatch",
     "recorded": "flush", "run": "preserve"}, exit 2, no file written (guard.txt).
   - one ulp added to every compared word: compare --nudge 1 on the flush readback gives plain

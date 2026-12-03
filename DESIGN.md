@@ -951,17 +951,23 @@ inputs give 0.
 - `measure.py --count 100 --lanes 16 --stage MS`: compiles 21, equivalent 21/21 (main: 0 compiles).
 - `gpu/parity_run.py prepare ... --stage MS --denorm flush`: 21 lifted, 42 jobs; the device runs
   all 42 with no unwritten word.
-- `compare --denorm flush`: plain 21/21 and Gis 21/21, 0 of 1,019 words mismatched. Of those
-  1,019 words 624 are NaN on both sides, where the comparison cannot fail, so 395 are decidable:
-  raw coverage is 6.13% of the 16,632 words the device wrote and decidable coverage is 2.37%.
-  Two gaps stack: a lane outside the record's EXEC mask leaves no expected value, and a NaN pair
-  adds nothing. Nine records hold only NaN pairs, so their pass is vacuous. Each row reports
-  `words`, `written`, `nan_both` and `decidable`, and the summary reports both ratios.
+- `compare --denorm flush`: plain 21/21 and Gis 21/21, 0 mismatched of the 16,632 words the
+  device wrote, so coverage is 100% (16,632 checked: 1,019 exported words plus 15,613 words the
+  record never exports, expected to stay at the declared default 0). Of the exported 1,019 words
+  624 are NaN on both sides, where same_word cannot fail, so 395 are decidable. The default rule
+  is `--default-words expect` (the default); `--default-words skip` restores the exported-only
+  comparison. Each row reports `words`, `written`, `nan_both`, `decidable`, `default_words`
+  and `default_mismatch`, and the summary adds both coverage ratios.
 - `compare --denorm preserve` on a readback whose DXIL sha256 is identical to the flush readback:
-  also 21/21. Under these seeds the 21 records do not hit a denormal arithmetic path, so the
-  preserve mode does not separate here; the mode itself is exercised by vectors.py.
+  also 21/21 with 0 mismatched of 16,632 words. With the gate's EXEC model, a lane outside the
+  mask contributes its declared default (0) in both modes, so the device run no longer separates
+  flush from preserve; the mode is exercised by `vectors.py --denorm preserve` (per-path
+  negative controls) instead. The historical 18/21 + 3 words under preserve came from the
+  pre-EXEC reference, which computed a value for killed lanes; that model was replaced on
+  purpose.
 - Negative controls: one bit flipped in the readback of record 46 gives plain 20/21 with one
-  mismatched word; one ulp added to every compared word (`--nudge 1`) gives plain 9/21 and
+  mismatched word; the same flip on a word the record does not export gives plain 20/21 with one
+  `default_mismatch`, so the default rule can fail; one ulp added to every compared word (`--nudge 1`) gives plain 9/21 and
   Gis 9/21 with 361 mismatched words (34 decidable words are +-inf, which the nudge keeps
   unchanged). With the tolerance applied, `--nudge 1 --force-budget 1` passes 21/21 with
   `widest_ulp` 1 and `--nudge 2 --force-budget 1` fails 361 words with `widest_ulp` 2, so
