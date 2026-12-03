@@ -238,23 +238,6 @@ def same_word(a, b, ulps=0):
     return ulps > 0 and ulp_distance(a, b) <= ulps
 
 
-def current_dxil_sha(workdir, text, index, tag, stage):
-    stale_dir = os.path.join(workdir, "stale")
-    if not os.path.isdir(stale_dir):
-        os.makedirs(stale_dir)
-    hlsl = os.path.join(stale_dir, "%04d.hlsl" % index)
-    if not os.path.exists(hlsl):
-        with open(hlsl, "w") as f:
-            f.write(text)
-    out = os.path.join(stale_dir, "%04d_%s.dxbc" % (index, tag))
-    extra = ["-Gis"] if tag == "Gis" else []
-    p = subprocess.run([os.path.join(DXC, "bin", "dxc"), "-T", PROFILE[stage], "-E", "main"] + extra + ["-Fo", out, hlsl],
-                       capture_output=True, text=True, timeout=180)
-    if p.returncode != 0:
-        return None
-    return hashlib.sha256(open(out, "rb").read()).hexdigest()[:16]
-
-
 def ulp_distance(a, b):
     a &= 0xFFFFFFFF
     b &= 0xFFFFFFFF
@@ -326,19 +309,29 @@ def compare(args):
         text = lifter.render()
         outs = lifter.targets()
         targets = [t for t, sem in outs]
+        prepared_text = None
+        hlsl_name = row.get("hlsl")
+        if hlsl_name:
+            hlsl_path = os.path.join(args.dir, "hlsl", hlsl_name)
+            if os.path.exists(hlsl_path):
+                with open(hlsl_path) as f:
+                    prepared_text = f.read()
+        current_hlsl_sha256 = hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+        prepared_hlsl_sha256 = (hashlib.sha256(prepared_text.encode("utf-8")).hexdigest()[:16]
+                                if prepared_text is not None else None)
         for tag in ("plain", "Gis"):
             info = row["dxil"].get(tag)
             if not info or info.get("status") != "ok":
                 results.append({"index": i, "name": row["name"], "variant": tag, "status": "no_dxil"})
                 continue
+            if prepared_text is None or prepared_text != text:
+                results.append({"index": i, "name": row["name"], "variant": tag, "status": "stale_readback",
+                                "prepared_hlsl_sha256": prepared_hlsl_sha256,
+                                "current_hlsl_sha256": current_hlsl_sha256})
+                continue
             so_path = os.path.join(args.dir, "so", "%04d_%s.bin" % (i, tag))
             if not os.path.exists(so_path):
                 results.append({"index": i, "name": row["name"], "variant": tag, "status": "no_readback"})
-                continue
-            current = current_dxil_sha(args.dir, text, i, tag, stage)
-            if current != info["sha256"]:
-                results.append({"index": i, "name": row["name"], "variant": tag, "status": "stale_readback",
-                                "prepared_dxil_sha256": info["sha256"], "current_dxil_sha256": current})
                 continue
             words = struct.unpack("<%dI" % (os.path.getsize(so_path) // 4), open(so_path, "rb").read())
             checked = 0
@@ -384,7 +377,7 @@ def compare(args):
     stale = [r for r in results if r["status"] == "stale_readback"]
     if stale:
         print(json.dumps({"error": "stale readback", "denorm": args.denorm, "count": len(stale),
-                          "hint": "the lifter emits different DXIL than the one the readback was made with; run prepare and the device jobs again",
+                          "hint": "the lift text differs from the one prepare saved with the readback; run prepare and the device jobs again",
                           "first": stale[0]}, indent=1))
         return 2
     name = "parity_denorm_%s.json" % args.denorm if (args.vid_offset == 0 and args.mem_offset == 0 and args.nudge == 0 and not args.force_budget) else \
