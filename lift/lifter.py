@@ -108,7 +108,6 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
         self.block_of = {}
         self.interp_attrs = set()
         self.key = "vid" if stage in ("vs", "ms") else "0u"
-        self.cs_returned = False
         self.predicated = False
         self.valid_written = False
         self.wave = 32 if self.sig.get("wave32") else 64
@@ -233,8 +232,13 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
             return "0u"
         return "(vid & %du)" % (self.wave - 1)
 
+    def exec_lane(self):
+        if self.stage == "cs":
+            return "(tid.x & %du)" % (self.wave - 1) if self.tidig else "0u"
+        return self.lane_expr()
+
     def exec_test(self):
-        lane = self.lane_expr()
+        lane = self.exec_lane()
         self.need("exec_hi")
         return "((((%s) < 32u) ? exec_lo : exec_hi) >> ((%s) & 31u) & 1u) != 0u" % (lane, lane)
 
@@ -330,13 +334,7 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
         b = "sdwa_src(%s, %du)" % (self.operand(f["src1"]), f["src1_sel"])
         if name.startswith("v_cmpx"):
             cond = self.subst(self.template(CMP, name.replace("v_cmpx_", "v_cmp_", 1))[0], {"a": a, "b": b})
-            if self.stage == "cs":
-                self.body.append("    if (!(%s)) {" % cond)
-                self.body.append("        return;")
-                self.body.append("    }")
-                self.cs_returned = True
-                return
-            lane = self.lane_expr()
+            lane = self.exec_lane()
             self.need("exec_hi")
             self.body.append("    if (!(%s)) {" % cond)
             self.body.append("        if ((%s) < 32u) {" % lane)
@@ -411,23 +409,8 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
         elif name != "s_cselect_b32":
             self.scc_known = False
 
-    def refuse_exec_restore(self, ins):
-        masked = False
-        for i in ins:
-            name = i.name or ""
-            if name.startswith("v_cmpx"):
-                masked = True
-                continue
-            if not masked or i.format not in ("sop1", "sop2"):
-                continue
-            if i.fields.get("sdst") != 126 or name in ("s_and_b64", "s_and_saveexec_b64", "s_andn2_b64"):
-                continue
-            raise Unsupported("cs_cmpx_exec_restored", i.offset)
-
     def plan_control_flow(self, ins):
-        self.predicated = self.predicated_override if self.predicated_override is not None else (self.stage != "cs" and any(self.masks_exec(i) for i in ins))
-        if self.stage == "cs":
-            self.refuse_exec_restore(ins)
+        self.predicated = self.predicated_override if self.predicated_override is not None else any(self.masks_exec(i) for i in ins)
         offsets = {i.offset for i in ins}
         limit = self.limit = ins[-1].offset + ins[-1].size
         spans = []
@@ -793,15 +776,8 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
             return
         if ins.format == "vopc":
             if name.startswith("v_cmpx"):
-                if self.stage == "cs":
-                    cond = self.subst(self.template(CMP, name.replace("v_cmpx_", "v_cmp_", 1))[0], {"a": self.operand(f["src0"]), "b": self.operand(f["src1"])})
-                    self.body.append("    if (!(%s)) {" % cond)
-                    self.body.append("        return;")
-                    self.body.append("    }")
-                    self.cs_returned = True
-                    return
                 cond = self.subst(self.template(CMP, name.replace("v_cmpx_", "v_cmp_", 1))[0], {"a": self.operand(f["src0"]), "b": self.operand(f["src1"])})
-                lane = self.lane_expr()
+                lane = self.exec_lane()
                 self.need("exec_hi")
                 self.body.append("    if (!(%s)) {" % cond)
                 self.body.append("        if ((%s) < 32u) {" % lane)
@@ -871,8 +847,6 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
                 if name == "s_endpgm" and self.mode == "blocks":
                     self.body.append("break;")
                 elif name == "s_barrier" and self.stage == "cs":
-                    if self.cs_returned:
-                        raise Unsupported("cs_barrier_after_return", ins.offset)
                     self.body.append("    _bar();")
                 return
             if name == "s_sendmsg":
