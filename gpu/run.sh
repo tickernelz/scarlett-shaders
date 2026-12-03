@@ -6,6 +6,13 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 KIT="$(cd "$HERE/../.." && pwd)"
 DLLS="$KIT/graphics/build"
 PREFIX="${PARITY_PREFIX:-$WD/pfx}"
+control() {
+  set +e
+  "$@" 2>&1 | tail -6
+  local rc=${PIPESTATUS[0]}
+  set -e
+  echo "control rc=${rc}: $*"
+}
 mkdir -p "$WD/so" "$WD/logs" "$WD/run"
 python3 "$HERE/parity_run.py" prepare "$RPF" --dir "$WD/d" --count "${COUNT:-260}" --stage VS --path-prefix "Z:"
 python3 "$HERE/parity_run.py" prepare "$RPF" --dir "$WD/ps" --count "${PSCOUNT:-11200}" --stage PS --path-prefix "Z:"
@@ -33,9 +40,9 @@ cp "$WD/pm/ulp_table.json" "$HERE/ulp_table.json"
 export ULP_TABLE="$HERE/ulp_table.json"
 python3 "$HERE/parity_run.py" compare "$RPF" --dir "$WD/d"
 python3 "$HERE/parity_run.py" compare "$RPF" --dir "$WD/ps"
-python3 "$HERE/parity_run.py" compare "$RPF" --dir "$WD/d" --mem-offset 4 | tail -6
-python3 "$HERE/parity_run.py" compare "$RPF" --dir "$WD/ps" --mem-offset 4 | tail -6
+control python3 "$HERE/parity_run.py" compare "$RPF" --dir "$WD/d" --mem-offset 4
+control python3 "$HERE/parity_run.py" compare "$RPF" --dir "$WD/ps" --mem-offset 4
 python3 "$HERE/parity_run.py" probe-compare --dir "$WD/pr" | grep -E '"variant"|emulation_matches_flush|raw_matches_preserve'
-python3 "$HERE/parity_run.py" compare "$RPF" --dir "$WD/ps" --nudge 1 --force-budget 1 | tail -8
-python3 "$HERE/parity_run.py" compare "$RPF" --dir "$WD/ps" --nudge 2 --force-budget 1 | tail -8
-python3 "$HERE/parity_run.py" compare "$RPF" --dir "$WD/d" --nudge 1 | tail -8
+control python3 "$HERE/parity_run.py" compare "$RPF" --dir "$WD/ps" --nudge 1 --force-budget 1
+control python3 "$HERE/parity_run.py" compare "$RPF" --dir "$WD/ps" --nudge 2 --force-budget 1
+control python3 "$HERE/parity_run.py" compare "$RPF" --dir "$WD/d" --nudge 1

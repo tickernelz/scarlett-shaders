@@ -13,6 +13,10 @@ DXC_DIR tools/dxc.
     (parity_denorm_flush.json, copied to parity_flush.json). The file is
     {"denorm", "denorm_recorded", "default_words_mode", "results"}, and the name carries the mode;
     --default-words skip writes parity_denorm_<mode>_defaultskip.json instead of overwriting it.
+    Exit code: 0 when every compared word matches, 1 when any row has a mismatch or a
+    default_mismatch, 2 for the guards below. gpu/run.sh depends on this: its two gate lines
+    abort the script on a failing gate, and its diagnostic lines (--mem-offset, --nudge) run
+    through control(), which prints the code and never aborts.
 
 Readback provenance and the freshness rule:
   prepare saves the lift text it compiled from in <d>/hlsl/<row["hlsl"]>, and the DXIL the
@@ -27,17 +31,18 @@ Readback provenance and the freshness rule:
   it (framework 61e6306, same box), so the check costs about 0.36 s for 21 records.
 
 Coverage of the comparator:
-  21 records x 63 vertices x 66 targets x 4 words = 16,632 words (2 to 6 targets per record,
-  66 in total; 63 x 66 x 4 = 16,632). compare checks all of them: the 1,019 words the record
-  exports (624 of them NaN on both sides, where same_word can never fail, so 395 decidable)
+  63 vertices x 66 targets x 4 words = 16,632 words (21 records, 2 to 6 target slots each,
+  66 in total). compare checks all of them: the 1,019 words the records
+  export (624 of them NaN on both sides, where same_word can never fail, so 395 decidable)
   plus the 15,613 words it does not export, where it expects the declared default 0. The rule
   is --default-words expect (default); --default-words skip restores the exported-only
   comparison. The three ratios stay separate so no meaning shifts: coverage = checked/written
   (1.0), coverage_exported = exported/written (0.0613), coverage_decidable = exported decidable
   /written (0.0237, the arithmetic coverage). Measured before the rule: only 1,019 of 16,632
   words were checked (6.13%) and all 15,613 skipped words were exactly 0x00000000 on the
-  device. Every row carries "words", "default_words", "checked", "written", "nan_both",
-  "decidable" and "default_mismatch"; the summary prints all three ratios.
+  device. Every row carries "words", "default_words", "written", "nan_both", "decidable",
+  "mismatch" and "default_mismatch"; "checked" (words + default_words) exists only in the
+  summary, which also prints all three ratios.
 
 Preserve mode:
   python3 gpu/parity_run.py prepare ... --denorm preserve, then compare --denorm preserve on that
@@ -59,10 +64,14 @@ Controls:
     unchanged. With the tolerance applied (--nudge 1 --force-budget 1) the same readback passes
     21/21 with widest_ulp 1; --nudge 2 --force-budget 1 fails 361 words with widest_ulp 2
     (nudge.txt, parity_nudge*_budget1_denorm_flush.json).
+  - exit code: the clean readback exits 0; the same readback with one bit flipped in word 96 of
+    0046_plain.bin exits 1 and names the failing record; restoring the bit exits 0 (exit.txt).
+    Before this rule compare exited 0 on a failing readback, so a gate driven by the exit code
+    could not fail.
 
 Other gates on the same tree:
   python3 vectors.py                                   every section fail=0, denorm fail=0
   python3 vectors.py --denorm preserve                 every section fail=0, denorm fail=0
-  python3 -m unittest discover -s tests                85 tests OK, 1 skipped
+  python3 -m unittest discover -s tests                89 tests OK, 1 skipped
   python3 measure.py <rpf> --count 100 --lanes 16 --workdir <w> --out <j>   compiles 38, equivalent 38/38
   python3 measure.py <rpf> --count 100 --lanes 16 --stage MS   compiles 21, equivalent 21/21

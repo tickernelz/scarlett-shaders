@@ -1,0 +1,23 @@
+compare exit code on a device readback (RX 6800 XT / vkd3d-proton, 2026-12-03)
+
+Device run first: prepare --count 167 --stage MS --denorm flush, then parity_gpu.exe over 42 jobs
+("pgpu: done jobs=42 failed=0").
+
+1. clean readback, --denorm flush, --default-words expect (default)
+   plain: pass 21/21, words 1019, default_words 15613, checked 16632, mismatch 0, default_mismatch 0
+   Gis:   pass 21/21, mismatch 0, default_mismatch 0
+   exit=0
+
+2. same readback, byte 0 of word 96 in d/so/0046_plain.bin flipped (^= 0x01)
+   plain: pass 20/21, mismatch 1, default_mismatch 0, failing MSNC_VS_Cable_Cascade_869aac04_Wrapped
+   Gis:   pass 21/21, mismatch 0
+   exit=1
+
+3. the flipped bit restored
+   plain: pass 21/21, mismatch 0
+   Gis:   pass 21/21, mismatch 0
+   exit=0
+
+Every summary line carried "default_words_mode": "expect". The rule the code applies: exit 1 when
+any row has mismatch or default_mismatch, exit 0 otherwise, exit 2 for the two guards (a recorded
+denorm mode that differs from --denorm, and a readback the current lift did not produce).

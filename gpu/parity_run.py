@@ -430,7 +430,8 @@ def compare(args):
                           "tolerated_words": sum(r["tolerated_words"] for r in sel),
                           "widest_ulp": max([r["widest_ulp"] for r in sel] or [0]),
                           "failing": [r["name"] for r in sel if r["mismatch"] or r.get("default_mismatch")][:8]}, indent=1))
-    return 0
+    failed = [r for r in results if r["status"] == "ok" and (r["mismatch"] or r.get("default_mismatch", 0))]
+    return 1 if failed else 0
 
 
 
