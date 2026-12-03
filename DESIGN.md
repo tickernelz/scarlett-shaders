@@ -1077,26 +1077,49 @@ the end, which the return model lost for every lane.
 **Measured** (2689 CS records, 8 CPU lanes, two row files compared per record by
 `tools/cs_lane_exec_census.py`). Before (`25407e2`): 138 records lift and compile,
 118 checked, 113 equivalent, 5 mismatch, 20 unchecked. After: 195 lift and compile,
-128 checked, 126 equivalent, 2 mismatch, 67 unchecked. No record that lifted before
+153 checked, 151 equivalent, 2 mismatch, 42 unchecked. No record that lifted before
 stopped lifting. Record 24537 lifts and matches the reference on 512 written words.
 
-Of the 57 newly lifted records, 12 are equivalent, 44 have no usable check and 1 is
-not equivalent. Exactly one record moved from mismatch to equivalent
-(`ambient_map:CS_AmbientMap`), so `equivalence_gained` is 1, not 13; the other twelve
-are recorded as newly lifted and equivalent, which is not a gain against a check that
-never ran. Three records that had a check before are unchecked now (they were
-`mismatch` and their test inputs stopped keeping a lane alive):
-`EntityMask:CS_EntityMask_BlurSynthesis_4Channels` (was 512/512),
-`..._6Channels` (1024/1024) and `water_shading:CS_RefractionRayEstimationBlur`
-(128/512). They are listed under `lost_checks` and are not counted as equivalent.
+The evaluator now runs a compute barrier inside the pc dispatcher: a lifted block
+stops at every `_bar()` and all live lanes must stand at the same block and part
+before any of them continues, which is the rule the workgroup reference already
+enforces at `s_barrier`. `run_hlsl_cs` refuses a barrier under an `if` or a loop
+(`cs_barrier_in_control_flow`), a barrier reached after a branch inside the same
+block (`cs_barrier_after_control_flow`), a block without a terminator
+(`cs_block_fallthrough`) and lanes parked at different barriers
+(`cs_barrier_divergent`). A dispatcher whose shape does not match what the lifter
+emits is refused instead of read loosely: a body with more than the block chain
+(`cs_dispatch_body`), a condition that is not a decimal `pc == N` value
+(`cs_dispatch_condition`), a repeated block start (`cs_dispatch_duplicate`), a
+final else that is not `break` (`cs_dispatch_tail`) and any statement after the
+dispatcher loop (`cs_dispatch_trailer`). The flat path no longer counts a `} else {`
+line as one extra open block, which is what kept
+`water_tessellation_textures:CS_ApplyHistogramCutOff` refused.
 
-The 44 unchecked new records, by reason: 24 `cs_nested_barrier` (the evaluator
-refuses `_bar()` inside a lifted block; all depth_pyramid), 10 `isa_branch_loop`
-(waterfall loops), 6 divergent (live lanes take different sides), 2 evaluator
-overflow (`water_underwater_mask`, records 24553 and 24557) and 2 checked zero (the
-test inputs kill every lane before the store). Each carries its reason in
-`summary.json`; none of them is claimed as equivalent. `cs_cmpx_exec_restored` no
-longer appears in the blocker table.
+Of the 57 newly lifted records, 37 are equivalent, 19 have no usable check and 1 is
+not equivalent. The 23 depth_pyramid records the evaluator used to refuse with
+`cs_nested_barrier` now check equivalent on 640 to 680 written words, and so does
+`depth_pyramid:CS_DepthPyramid2`, which was already lifted at `25407e2`.
+`water_tessellation_textures:CS_ApplyHistogramCutOff` carried the same refusal for
+a different reason: its barrier already sits at the top level of the flat lift and
+only the `} else {` depth miscount made it look nested, so it is equivalent without
+running a barrier at all (2 written words), and the flat-else test pins the count.
+`ShallowWaterSim:CS_UpscaleForRendering` also gains a check it used to refuse as
+divergent. Four records that had a check before are unchecked now: the
+three previous `lost_checks` (`EntityMask:CS_EntityMask_BlurSynthesis_4Channels`
+was 512/512, `..._6Channels` 1024/1024 and
+`water_shading:CS_RefractionRayEstimationBlur` 128/512) and
+`ambient_map:CS_AmbientMap`, which the merged `1b5ccb9` refuses with live lanes on
+different sides at 0x23c. The earlier summary recorded that last one as a
+mismatch-to-equivalent gain, but the gain came from a dirty worktree run that does
+not reproduce at the merged commit, so it is a lost check here and
+`equivalence_gained` is 0. The 19 unchecked new records, by reason: 10
+`isa_branch_loop` (waterfall loops), 5 divergent (live lanes take different sides),
+2 evaluator overflow (`water_underwater_mask`, records 24553 and 24557) and 2
+checked zero (the test inputs kill every lane before the store). Each carries its
+reason in `summary.json`; none of them is claimed as equivalent.
+`cs_nested_barrier` no longer appears in the summary, and `cs_cmpx_exec_restored`
+no longer appears in the blocker table.
 
 **Gates.** `vectors_exec.exec_ops` replaces the two CS exit rows with five: the
 save/kill/restore program is compared against the workgroup reference word for word,
@@ -1180,3 +1203,9 @@ their detail type, from `evaluator_error Unsupported: <op> at byte N` to
 record. The ten `v_fma_mix_f32` records (VS 4106 and 4089, `PS_TexturedUnlit` 11678,
 11689, 11696, 11701, 11715, 11738, 11745 and 11752) stay equivalent with unchanged
 component counts.
+
+**Against main** (`bb25a67`, after the dispatch-barrier work): the same census reads
+equivalent 151 -> 153, checked 153 -> 155, unchecked 42 -> 40, with `checked_gained`
+still only 24553 and 24557 and `lost_checks` empty. No record in the merged census is
+refused with `hlsl_float_to_uint` or `hlsl_bitop_float`, so the new guards do not reject
+the records the barrier change now evaluates.

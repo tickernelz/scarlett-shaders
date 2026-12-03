@@ -575,22 +575,43 @@ def cs_env(lane, numthreads, gid, key, mem, lds, swz=None, layout=None, ftz=None
 
 def run_hlsl_cs(text, numthreads, gid, key, mem, lds, layout=None, ftz=None):
     entry = re.search(r"^\[numthreads[^\]]*\]\s*void \w+\(([^)]*)\)", text, re.M)
+    body = entry_lines(text, entry)
+    threads = numthreads[0] * numthreads[1] * numthreads[2]
+    swz = Lds()
+    envs = [cs_env(lane, numthreads, gid, key, mem, lds, swz, layout, ftz) for lane in range(threads)]
+    dispatch = cs_dispatcher(body)
+    if dispatch is None:
+        run_cs_segments(cs_segments(body), envs)
+        return
+    preamble, blocks = dispatch
+    parts = {start: cs_parts(nodes) for start, nodes in blocks.items()}
+    for env in envs:
+        exec_nodes(preamble, env, {})
+    run_cs_dispatch(parts, envs)
+
+
+def cs_segments(body):
     segments = [[]]
     depth = 0
-    for line in entry_lines(text, entry):
+    for line in body:
         if line == "_bar()":
             if depth:
                 raise lift.Unsupported("cs_nested_barrier", 0)
             segments.append([])
             continue
-        if line.endswith("{"):
-            depth += 1
-        elif line == "}":
+        if line == "}":
             depth -= 1
+        elif line.startswith("}"):
+            depth -= 1
+            if line.endswith("{"):
+                depth += 1
+        elif line.endswith("{"):
+            depth += 1
         segments[-1].append(line)
-    threads = numthreads[0] * numthreads[1] * numthreads[2]
-    swz = Lds()
-    envs = [cs_env(lane, numthreads, gid, key, mem, lds, swz, layout, ftz) for lane in range(threads)]
+    return segments
+
+
+def run_cs_segments(segments, envs):
     gone = set()
     for segment in segments:
         nodes = parse_block(segment, 0)[0]
@@ -599,6 +620,102 @@ def run_hlsl_cs(text, numthreads, gid, key, mem, lds, layout=None, ftz=None):
                 continue
             if exec_nodes(nodes, env, {}) == "return":
                 gone.add(lane)
+
+
+def cs_dispatcher(body):
+    nodes = parse_block(body, 0)[0]
+    for n, node in enumerate(nodes):
+        if node[0] != "while" or node[1] != "true" or not node[2]:
+            continue
+        head = node[2][0]
+        if head[0] != "if" or not re.match(r"^pc == \d+u$", head[1]):
+            continue
+        if len(node[2]) != 1:
+            raise lift.Unsupported("cs_dispatch_body", 0)
+        if nodes[n + 1:]:
+            raise lift.Unsupported("cs_dispatch_trailer", 0)
+        return nodes[:n], cs_dispatch_blocks(head)
+    return None
+
+
+def cs_dispatch_blocks(head):
+    blocks = {}
+    while head is not None:
+        match = re.match(r"^pc == (\d+)u$", head[1])
+        if match is None:
+            raise lift.Unsupported("cs_dispatch_condition", 0)
+        start = int(match.group(1))
+        if start in blocks:
+            raise lift.Unsupported("cs_dispatch_duplicate", 0)
+        blocks[start] = head[2]
+        tail = head[3]
+        if len(tail) != 1:
+            raise lift.Unsupported("cs_dispatch_tail", 0)
+        if tail[0] == ("stmt", "break"):
+            head = None
+        elif tail[0][0] == "if":
+            head = tail[0]
+        else:
+            raise lift.Unsupported("cs_dispatch_tail", 0)
+    return blocks
+
+
+def cs_parts(nodes):
+    parts = [[]]
+    for node in nodes:
+        if node == ("stmt", "_bar()"):
+            parts.append([])
+            continue
+        if node[0] != "stmt" and cs_barrier_inside(node):
+            raise lift.Unsupported("cs_barrier_in_control_flow", 0)
+        parts[-1].append(node)
+    return parts
+
+
+def cs_barrier_inside(node):
+    if node == ("stmt", "_bar()"):
+        return True
+    for field in node[2:]:
+        if isinstance(field, list) and any(cs_barrier_inside(child) for child in field):
+            return True
+    return False
+
+
+def run_cs_dispatch(parts, envs):
+    pc = [0] * len(envs)
+    at = [0] * len(envs)
+    steps = [0] * len(envs)
+    out = {}
+    while True:
+        waiting = {}
+        for lane, env in enumerate(envs):
+            while pc[lane] is not None:
+                block = parts.get(pc[lane])
+                if block is None:
+                    pc[lane] = None
+                    break
+                signal = exec_nodes(block[at[lane]], env, out)
+                steps[lane] += 1
+                if steps[lane] > STEP_CAP:
+                    raise lift.Unsupported("hlsl_loop_cap", 0)
+                if at[lane] + 1 < len(block):
+                    if signal is not None:
+                        raise lift.Unsupported("cs_barrier_after_control_flow", 0)
+                    at[lane] += 1
+                    waiting.setdefault((pc[lane], at[lane] - 1), []).append(lane)
+                    break
+                if signal == "continue":
+                    pc[lane] = u32(env.get("pc", 0))
+                    at[lane] = 0
+                    continue
+                if signal == "break":
+                    pc[lane] = None
+                    break
+                raise lift.Unsupported("cs_block_fallthrough", 0)
+        if not waiting:
+            return
+        if len(waiting) != 1:
+            raise lift.Unsupported("cs_barrier_divergent", 0)
 
 
 def parse_block(lines, pos):

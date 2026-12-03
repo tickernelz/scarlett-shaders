@@ -21,9 +21,9 @@
  ],
  "counts": {
   "blocked": 2494,
-  "equivalent": 128,
+  "equivalent": 153,
   "mismatch": 2,
-  "unchecked": 65
+  "unchecked": 40
  },
  "equivalence_gained": [],
  "equivalence_regressions": [],
