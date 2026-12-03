@@ -1,5 +1,5 @@
 {
- "meta": {"command": "python3 blocker_census.py <shaders.rpf> --stride 1 --lanes 8", "corpus_records": 26503, "git_head": "a34f92184c655884912a6cd3224fa096f886d554", "lanes": 8, "lifter_digest": "514279143b6d1a11", "measured_on": "2026-12-03", "seconds": 366.1, "stride": 1},
+ "meta": {"command": "python3 blocker_census.py <shaders.rpf> --stride 1 --lanes 8", "corpus_records": 26503, "git_head": "8b6dd476ae289e5c07b4c0d258b8a4dd267506e9", "lanes": 8, "lifter_digest": "514279143b6d1a11", "measured_on": "2026-12-03", "seconds": 373.2, "stride": 1},
  "summary": {"classes": 250, "compiles": 4395, "distinct_ops": 266, "equivalent": 3145, "equivalent_checked": 3153, "lift_clean": 4397, "records": 26503},
  "stages": {"CS": {"compiles": 146, "equivalent": 116, "equivalent_checked": 117, "lift_clean": 146, "multi_hw_stage": 0, "records": 2689}, "GS": {"compiles": 0, "equivalent": 0, "equivalent_checked": 0, "lift_clean": 0, "multi_hw_stage": 0, "records": 195}, "MS": {"compiles": 908, "equivalent": 0, "equivalent_checked": 0, "lift_clean": 908, "multi_hw_stage": 0, "records": 9282}, "PS": {"compiles": 2446, "equivalent": 2165, "equivalent_checked": 2166, "lift_clean": 2448, "multi_hw_stage": 0, "records": 12101}, "VS": {"compiles": 895, "equivalent": 864, "equivalent_checked": 870, "lift_clean": 895, "multi_hw_stage": 195, "records": 2236}},
  "classes": [
