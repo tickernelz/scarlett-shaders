@@ -627,12 +627,34 @@ def cs_dispatcher(body):
         head = node[2][0]
         if head[0] != "if" or not re.match(r"^pc == \d+u$", head[1]):
             continue
-        blocks = {}
-        while head is not None and head[0] == "if":
-            blocks[int(re.match(r"^pc == (\d+)u$", head[1]).group(1))] = head[2]
-            head = head[3][0] if head[3] and head[3][0][0] == "if" else None
-        return nodes[:n], blocks
+        if len(node[2]) != 1:
+            raise lift.Unsupported("cs_dispatch_body", 0)
+        if nodes[n + 1:]:
+            raise lift.Unsupported("cs_dispatch_trailer", 0)
+        return nodes[:n], cs_dispatch_blocks(head)
     return None
+
+
+def cs_dispatch_blocks(head):
+    blocks = {}
+    while head is not None:
+        match = re.match(r"^pc == (\d+)u$", head[1])
+        if match is None:
+            raise lift.Unsupported("cs_dispatch_condition", 0)
+        start = int(match.group(1))
+        if start in blocks:
+            raise lift.Unsupported("cs_dispatch_duplicate", 0)
+        blocks[start] = head[2]
+        tail = head[3]
+        if len(tail) != 1:
+            raise lift.Unsupported("cs_dispatch_tail", 0)
+        if tail[0] == ("stmt", "break"):
+            head = None
+        elif tail[0][0] == "if":
+            head = tail[0]
+        else:
+            raise lift.Unsupported("cs_dispatch_tail", 0)
+    return blocks
 
 
 def cs_parts(nodes):
