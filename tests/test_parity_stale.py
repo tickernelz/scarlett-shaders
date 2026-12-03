@@ -1,4 +1,6 @@
 import argparse
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -6,6 +8,7 @@ import struct
 import sys
 import tempfile
 import unittest
+import warnings
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "gpu"))
@@ -69,7 +72,11 @@ class StaleReadbackTest(unittest.TestCase):
         parity_run.lift.lift_function = lambda code, stage, sig: (FakeLifter(self.compare_text), [])
         args = argparse.Namespace(rpf=os.path.join(self.root, "rpf.bin"), dir=self.root,
                                   vid_offset=0, mem_offset=0, nudge=0, force_budget=0, denorm="flush")
-        return parity_run.compare(args)
+        with warnings.catch_warnings(record=True) as caught, contextlib.redirect_stdout(io.StringIO()):
+            warnings.simplefilter("always", ResourceWarning)
+            rc = parity_run.compare(args)
+        self.assertEqual([str(w.message) for w in caught if issubclass(w.category, ResourceWarning)], [])
+        return rc
 
     def parity_files(self):
         return [n for n in os.listdir(self.root) if n.startswith("parity")]

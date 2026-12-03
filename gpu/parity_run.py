@@ -296,84 +296,90 @@ def compare(args):
     records = rpf9_shaders.scan(mm)
     results = []
     lcg_seed = None
-    for row in rows:
-        if row["status"] != "lifted":
-            results.append({"index": row["index"], "name": row["name"], "status": row["status"],
-                            "detail": row.get("detail", "")})
-            continue
-        i = row["index"]
-        dxbc = rpf9_shaders.inflate_record(mm, records[i][3], records[i][4], records[i][5])
-        stage, stages = stage_of(dxbc)
-        lifter, ins = lift.lift_function(stages[0]["code"], stage.lower(),
-                                         lift.record_signature(dxbc, stage, stages[0]["fssm"]))
-        text = lifter.render()
-        outs = lifter.targets()
-        targets = [t for t, sem in outs]
-        prepared_text = None
-        hlsl_name = row.get("hlsl")
-        if hlsl_name:
-            hlsl_path = os.path.join(args.dir, "hlsl", hlsl_name)
-            if os.path.exists(hlsl_path):
-                with open(hlsl_path) as f:
-                    prepared_text = f.read()
-        current_hlsl_sha256 = hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
-        prepared_hlsl_sha256 = (hashlib.sha256(prepared_text.encode("utf-8")).hexdigest()[:16]
-                                if prepared_text is not None else None)
-        for tag in ("plain", "Gis"):
-            info = row["dxil"].get(tag)
-            if not info or info.get("status") != "ok":
-                results.append({"index": i, "name": row["name"], "variant": tag, "status": "no_dxil"})
+    try:
+        for row in rows:
+            if row["status"] != "lifted":
+                results.append({"index": row["index"], "name": row["name"], "status": row["status"],
+                                "detail": row.get("detail", "")})
                 continue
-            if prepared_text is None or prepared_text != text:
-                results.append({"index": i, "name": row["name"], "variant": tag, "status": "stale_readback",
-                                "prepared_hlsl_sha256": prepared_hlsl_sha256,
-                                "current_hlsl_sha256": current_hlsl_sha256})
-                continue
-            so_path = os.path.join(args.dir, "so", "%04d_%s.bin" % (i, tag))
-            if not os.path.exists(so_path):
-                results.append({"index": i, "name": row["name"], "variant": tag, "status": "no_readback"})
-                continue
-            words = struct.unpack("<%dI" % (os.path.getsize(so_path) // 4), open(so_path, "rb").read())
-            checked = 0
-            nan_both = 0
-            bad = 0
-            tolerated = 0
-            widest = 0
-            first = ""
-            per_vertex = os.path.getsize(so_path) // (len(targets) * 16)
-            assert per_vertex * len(targets) * 4 == len(words), "readback size does not match layout"
-            for vid in range(per_vertex):
-                base = vid * len(targets) * 4
-                isa, tol = oracle(text, ins, vid + args.vid_offset, stage.lower(), cost)
-                for n, tgt in enumerate(targets):
-                    want = isa.get(tgt, [None] * 4)
-                    tgt_tol = tol.get(tgt, [0, 0, 0, 0])
-                    for k in range(4):
-                        if want[k] is None:
-                            continue
-                        got = words[base + n * 4 + k]
-                        if is_nan_bits(got) and is_nan_bits(want[k]):
-                            nan_both += 1
-                        if args.nudge:
-                            got = nudge_word(got, args.nudge)
-                        budget = args.force_budget or (tgt_tol[k] if tgt_tol else 0)
-                        delta = ulp_distance(got, want[k])
-                        checked += 1
-                        if budget:
-                            tolerated += 1
-                            if delta > widest:
-                                widest = delta
-                        if not same_word(got, want[k], budget):
-                            bad += 1
-                            if not first:
-                                first = "vid=%d %s.%s gpu=%08x isa=%08x ulp=%d budget=%d" % (
-                                    vid, tgt, "xyzw"[k], got, want[k] & 0xFFFFFFFF, delta, budget)
-            results.append({"index": i, "name": row["name"], "variant": tag, "status": "ok",
-                            "vertices": per_vertex, "words": checked, "written": per_vertex * len(targets) * 4,
-                            "nan_both": nan_both, "decidable": checked - nan_both,
-                            "mismatch": bad, "first": first,
-                            "targets": targets, "dxil_sha256": info["sha256"],
-                            "tolerated_words": tolerated, "widest_ulp": widest})
+            i = row["index"]
+            dxbc = rpf9_shaders.inflate_record(mm, records[i][3], records[i][4], records[i][5])
+            stage, stages = stage_of(dxbc)
+            lifter, ins = lift.lift_function(stages[0]["code"], stage.lower(),
+                                             lift.record_signature(dxbc, stage, stages[0]["fssm"]))
+            text = lifter.render()
+            outs = lifter.targets()
+            targets = [t for t, sem in outs]
+            prepared_text = None
+            hlsl_name = row.get("hlsl")
+            if hlsl_name:
+                hlsl_path = os.path.join(args.dir, "hlsl", hlsl_name)
+                if os.path.exists(hlsl_path):
+                    with open(hlsl_path) as f:
+                        prepared_text = f.read()
+            current_hlsl_sha256 = hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+            prepared_hlsl_sha256 = (hashlib.sha256(prepared_text.encode("utf-8")).hexdigest()[:16]
+                                    if prepared_text is not None else None)
+            for tag in ("plain", "Gis"):
+                info = row["dxil"].get(tag)
+                if not info or info.get("status") != "ok":
+                    results.append({"index": i, "name": row["name"], "variant": tag, "status": "no_dxil"})
+                    continue
+                if prepared_text is None or prepared_text != text:
+                    results.append({"index": i, "name": row["name"], "variant": tag, "status": "stale_readback",
+                                    "prepared_hlsl_sha256": prepared_hlsl_sha256,
+                                    "current_hlsl_sha256": current_hlsl_sha256})
+                    continue
+                so_path = os.path.join(args.dir, "so", "%04d_%s.bin" % (i, tag))
+                if not os.path.exists(so_path):
+                    results.append({"index": i, "name": row["name"], "variant": tag, "status": "no_readback"})
+                    continue
+                with open(so_path, "rb") as f:
+                    readback = f.read()
+                words = struct.unpack("<%dI" % (len(readback) // 4), readback)
+                checked = 0
+                nan_both = 0
+                bad = 0
+                tolerated = 0
+                widest = 0
+                first = ""
+                per_vertex = os.path.getsize(so_path) // (len(targets) * 16)
+                assert per_vertex * len(targets) * 4 == len(words), "readback size does not match layout"
+                for vid in range(per_vertex):
+                    base = vid * len(targets) * 4
+                    isa, tol = oracle(text, ins, vid + args.vid_offset, stage.lower(), cost)
+                    for n, tgt in enumerate(targets):
+                        want = isa.get(tgt, [None] * 4)
+                        tgt_tol = tol.get(tgt, [0, 0, 0, 0])
+                        for k in range(4):
+                            if want[k] is None:
+                                continue
+                            got = words[base + n * 4 + k]
+                            if is_nan_bits(got) and is_nan_bits(want[k]):
+                                nan_both += 1
+                            if args.nudge:
+                                got = nudge_word(got, args.nudge)
+                            budget = args.force_budget or (tgt_tol[k] if tgt_tol else 0)
+                            delta = ulp_distance(got, want[k])
+                            checked += 1
+                            if budget:
+                                tolerated += 1
+                                if delta > widest:
+                                    widest = delta
+                            if not same_word(got, want[k], budget):
+                                bad += 1
+                                if not first:
+                                    first = "vid=%d %s.%s gpu=%08x isa=%08x ulp=%d budget=%d" % (
+                                        vid, tgt, "xyzw"[k], got, want[k] & 0xFFFFFFFF, delta, budget)
+                results.append({"index": i, "name": row["name"], "variant": tag, "status": "ok",
+                                "vertices": per_vertex, "words": checked, "written": per_vertex * len(targets) * 4,
+                                "nan_both": nan_both, "decidable": checked - nan_both,
+                                "mismatch": bad, "first": first,
+                                "targets": targets, "dxil_sha256": info["sha256"],
+                                "tolerated_words": tolerated, "widest_ulp": widest})
+    finally:
+        mm.close()
+        fp.close()
     stale = [r for r in results if r["status"] == "stale_readback"]
     if stale:
         print(json.dumps({"error": "stale readback", "denorm": args.denorm, "count": len(stale),
