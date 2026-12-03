@@ -904,7 +904,7 @@ its loop condition reads VCC, which the phantom destination had left at 0.
 
 `python3 vectors.py`: decoder 67/67, scc_expr 10,752/10,752, per-op 4,411/4,411, programs,
 pair_ops, exec_ops, vcc_branch_ops (12 rows), texture and mtbuf models all fail=0. `python3 -m
-unittest discover -s tests`: 76 tests, OK (1 skipped). `check-comments.py` 0 findings,
+unittest discover -s tests`: 82 tests, OK (1 skipped). `check-comments.py` 0 findings,
 `check-file-size.sh` and `check-task-ids.sh` clean.
 
 **Not covered.** The `v_cmp_*_e64` form with an explicit SGPR destination is still refused by the
@@ -967,6 +967,14 @@ inputs give 0.
   `widest_ulp` 1 and `--nudge 2 --force-budget 1` fails 361 words with `widest_ulp` 2, so
   `ulp_distance` itself is exercised.
 - Guard: `compare --denorm preserve` against a `--denorm flush` directory prints
-  `{"error": "denorm mode mismatch", ...}` and exits 2 without writing a file.
+  `{"error": "denorm mode mismatch", ...}` and exits 2 without writing a file. A second
+  guard binds the readback to the lifter: prepare saves the lift text it compiled in
+  `<d>/hlsl/`, compare compares the text it renders now with that file once per record and
+  refuses a mismatch (`{"error": "stale readback", ...}`, exit 2, `evidence/ms-gate/stale.txt`).
+  The check runs no compiler and keys nothing by file name, so a dir compared before and
+  reused after a lifter change is refused again on the next run; a readback prepared at
+  `5f23651` is refused 42 of 42 jobs. It costs 0.36 s on 21 records (9.37 s against 9.01 s
+  for the same compare without it). The numbers above come from a readback made at merge
+  commit `bb61e82`, the same tree that produced this section.
 - `vectors.py` and `vectors.py --denorm preserve`: every section fail=0 including the denorm
-  rows; `unittest discover -s tests`: 81 tests OK, 1 skipped.
+  rows; `unittest discover -s tests`: 82 tests OK, 1 skipped.

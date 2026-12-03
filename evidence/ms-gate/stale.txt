@@ -1,0 +1,38 @@
+command: python3 gpu/parity_run.py compare <rpf> --dir <old-dir> --denorm flush
+The dir was prepared at 5f23651, before the merge; compare runs twice on it with the merged lifter:
+
+--- run 1
+{
+ "error": "stale readback",
+ "denorm": "flush",
+ "count": 42,
+ "hint": "the lift text differs from the one prepare saved with the readback; run prepare and the device jobs again",
+ "first": {
+  "index": 46,
+  "name": "MSNC_VS_Cable_Cascade_869aac04_Wrapped",
+  "variant": "plain",
+  "status": "stale_readback",
+  "prepared_hlsl_sha256": "a8b5a400bb80b651",
+  "current_hlsl_sha256": "a05878d3c6cfc2ae"
+ }
+}
+exit status: 2
+--- run 2
+{
+ "error": "stale readback",
+ "denorm": "flush",
+ "count": 42,
+ "hint": "the lift text differs from the one prepare saved with the readback; run prepare and the device jobs again",
+ "first": {
+  "index": 46,
+  "name": "MSNC_VS_Cable_Cascade_869aac04_Wrapped",
+  "variant": "plain",
+  "status": "stale_readback",
+  "prepared_hlsl_sha256": "a8b5a400bb80b651",
+  "current_hlsl_sha256": "a05878d3c6cfc2ae"
+ }
+}
+exit status: 2
+
+exit status: 2 both times, no parity file written. The second run is the case a
+file-name-keyed compile cache let through; the guard compares the saved lift text now.

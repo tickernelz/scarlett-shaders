@@ -34,6 +34,11 @@ class NudgeWordTest(unittest.TestCase):
         self.assertEqual(parity_run.nudge_word(0xBF800000, 1), 0xBF800001)
         self.assertEqual(parity_run.nudge_word(0x00000000, 1), 0x00000001)
 
+    def test_never_moves_into_a_nan(self):
+        self.assertEqual(parity_run.nudge_word(0x7F7FFFFF, 1), 0x7F800000)
+        self.assertEqual(parity_run.nudge_word(0x7F7FFFFF, 2), 0x7F7FFFFF)
+        self.assertEqual(parity_run.nudge_word(0xFF7FFFFF, 2), 0xFF7FFFFF)
+
     def test_non_finite_is_kept(self):
         self.assertEqual(parity_run.nudge_word(0x7F800000, 1), 0x7F800000)
         self.assertEqual(parity_run.nudge_word(0xFF800000, 1), 0xFF800000)

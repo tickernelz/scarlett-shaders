@@ -1,7 +1,7 @@
 info:  Game: parity_gpu.exe
 info:  DXVK: 2.7.1
 info:  Build: x86_64 gcc 15.2.1
-info:  Vulkan: Found vkGetInstanceProcAddr in winevulkan.dll @ 0x6ffffdf67ab0
+info:  Vulkan: Found vkGetInstanceProcAddr in winevulkan.dll @ 0x6ffffa867ab0
 info:  Extension providers:
 info:    Platform WSI
 info:    OpenVR
@@ -16,78 +16,78 @@ info:    VK_KHR_win32_surface
 info:  Found device: Radeon RX 6800/6800 XT / 6900 XT (radv 26.2.7)
 info:  Found device: llvmpipe (LLVM 22.1.8, 256 bits) (llvmpipe 26.2.7)
 info:    Skipping: Software driver
-79755.883:0020:0024:info:vkd3d-proton:vkd3d_instance_apply_application_workarounds: Application DB JSON hash: 3685efe98f0227c6ec24fc81801d85adcd8db2bc
-79755.883:0020:0024:info:vkd3d-proton:vkd3d_get_engine_version_from_static_db: Parsing static application database hash: 4f8a35a295dd60b6f8291dbfe9d23c054f3dd6a0
-79755.884:0020:0024:info:vkd3d-proton:vkd3d_instance_deduce_config_flags_from_environment: shader_cache is used, global_pipeline_cache is enforced.
-79755.884:0020:0024:info:vkd3d-proton:vkd3d_config_flags_init_once: VKD3D_CONFIG=''.
-79755.905:0020:0024:info:vkd3d-proton:vkd3d_get_vk_version: vkd3d-proton - applicationVersion: 3.2.0.
-79755.905:0020:0024:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: cae8353ed7959c4+ (v3.1-83-gcae8353ed-GE-Proton(dirty)+).
-79755.980:0020:0024:info:vkd3d-proton:vkd3d_physical_device_info_init_maint9: Implementation supports eliding QFOT for non-compressed optimal images.
-79755.980:0020:0024:info:vkd3d-proton:vkd3d_physical_device_info_init_maint10: Implementation can copy depth aspect on compute queue.
-79755.980:0020:0024:info:vkd3d-proton:vkd3d_physical_device_info_init_maint10: Implementation can copy stencil aspect on compute queue.
-79755.985:0020:0024:info:vkd3d-proton:d3d12_device_init_workarounds: Detected Linux kernel version 7.3.4
-79755.985:0020:0024:info:vkd3d-proton:d3d12_device_init_workarounds: Force legacy memory model for coherent images on older RADV versions.
-79755.992:0020:0024:info:vkd3d-proton:vkd3d_memory_info_decide_hvv_usage: Topology: No more than 1 device local heap, HVV access is viable.
-79755.992:0020:0024:info:vkd3d-proton:vkd3d_memory_info_upload_hvv_memory_properties: Topology: HVV usage is allowed, using DEVICE_LOCAL | HOST_COHERENT for UPLOAD.
-79755.992:0020:0024:info:vkd3d-proton:vkd3d_memory_info_init_budgets: Applying resizable BAR budget to memory types: 0x218.
-79755.992:0020:0024:info:vkd3d-proton:vkd3d_bindless_state_init_heap: VK_EXT_descriptor_heap enabled (64 / 16 size, raw uav counter off).
-79755.993:0020:0024:info:vkd3d-proton:d3d12_device_caps_init_shader_model: Enabling support for SM 6.6.
-79755.993:0020:0024:info:vkd3d-proton:d3d12_device_caps_init_shader_model: Enabling support for SM 6.7.
-79755.993:0020:0024:info:vkd3d-proton:d3d12_device_caps_init_shader_model: Enabling support for SM 6.8.
-79755.993:0020:0024:fixme:vkd3d-proton:d3d12_device_caps_init_feature_options1: TotalLaneCount = 4608, may be inaccurate.
-79755.993:0020:0024:info:vkd3d-proton:d3d12_device_determine_ray_tracing_tier: DXR support enabled.
-79755.993:0020:0024:info:vkd3d-proton:d3d12_device_determine_ray_tracing_tier: DXR 1.1 support enabled.
-79755.993:0020:0024:info:vkd3d-proton:d3d12_device_caps_init_feature_level: DX Ultimate supported!
-79755.993:0020:0024:info:vkd3d-proton:vkd3d_pipeline_library_init_disk_cache: Remapping VKD3D_SHADER_CACHE to: vkd3d-proton.cache.
-79755.993:0020:0024:info:vkd3d-proton:vkd3d_pipeline_library_init_disk_cache: Attempting to load disk cache from: vkd3d-proton.cache.
-79755.994:0020:012c:info:vkd3d-proton:vkd3d_pipeline_library_disk_thread_main: Performing async setup of stream archive ...
-79755.994:0020:012c:info:vkd3d-proton:vkd3d_pipeline_library_disk_cache_merge: No write cache exists. No need to merge any disk caches.
-79755.994:0020:012c:info:vkd3d-proton:vkd3d_pipeline_library_disk_cache_initial_setup: Merging pipeline libraries took 0.162 ms.
-79755.994:0020:012c:info:vkd3d-proton:vkd3d_pipeline_library_disk_cache_initial_setup: Mapping read-only cache took 0.134 ms.
-79755.994:0020:012c:info:vkd3d-proton:vkd3d_pipeline_library_disk_cache_initial_setup: Parsing stream archive took 0.228 ms.
-79755.994:0020:012c:info:vkd3d-proton:vkd3d_pipeline_library_disk_thread_main: Done performing async setup of stream archive.
+87054.323:0180:0184:info:vkd3d-proton:vkd3d_instance_apply_application_workarounds: Application DB JSON hash: 3685efe98f0227c6ec24fc81801d85adcd8db2bc
+87054.323:0180:0184:info:vkd3d-proton:vkd3d_get_engine_version_from_static_db: Parsing static application database hash: 4f8a35a295dd60b6f8291dbfe9d23c054f3dd6a0
+87054.324:0180:0184:info:vkd3d-proton:vkd3d_instance_deduce_config_flags_from_environment: shader_cache is used, global_pipeline_cache is enforced.
+87054.324:0180:0184:info:vkd3d-proton:vkd3d_config_flags_init_once: VKD3D_CONFIG=''.
+87054.345:0180:0184:info:vkd3d-proton:vkd3d_get_vk_version: vkd3d-proton - applicationVersion: 3.2.0.
+87054.345:0180:0184:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: cae8353ed7959c4+ (v3.1-83-gcae8353ed-GE-Proton(dirty)+).
+87054.426:0180:0184:info:vkd3d-proton:vkd3d_physical_device_info_init_maint9: Implementation supports eliding QFOT for non-compressed optimal images.
+87054.426:0180:0184:info:vkd3d-proton:vkd3d_physical_device_info_init_maint10: Implementation can copy depth aspect on compute queue.
+87054.426:0180:0184:info:vkd3d-proton:vkd3d_physical_device_info_init_maint10: Implementation can copy stencil aspect on compute queue.
+87054.433:0180:0184:info:vkd3d-proton:d3d12_device_init_workarounds: Detected Linux kernel version 7.3.4
+87054.433:0180:0184:info:vkd3d-proton:d3d12_device_init_workarounds: Force legacy memory model for coherent images on older RADV versions.
+87054.439:0180:0184:info:vkd3d-proton:vkd3d_memory_info_decide_hvv_usage: Topology: No more than 1 device local heap, HVV access is viable.
+87054.439:0180:0184:info:vkd3d-proton:vkd3d_memory_info_upload_hvv_memory_properties: Topology: HVV usage is allowed, using DEVICE_LOCAL | HOST_COHERENT for UPLOAD.
+87054.439:0180:0184:info:vkd3d-proton:vkd3d_memory_info_init_budgets: Applying resizable BAR budget to memory types: 0x218.
+87054.439:0180:0184:info:vkd3d-proton:vkd3d_bindless_state_init_heap: VK_EXT_descriptor_heap enabled (64 / 16 size, raw uav counter off).
+87054.463:0180:0184:info:vkd3d-proton:d3d12_device_caps_init_shader_model: Enabling support for SM 6.6.
+87054.463:0180:0184:info:vkd3d-proton:d3d12_device_caps_init_shader_model: Enabling support for SM 6.7.
+87054.463:0180:0184:info:vkd3d-proton:d3d12_device_caps_init_shader_model: Enabling support for SM 6.8.
+87054.463:0180:0184:fixme:vkd3d-proton:d3d12_device_caps_init_feature_options1: TotalLaneCount = 4608, may be inaccurate.
+87054.463:0180:0184:info:vkd3d-proton:d3d12_device_determine_ray_tracing_tier: DXR support enabled.
+87054.463:0180:0184:info:vkd3d-proton:d3d12_device_determine_ray_tracing_tier: DXR 1.1 support enabled.
+87054.463:0180:0184:info:vkd3d-proton:d3d12_device_caps_init_feature_level: DX Ultimate supported!
+87054.463:0180:0184:info:vkd3d-proton:vkd3d_pipeline_library_init_disk_cache: Remapping VKD3D_SHADER_CACHE to: vkd3d-proton.cache.
+87054.463:0180:0184:info:vkd3d-proton:vkd3d_pipeline_library_init_disk_cache: Attempting to load disk cache from: vkd3d-proton.cache.
+87054.464:0180:018c:info:vkd3d-proton:vkd3d_pipeline_library_disk_thread_main: Performing async setup of stream archive ...
+87054.464:0180:018c:info:vkd3d-proton:vkd3d_pipeline_library_disk_cache_merge: No write cache exists. No need to merge any disk caches.
+87054.464:0180:018c:info:vkd3d-proton:vkd3d_pipeline_library_disk_cache_initial_setup: Merging pipeline libraries took 0.102 ms.
+87054.464:0180:018c:info:vkd3d-proton:vkd3d_pipeline_library_disk_cache_initial_setup: Failed to map read-only cache: vkd3d-proton.cache.
+87054.464:0180:018c:info:vkd3d-proton:vkd3d_pipeline_library_disk_thread_main: Done performing async setup of stream archive.
 pgpu: device resource_binding_tier=3 double_precision_math=1
 pgpu: mem window 262144 bytes
-pgpu: job 0046_plain words=756 wall=0.53 ms wrote Z:<d>/p-flush/so/0046_plain.bin
-pgpu: job 0046_Gis words=756 wall=0.20 ms wrote Z:<d>/p-flush/so/0046_Gis.bin
-pgpu: job 0048_plain words=756 wall=0.19 ms wrote Z:<d>/p-flush/so/0048_plain.bin
-pgpu: job 0048_Gis words=756 wall=0.18 ms wrote Z:<d>/p-flush/so/0048_Gis.bin
-pgpu: job 0063_plain words=504 wall=0.21 ms wrote Z:<d>/p-flush/so/0063_plain.bin
-pgpu: job 0063_Gis words=504 wall=0.18 ms wrote Z:<d>/p-flush/so/0063_Gis.bin
-pgpu: job 0071_plain words=504 wall=0.21 ms wrote Z:<d>/p-flush/so/0071_plain.bin
-pgpu: job 0071_Gis words=504 wall=0.19 ms wrote Z:<d>/p-flush/so/0071_Gis.bin
-pgpu: job 0075_plain words=1512 wall=0.27 ms wrote Z:<d>/p-flush/so/0075_plain.bin
-pgpu: job 0075_Gis words=1512 wall=0.24 ms wrote Z:<d>/p-flush/so/0075_Gis.bin
-pgpu: job 0079_plain words=1008 wall=0.33 ms wrote Z:<d>/p-flush/so/0079_plain.bin
-pgpu: job 0079_Gis words=1008 wall=0.19 ms wrote Z:<d>/p-flush/so/0079_Gis.bin
-pgpu: job 0082_plain words=504 wall=0.18 ms wrote Z:<d>/p-flush/so/0082_plain.bin
-pgpu: job 0082_Gis words=504 wall=0.18 ms wrote Z:<d>/p-flush/so/0082_Gis.bin
-pgpu: job 0094_plain words=504 wall=0.19 ms wrote Z:<d>/p-flush/so/0094_plain.bin
-pgpu: job 0094_Gis words=504 wall=0.34 ms wrote Z:<d>/p-flush/so/0094_Gis.bin
-pgpu: job 0103_plain words=1008 wall=0.20 ms wrote Z:<d>/p-flush/so/0103_plain.bin
-pgpu: job 0103_Gis words=1008 wall=0.19 ms wrote Z:<d>/p-flush/so/0103_Gis.bin
-pgpu: job 0104_plain words=1008 wall=0.19 ms wrote Z:<d>/p-flush/so/0104_plain.bin
-pgpu: job 0104_Gis words=1008 wall=0.21 ms wrote Z:<d>/p-flush/so/0104_Gis.bin
-pgpu: job 0106_plain words=1008 wall=0.20 ms wrote Z:<d>/p-flush/so/0106_plain.bin
-pgpu: job 0106_Gis words=1008 wall=0.20 ms wrote Z:<d>/p-flush/so/0106_Gis.bin
-pgpu: job 0108_plain words=1008 wall=0.20 ms wrote Z:<d>/p-flush/so/0108_plain.bin
-pgpu: job 0108_Gis words=1008 wall=0.18 ms wrote Z:<d>/p-flush/so/0108_Gis.bin
-pgpu: job 0116_plain words=504 wall=0.19 ms wrote Z:<d>/p-flush/so/0116_plain.bin
-pgpu: job 0116_Gis words=504 wall=0.17 ms wrote Z:<d>/p-flush/so/0116_Gis.bin
-pgpu: job 0124_plain words=504 wall=0.16 ms wrote Z:<d>/p-flush/so/0124_plain.bin
-pgpu: job 0124_Gis words=504 wall=0.16 ms wrote Z:<d>/p-flush/so/0124_Gis.bin
-pgpu: job 0127_plain words=1260 wall=0.21 ms wrote Z:<d>/p-flush/so/0127_plain.bin
-pgpu: job 0127_Gis words=1260 wall=0.19 ms wrote Z:<d>/p-flush/so/0127_Gis.bin
-pgpu: job 0130_plain words=756 wall=0.19 ms wrote Z:<d>/p-flush/so/0130_plain.bin
-pgpu: job 0130_Gis words=756 wall=0.16 ms wrote Z:<d>/p-flush/so/0130_Gis.bin
-pgpu: job 0134_plain words=504 wall=0.19 ms wrote Z:<d>/p-flush/so/0134_plain.bin
-pgpu: job 0134_Gis words=504 wall=0.16 ms wrote Z:<d>/p-flush/so/0134_Gis.bin
-pgpu: job 0135_plain words=1008 wall=0.20 ms wrote Z:<d>/p-flush/so/0135_plain.bin
-pgpu: job 0135_Gis words=1008 wall=0.20 ms wrote Z:<d>/p-flush/so/0135_Gis.bin
-pgpu: job 0137_plain words=1008 wall=0.17 ms wrote Z:<d>/p-flush/so/0137_plain.bin
-pgpu: job 0137_Gis words=1008 wall=0.15 ms wrote Z:<d>/p-flush/so/0137_Gis.bin
-pgpu: job 0151_plain words=504 wall=0.16 ms wrote Z:<d>/p-flush/so/0151_plain.bin
-pgpu: job 0151_Gis words=504 wall=0.15 ms wrote Z:<d>/p-flush/so/0151_Gis.bin
-pgpu: job 0159_plain words=504 wall=0.14 ms wrote Z:<d>/p-flush/so/0159_plain.bin
-pgpu: job 0159_Gis words=504 wall=0.16 ms wrote Z:<d>/p-flush/so/0159_Gis.bin
+87054.513:0180:018c:info:vkd3d-proton:vkd3d_pipeline_library_disk_thread_main: Pipeline cache marked dirty. Flush is scheduled.
+pgpu: job 0046_plain words=756 wall=1.05 ms wrote Z:<d>/so/0046_plain.bin
+pgpu: job 0046_Gis words=756 wall=0.27 ms wrote Z:<d>/so/0046_Gis.bin
+pgpu: job 0048_plain words=756 wall=0.25 ms wrote Z:<d>/so/0048_plain.bin
+pgpu: job 0048_Gis words=756 wall=0.21 ms wrote Z:<d>/so/0048_Gis.bin
+pgpu: job 0063_plain words=504 wall=0.29 ms wrote Z:<d>/so/0063_plain.bin
+pgpu: job 0063_Gis words=504 wall=0.19 ms wrote Z:<d>/so/0063_Gis.bin
+pgpu: job 0071_plain words=504 wall=0.26 ms wrote Z:<d>/so/0071_plain.bin
+pgpu: job 0071_Gis words=504 wall=0.24 ms wrote Z:<d>/so/0071_Gis.bin
+pgpu: job 0075_plain words=1512 wall=0.28 ms wrote Z:<d>/so/0075_plain.bin
+pgpu: job 0075_Gis words=1512 wall=0.35 ms wrote Z:<d>/so/0075_Gis.bin
+pgpu: job 0079_plain words=1008 wall=0.25 ms wrote Z:<d>/so/0079_plain.bin
+pgpu: job 0079_Gis words=1008 wall=0.26 ms wrote Z:<d>/so/0079_Gis.bin
+pgpu: job 0082_plain words=504 wall=0.24 ms wrote Z:<d>/so/0082_plain.bin
+pgpu: job 0082_Gis words=504 wall=0.22 ms wrote Z:<d>/so/0082_Gis.bin
+pgpu: job 0094_plain words=504 wall=0.17 ms wrote Z:<d>/so/0094_plain.bin
+pgpu: job 0094_Gis words=504 wall=0.20 ms wrote Z:<d>/so/0094_Gis.bin
+pgpu: job 0103_plain words=1008 wall=0.17 ms wrote Z:<d>/so/0103_plain.bin
+pgpu: job 0103_Gis words=1008 wall=0.20 ms wrote Z:<d>/so/0103_Gis.bin
+pgpu: job 0104_plain words=1008 wall=0.20 ms wrote Z:<d>/so/0104_plain.bin
+pgpu: job 0104_Gis words=1008 wall=0.21 ms wrote Z:<d>/so/0104_Gis.bin
+pgpu: job 0106_plain words=1008 wall=0.19 ms wrote Z:<d>/so/0106_plain.bin
+pgpu: job 0106_Gis words=1008 wall=0.16 ms wrote Z:<d>/so/0106_Gis.bin
+pgpu: job 0108_plain words=1008 wall=0.17 ms wrote Z:<d>/so/0108_plain.bin
+pgpu: job 0108_Gis words=1008 wall=0.15 ms wrote Z:<d>/so/0108_Gis.bin
+pgpu: job 0116_plain words=504 wall=0.15 ms wrote Z:<d>/so/0116_plain.bin
+pgpu: job 0116_Gis words=504 wall=0.15 ms wrote Z:<d>/so/0116_Gis.bin
+pgpu: job 0124_plain words=504 wall=0.20 ms wrote Z:<d>/so/0124_plain.bin
+pgpu: job 0124_Gis words=504 wall=0.17 ms wrote Z:<d>/so/0124_Gis.bin
+pgpu: job 0127_plain words=1260 wall=0.29 ms wrote Z:<d>/so/0127_plain.bin
+pgpu: job 0127_Gis words=1260 wall=0.19 ms wrote Z:<d>/so/0127_Gis.bin
+pgpu: job 0130_plain words=756 wall=0.50 ms wrote Z:<d>/so/0130_plain.bin
+pgpu: job 0130_Gis words=756 wall=0.22 ms wrote Z:<d>/so/0130_Gis.bin
+pgpu: job 0134_plain words=504 wall=0.17 ms wrote Z:<d>/so/0134_plain.bin
+pgpu: job 0134_Gis words=504 wall=0.15 ms wrote Z:<d>/so/0134_Gis.bin
+pgpu: job 0135_plain words=1008 wall=0.20 ms wrote Z:<d>/so/0135_plain.bin
+pgpu: job 0135_Gis words=1008 wall=0.15 ms wrote Z:<d>/so/0135_Gis.bin
+pgpu: job 0137_plain words=1008 wall=0.16 ms wrote Z:<d>/so/0137_plain.bin
+pgpu: job 0137_Gis words=1008 wall=0.18 ms wrote Z:<d>/so/0137_Gis.bin
+pgpu: job 0151_plain words=504 wall=0.21 ms wrote Z:<d>/so/0151_plain.bin
+pgpu: job 0151_Gis words=504 wall=0.17 ms wrote Z:<d>/so/0151_Gis.bin
+pgpu: job 0159_plain words=504 wall=0.18 ms wrote Z:<d>/so/0159_plain.bin
+pgpu: job 0159_Gis words=504 wall=0.15 ms wrote Z:<d>/so/0159_Gis.bin
 pgpu: done jobs=42 failed=0

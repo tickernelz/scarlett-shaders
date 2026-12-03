@@ -255,7 +255,10 @@ def nudge_word(word, steps):
     w = word & 0xFFFFFFFF
     if (w & 0x7F800000) == 0x7F800000:
         return w
-    return (w & 0x80000000) | (((w & 0x7FFFFFFF) + steps) & 0x7FFFFFFF)
+    moved = (w & 0x80000000) | (((w & 0x7FFFFFFF) + steps) & 0x7FFFFFFF)
+    if is_nan_bits(moved):
+        return w
+    return moved
 
 
 ULP_TABLE_PATH = os.path.join(HERE, "ulp_table.json")
@@ -306,10 +309,25 @@ def compare(args):
         text = lifter.render()
         outs = lifter.targets()
         targets = [t for t, sem in outs]
+        prepared_text = None
+        hlsl_name = row.get("hlsl")
+        if hlsl_name:
+            hlsl_path = os.path.join(args.dir, "hlsl", hlsl_name)
+            if os.path.exists(hlsl_path):
+                with open(hlsl_path) as f:
+                    prepared_text = f.read()
+        current_hlsl_sha256 = hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+        prepared_hlsl_sha256 = (hashlib.sha256(prepared_text.encode("utf-8")).hexdigest()[:16]
+                                if prepared_text is not None else None)
         for tag in ("plain", "Gis"):
             info = row["dxil"].get(tag)
             if not info or info.get("status") != "ok":
                 results.append({"index": i, "name": row["name"], "variant": tag, "status": "no_dxil"})
+                continue
+            if prepared_text is None or prepared_text != text:
+                results.append({"index": i, "name": row["name"], "variant": tag, "status": "stale_readback",
+                                "prepared_hlsl_sha256": prepared_hlsl_sha256,
+                                "current_hlsl_sha256": current_hlsl_sha256})
                 continue
             so_path = os.path.join(args.dir, "so", "%04d_%s.bin" % (i, tag))
             if not os.path.exists(so_path):
@@ -356,6 +374,12 @@ def compare(args):
                             "mismatch": bad, "first": first,
                             "targets": targets, "dxil_sha256": info["sha256"],
                             "tolerated_words": tolerated, "widest_ulp": widest})
+    stale = [r for r in results if r["status"] == "stale_readback"]
+    if stale:
+        print(json.dumps({"error": "stale readback", "denorm": args.denorm, "count": len(stale),
+                          "hint": "the lift text differs from the one prepare saved with the readback; run prepare and the device jobs again",
+                          "first": stale[0]}, indent=1))
+        return 2
     name = "parity_denorm_%s.json" % args.denorm if (args.vid_offset == 0 and args.mem_offset == 0 and args.nudge == 0 and not args.force_budget) else \
         "parity_vid_offset%d_mem_offset%d_nudge%d_budget%d_denorm_%s.json" % (
             args.vid_offset, args.mem_offset, args.nudge, args.force_budget, args.denorm)

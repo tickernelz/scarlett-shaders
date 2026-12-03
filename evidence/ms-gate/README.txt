@@ -13,6 +13,18 @@ DXC_DIR tools/dxc.
     copied to parity_flush.json). The file is {"denorm", "denorm_recorded", "results"},
     and the default name carries the mode.
 
+Readback provenance and the freshness rule:
+  prepare saves the lift text it compiled from in <d>/hlsl/<row["hlsl"]>, and the DXIL the
+  device ran comes from that text. compare therefore compares the text it renders now with
+  the saved file, once per record, and refuses a mismatch: {"error": "stale readback", ...},
+  exit 2, no parity file (stale.txt). No compiler runs in the check, and nothing is cached
+  by file name, so a dir compared before and reused after a lifter change is still refused
+  on every run (stale.txt records two runs).
+  A readback prepared at 5f23651, before the merge, is refused 42 of 42 jobs; the gate below
+  was re-run with a readback made at merge commit bb61e82.
+  Cost: compare on the same dir takes 9.37 s with the check and 9.01 s on the code without
+  it (framework 61e6306, same box), so the check costs about 0.36 s for 21 records.
+
 Coverage of the comparator:
   each record writes 63 vertices x 3 targets x 4 words = 756 words (16,632 for 21 records).
   compare checks 1,019 of them, but 624 of those are NaN on both sides, where same_word can
@@ -48,6 +60,6 @@ Controls:
 Other gates on the same tree:
   python3 vectors.py                                   every section fail=0, denorm fail=0
   python3 vectors.py --denorm preserve                 every section fail=0, denorm fail=0
-  python3 -m unittest discover -s tests                76 tests OK, 1 skipped
+  python3 -m unittest discover -s tests                82 tests OK, 1 skipped
   python3 measure.py <rpf> --count 100 --lanes 16 --workdir <w> --out <j>   compiles 38, equivalent 38/38
   python3 measure.py <rpf> --count 100 --lanes 16 --stage MS   compiles 21, equivalent 21/21
