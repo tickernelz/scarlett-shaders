@@ -25,9 +25,10 @@ python3 -m unittest discover -s tests
 bash tools/check-file-size.sh
 python3 tools/check-comments.py
 bash tools/check-task-ids.sh .
+ruff check --select F821 lift evaluate vectors.py tests
 ```
 
-`check-file-size.sh` fails a tracked file above 2000 lines unless it is listed in `.filesize-allow`, and warns above the 1000-line target. `check-comments.py` must end with `0 findings`. `check-task-ids.sh` must print nothing and exit 0.
+`check-file-size.sh` fails a tracked file above 2000 lines unless it is listed in `.filesize-allow`, and warns above the 1000-line target. `check-comments.py` must end with `0 findings`. `check-task-ids.sh` must print nothing and exit 0. `ruff check --select F821` must report no undefined names, which no vector catches on its own.
 
 ## Evidence in a pull request
 

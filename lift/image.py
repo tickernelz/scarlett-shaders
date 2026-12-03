@@ -6,6 +6,12 @@ from .tables import IMAGE_DIM_2D, IMAGE_DIM_2D_ARRAY, IMAGE_OPS, IMAGE_STORE, IM
 
 
 class ImageOps(object):
+    def image_lead(self, f, ins):
+        lead = IMAGE_VADDR_LEAD.get(ins.name, 0)
+        if f["a16"] and lead:
+            raise Unsupported("image_a16_lead", ins.offset)
+        return lead
+
     def image_coords(self, f, count, lead=0):
         if f["nsa"]:
             regs = ([f["vaddr"]] + list(f["vaddr_hi"]))[lead:lead + count]
@@ -42,8 +48,7 @@ class ImageOps(object):
         sbase = f["srsrc"]
         width = "(s%d & 0x3FFFu) + 1u" % (sbase + 2)
         height = "((s%d >> 16) & 0x3FFFu) + 1u" % (sbase + 2)
-        if f["a16"] and IMAGE_VADDR_LEAD.get(ins.name):
-            raise Unsupported("image_a16_lead", ins.offset)
+        lead = self.image_lead(f, ins)
         if f["a16"]:
             if f["dim"] != IMAGE_DIM_2D:
                 raise Unsupported("image_a16_array", ins.offset)
@@ -53,7 +58,7 @@ class ImageOps(object):
             coords = ["f16tof32(%s & 0xFFFFu)" % packed, "f16tof32(%s >> 16)" % packed]
             suffix = "2"
         else:
-            regs = self.image_coords(f, 3 if f["dim"] == IMAGE_DIM_2D_ARRAY else 2, IMAGE_VADDR_LEAD.get(ins.name, 0))
+            regs = self.image_coords(f, 3 if f["dim"] == IMAGE_DIM_2D_ARRAY else 2, lead)
             coords = ["f(%s)" % regs[0], "f(%s)" % regs[1]]
             if f["dim"] == IMAGE_DIM_2D_ARRAY:
                 coords = ["img_int(f(%s))" % regs[2]] + coords
@@ -147,7 +152,8 @@ class ImageOps(object):
             raise Unsupported("gpu_slot_%d_unplanned" % slot, ins.offset)
         self.table[f["sdst"]] = slot
 
-    def gpu_coords(self, f, array):
+    def gpu_coords(self, f, array, ins):
+        lead = self.image_lead(f, ins)
         if f["a16"]:
             if array:
                 raise Unsupported("image_a16_array", self.offset)
@@ -155,7 +161,7 @@ class ImageOps(object):
             packed = "k%d" % self.temps
             self.body.append("    uint %s = %s;" % (packed, self.v(f["vaddr"])))
             return "f16tof32(%s & 0xFFFFu)" % packed, "f16tof32(%s >> 16)" % packed, None
-        regs = self.image_coords(f, 3 if array else 2, IMAGE_VADDR_LEAD.get(ins.name, 0))
+        regs = self.image_coords(f, 3 if array else 2, lead)
         return "f(%s)" % regs[0], "f(%s)" % regs[1], ("img_int(f(%s))" % regs[2]) if array else None
 
     def gpu_image(self, ins):
@@ -176,7 +182,7 @@ class ImageOps(object):
         self.temps += 1
         n = self.temps
         w, h = self.gpu_dims(entry, array, n, ins)
-        s, t, z = self.gpu_coords(f, array)
+        s, t, z = self.gpu_coords(f, array, ins)
         load = lambda x, y: self.gpu_texel(entry, array, x, y, z if z is not None else "0")
         self.body.append("    float gu%d = %s * f(%s) - 0.5;" % (n, s, w))
         self.body.append("    float gv%d = %s * f(%s) - 0.5;" % (n, t, h))

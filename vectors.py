@@ -730,9 +730,27 @@ def image_lead_positions():
         lifter, ins = lift.lift_function(None, "ps", {}, ins=code)
         return ev.render_env(lifter.render(), 0).get("mrt0")
 
+    def sample_d_with(derivatives):
+        values = tuple(derivatives) + (0.5, 0.5)
+        code = [amdgcn.Decoded(4 * k, "vop1", 1, "v_mov_b32", [0], {"vdst": k, "src0": amdgcn.Operand("fconst", v)})
+                for k, v in enumerate(values)]
+        code.append(decoded("image_sample_d", 0x22, 8, {"dim": 1, "nsa": 0, "a16": False, "tfe": False, "lwe": False,
+                                                        "unorm": False, "vaddr_hi": [], "vdst": 6, "vaddr": 0,
+                                                        "srsrc": 8, "ssamp": 4, "dmask": 0xF}))
+        code.append(amdgcn.Decoded(4 * len(values), "exp", 0, "exp", [0, 0],
+                                   {"target": 0, "en": (True, True, True, True), "done": True, "compr": False,
+                                    "vm": True, "src": [6, 7, 8, 9]}))
+        code.append(amdgcn.Decoded(4 * len(values) + 8, "sopp", 129, "s_endpgm", [0],
+                                   {"simm16": 0, "simm16_signed": 0}))
+        lifter, ins = lift.lift_function(None, "ps", {}, ins=code)
+        return ev.render_env(lifter.render(), 0).get("mrt0")
+
     a = sample_b_with(0.5)
     b = sample_b_with(6.5)
-    return [("bias_is_not_a_coordinate", a is not None and a == b)]
+    c = sample_d_with((0.25, 0.30, 0.35, 0.40))
+    d = sample_d_with((0.75, 0.70, 0.65, 0.60))
+    return [("bias_is_not_a_coordinate", a is not None and a == b),
+            ("derivatives_are_not_coordinates", c is not None and c == d)]
 
 
 def texture_model():
@@ -856,6 +874,7 @@ def run():
             report.append((op, "pass=%d fail=%d%s" % (passed, failed, " (approx)" if op in APPROX else "")))
     suggested = {op for op in template_ops if per_op.get(op)}
     if "--write-tested" in sys.argv:
+        NL = "\n"
         lines, cur = [], "    "
         for k in sorted(suggested):
             tok = '"%s", ' % k
