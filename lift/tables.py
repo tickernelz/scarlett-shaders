@@ -155,6 +155,8 @@ SMEM_DWORD_LOADS = {"s_buffer_load_dword": 1, "s_buffer_load_dwordx2": 2, "s_buf
                     "s_load_dwordx8": 8, "s_load_dwordx16": 16}
 MUBUF_DWORD_LOADS = {"buffer_load_dword": 1, "buffer_load_dwordx2": 2, "buffer_load_dwordx3": 3,
                      "buffer_load_dwordx4": 4}
+MUBUF_DWORD_STORES = {"buffer_store_dword": 1, "buffer_store_dwordx2": 2, "buffer_store_dwordx3": 3,
+                      "buffer_store_dwordx4": 4}
 SMEM_NULL_SOFFSET = 0xFA
 MUBUF_NULL_SOFFSET = 0x80
 IMAGE_OPS = {"image_load": "load", "image_sample": "sample", "image_sample_l": "sample", "image_sample_lz": "sample",

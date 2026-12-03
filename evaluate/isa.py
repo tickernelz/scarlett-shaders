@@ -631,6 +631,18 @@ class Isa(object):
             for k in range(count):
                 self.wr_s(f["sdst"] + k, mem_word(addr + 4 * k))
         elif i.format == "mubuf":
+            store = lift.MUBUF_DWORD_STORES.get(n)
+            if store is not None:
+                if f["tfe"]:
+                    raise lift.Unsupported("isa-mubuf_flags", i.offset)
+                soff = 0 if f["soffset"] == lift.MUBUF_NULL_SOFFSET else self.s.get(f["soffset"], 0)
+                vhi = self.v.get(f["vaddr"] + 1, 0) if f["idxen"] and f["offen"] else 0
+                addr = amdgcn.buffer_addr(self.desc_base(f["srsrc"]), self.s.get(f["srsrc"] + 1, 0),
+                                          self.v.get(f["vaddr"], 0), soff, f["offset"],
+                                          f["idxen"], f["offen"], vhi)
+                for k in range(store):
+                    self.mem.st(addr + 4 * k, self.v.get(f["vdst"] + k, 0))
+                return None
             count = lift.MUBUF_DWORD_LOADS.get(n)
             if count is None:
                 raise lift.Unsupported("isa-" + str(n), i.offset)

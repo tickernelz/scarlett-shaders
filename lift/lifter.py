@@ -4,7 +4,8 @@ import struct
 
 import amdgcn
 
-from .tables import (ALU1, ALU2, ALU3, CMP, EXP_TARGETS, F, MUBUF_DWORD_LOADS, MUBUF_NULL_SOFFSET,
+from .tables import (ALU1, ALU2, ALU3, CMP, EXP_TARGETS, F, MUBUF_DWORD_LOADS, MUBUF_DWORD_STORES,
+                     MUBUF_NULL_SOFFSET,
                      NOP_SOPP, SCALAR_BRANCHES, SCC_EXPR, SENDMSG_NO_EFFECT, SMEM_DWORD_LOADS,
                      SMEM_NULL_SOFFSET, SOP1, SOP2, SOPC, TAKEN, TESTED, U, Unsupported)
 from . import modifiers
@@ -1002,6 +1003,20 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
             if name and "load_format" in name:
                 raise Unsupported("needs_descriptor", ins.offset,
                                   "%s takes its data format from the buffer resource descriptor, which the record does not carry" % name)
+            if name and "store_format" in name:
+                raise Unsupported("store_format_descriptor", ins.offset,
+                                  "%s takes its data format from the buffer resource descriptor" % name)
+            store = MUBUF_DWORD_STORES.get(name)
+            if store is not None:
+                if f["tfe"]:
+                    raise Unsupported("mubuf_tfe", ins.offset)
+                soff = "s%d" % f["soffset"] if f["soffset"] != MUBUF_NULL_SOFFSET else "0u"
+                vhi = self.v(f["vaddr"] + 1) if f["idxen"] and f["offen"] else "0u"
+                addr = amdgcn.buffer_addr_expr("s%d" % f["srsrc"], "(s%d & 0x3FFFu)" % (f["srsrc"] + 1),
+                                               self.v(f["vaddr"]), soff, f["offset"], f["idxen"], f["offen"], vhi)
+                for k in range(store):
+                    self.body.append("    _st(%s + %du, %s);" % (addr, 4 * k, self.v(f["vdst"] + k)))
+                return
             count = MUBUF_DWORD_LOADS.get(name)
             if count is None:
                 raise Unsupported(name, ins.offset)
