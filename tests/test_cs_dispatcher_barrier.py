@@ -213,6 +213,9 @@ class DispatcherShape(unittest.TestCase):
     def test_statement_after_the_dispatcher_is_refused(self):
         self.assertEqual(self.refused(dispatcher(ONCE, "    v2 = 2u;\n")), "cs_dispatch_trailer")
 
+    def test_second_statement_in_the_loop_body_is_refused(self):
+        self.assertEqual(self.refused(dispatcher(ONCE + "        v2 = 4u;\n")), "cs_dispatch_body")
+
     def test_non_decimal_pc_is_refused(self):
         self.assertEqual(self.refused(dispatcher(NON_DECIMAL)), "cs_dispatch_condition")
 
