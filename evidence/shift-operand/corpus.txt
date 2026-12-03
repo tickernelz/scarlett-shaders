@@ -1,0 +1,18 @@
+decode-only scans of shaders.rpf (26,503 records), gfx1030, base decoder 102de49
+
+# every 64-bit SOP1/SOP2 instruction whose ssrc0 or ssrc1 is a literal (255)
+$ heavy --kind other --label zha9090-litscan -- python3 zha9090_litscan.py <shaders.rpf>
+{}
+{}
+
+No 64-bit SOP1/SOP2 instruction in the corpus carries a literal, so the 12-byte literal rule of
+amdgcn.size_of is never exercised by these stages and is left unchanged.
+
+# every s_lshl_b64/s_lshr_b64, grouped by the class of its ssrc1 (the shift amount)
+$ heavy --kind other --label zha9090-shiftscan -- python3 zha9090_shiftscan.py <shaders.rpf>
+{('s_lshl_b64', 'intconst_2'): 1112, ('s_lshl_b64', 'intconst_1'): 2, ('s_lshr_b64', 'intconst_8'): 332, ('s_lshl_b64', 'intconst_8'): 957, ('s_lshl_b64', 'intconst_6'): 319, ('s_lshl_b64', 'intconst_23'): 2}
+
+s_lshl_b64 2,392 and s_lshr_b64 332 = 2,724 instructions. Every shift amount is an integer inline
+constant (128+k, k = 1, 2, 6, 8, 23): the 64-bit pair path and the 32-bit path carry the same low dword
+there, so no lifted record changes. No shift amount is 248, m0, vcc_hi or exec_hi, the only operands for
+which the two paths differ or the old code refused.
