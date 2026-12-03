@@ -1041,3 +1041,87 @@ inputs give 0.
   cases fail, so the tests do discriminate.
 - `vectors.py` and `vectors.py --denorm preserve`: every section fail=0 including the denorm
   rows; `unittest discover -s tests`: 89 tests OK, 1 skipped.
+
+## 22. A compute shader's lane test: EXEC per lane, not a return
+
+`v_cmpx_*` used to end a compute thread: the lifter emitted `if (!(cond)) return;`.
+That is only right while nothing can bring the lane back. The compiler wraps an
+if-block with `s_and_saveexec_b64` (or a bare `s_mov_b64 sX, exec`) and restores EXEC
+at the end (`s_mov_b64 exec, sX` or `s_mov_b32 exec_lo, sX`), so a lane killed inside
+the block is live again after it. The return model dropped that lane's later writes;
+the lifter refused the record instead (`cs_cmpx_exec_restored`, 2199 of 2689 CS
+records). Record 24537 `waterTex:CS_ComputeDeepOceanGradients` is the measured
+example: 53 instructions, two save/kill/restore blocks and the only `image_store` at
+the end, which the return model lost for every lane.
+
+- **The lane clears its EXEC bit**, the same emission a pixel shader uses:
+  `exec_lo = exec_lo & ~(1u << lane)`, the 64-bit form through `exec_hi`.
+- **Every side effect is predicated on that bit**: VGPR writes (`vw`), data-share
+  writes, image stores, buffer stores and the export snapshots. A compute record
+  predicates whenever `masks_exec` finds a lane test, a saveexec or a write to 126/127,
+  which is the rule the graphics stages already use. Scalar ops (buffer loads, moves)
+  stay unpredicated, because a wave's scalar state is uniform.
+- **EXEC stays a real register on both halves.** `s_mov_b64 sX, exec` saves the pair
+  and `s_mov_b64 exec, sX`, `s_mov_b32 exec_lo, sX`, `s_and_b32 exec_lo, sX` and
+  `s_andn2_b32 exec_lo, sX` write it back. The corpus restores the low half more often
+  than it restores the pair: of the 2199 refusals, 1349 were `s_mov_b32 exec_lo, sX`,
+  723 `s_mov_b64 exec, sX`, 66 `s_and_b32 exec_lo, sX`, 60 `s_andn2_b32 exec_lo, sX`
+  and one `s_xor_b64 exec, sX`. That is why the model keeps both halves instead of a
+  single `uint lane_exec`: a half restore must leave the other half alone.
+- **The bit index is the ISA reference's lane.** For a compute thread the reference
+  uses `lid = tid.x & (wave - 1)`, so `exec_lane` emits the same expression. The index
+  itself is unobservable in a model where each thread owns its mask (probe in "Not
+  covered"); matching the reference's lane keeps the two sides identical by
+  construction and leaves the door open for a future shared-mask evaluator.
+
+**Measured** (2689 CS records, 8 CPU lanes, two row files compared per record by
+`tools/cs_lane_exec_census.py`). Before (`25407e2`): 138 records lift and compile,
+118 checked, 113 equivalent, 5 mismatch, 20 unchecked. After: 195 lift and compile,
+128 checked, 126 equivalent, 2 mismatch, 67 unchecked. No record that lifted before
+stopped lifting. Record 24537 lifts and matches the reference on 512 written words.
+
+Of the 57 newly lifted records, 12 are equivalent, 44 have no usable check and 1 is
+not equivalent. Exactly one record moved from mismatch to equivalent
+(`ambient_map:CS_AmbientMap`), so `equivalence_gained` is 1, not 13; the other twelve
+are recorded as newly lifted and equivalent, which is not a gain against a check that
+never ran. Three records that had a check before are unchecked now (they were
+`mismatch` and their test inputs stopped keeping a lane alive):
+`EntityMask:CS_EntityMask_BlurSynthesis_4Channels` (was 512/512),
+`..._6Channels` (1024/1024) and `water_shading:CS_RefractionRayEstimationBlur`
+(128/512). They are listed under `lost_checks` and are not counted as equivalent.
+
+The 44 unchecked new records, by reason: 24 `cs_nested_barrier` (the evaluator
+refuses `_bar()` inside a lifted block; all depth_pyramid), 10 `isa_branch_loop`
+(waterfall loops), 6 divergent (live lanes take different sides), 2 evaluator
+overflow (`water_underwater_mask`, records 24553 and 24557) and 2 checked zero (the
+test inputs kill every lane before the store). Each carries its reason in
+`summary.json`; none of them is claimed as equivalent. `cs_cmpx_exec_restored` no
+longer appears in the blocker table.
+
+**Gates.** `vectors_exec.exec_ops` replaces the two CS exit rows with five: the
+save/kill/restore program is compared against the workgroup reference word for word,
+a second program writes inside a killed block and again after the restore, the same
+program lifted with predication off must differ, and a partial kill (`v_cmpx_eq_u32`
+on `v0`, the thread id) must leave exactly one groupshared word and fail if the
+predication is removed. All 23 exec rows pass, `vectors.py` exits 0, and
+`unittest discover -s tests` is 99 tests OK, 1 skipped.
+
+**Not covered.** Two CS records are not equivalent:
+`deferred_tiled:CS_GenerateNormalConesSecondPass` (504 of 764 words; a loop with
+`s_cbranch_scc1` back over the save/kill/restore region whose later stores depend on
+words the group wrote) and the already-mismatching
+`water_tessellation_textures:CS_CalcGradientsRootNode`. The first is attributed to
+neither side yet: per-thread runs on a fixed memory image agree, the group run with
+cross-thread reads does not. Both stay outside the equivalent set.
+
+**EXEC is private per thread in this model, and the bit index is unobservable there.**
+The lifted shader and the ISA reference each run one thread with its own copy of
+`exec_lo/exec_hi`, so no program in the model converts a per-thread mask into a lane
+number. Measured: forcing `Lifter.exec_lane` to `"0u"` leaves all exec rows green,
+because every thread's mask still holds its own live bit at a constant position. The
+partial-kill row therefore proves the predication, not the index. Cross-lane mask
+arithmetic over a saved mask (`s_bcnt1_i32_b64`, `s_ff1_i32_b64`, `v_mbcnt`) and
+`s_cbranch_execz` skipping scalar writes are out of scope here: both sides would agree
+with each other while disagreeing with hardware. `s_wqm_b32` and
+`s_and_saveexec_b32` (the 32-bit saveexec) remain the largest single blockers behind
+the class.

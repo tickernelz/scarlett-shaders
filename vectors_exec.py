@@ -81,15 +81,55 @@ def exec_ops():
         ins(24, "ds", "ds_write_b32", 0xD8, 8, {"vaddr": 2, "data0": 3, "offset0": 0, "gds": False}),
         ins(32, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0}),
     ]
-    isa_mem, isa_lds = ev.Mem(), ev.Lds()
-    ev.cs_workgroup(cs_restore, (8, 1, 1), (0, 0, 0), isa_mem, isa_lds, layout=lift.cs_layout(0x2))
+    cs_sig = {"numthreads": (8, 1, 1), "rsrc2": 0x2}
+
+    def cs_compare(program, predicated=None):
+        isa_mem, isa_lds = ev.Mem(), ev.Lds()
+        ev.cs_workgroup(program, cs_sig["numthreads"], (0, 0, 0), isa_mem, isa_lds, layout=lift.cs_layout(cs_sig["rsrc2"]))
+        model, _ = lift.lift_function(None, "cs", cs_sig, ins=program, predicated=predicated)
+        hl_mem, hl_lds = ev.Mem(), ev.Lds()
+        ev.run_hlsl_cs(model.render(), cs_sig["numthreads"], (0, 0, 0), 0, hl_mem, hl_lds, layout=lift.cs_layout(cs_sig["rsrc2"]))
+        return isa_mem, isa_lds, hl_mem, hl_lds
+
+    isa_mem, isa_lds, hl_mem, hl_lds = cs_compare(cs_restore)
     wrote = len(isa_lds.w)
     rows.append(("exec cs restore keeps every lane", "ok" if wrote == 8 else "lanes=%d" % wrote))
-    try:
-        lift.lift_function(None, "cs", {"numthreads": (8, 1, 1), "rsrc2": 0x2}, ins=cs_restore)
-        rows.append(("exec cs restore refused", "lifter accepted a dead-lane restore"))
-    except lift.Unsupported as e:
-        rows.append(("exec cs restore refused", "ok" if e.op == "cs_cmpx_exec_restored" else "refused %s" % e.op))
+    rows.append(("exec cs restore model equivalent",
+                 "ok" if (hl_lds.w, hl_mem.w) == (isa_lds.w, isa_mem.w) else "lds=%d/%d mem=%d/%d"
+                 % (len(hl_lds.w), len(isa_lds.w), len(hl_mem.w), len(isa_mem.w))))
+
+    cs_kill = [
+        ins(0, "sop1", "s_mov_b64", 0x04, 4, {"sdst": 0, "ssrc0": 126}),
+        ins(4, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 1, "src0": amdgcn.Operand("literal", 1)}),
+        ins(8, "vopc", "v_cmpx_eq_u32", 0x88, 4, {"src0": amdgcn.Operand("vgpr", 1), "src1": amdgcn.Operand("literal", 0), "sdst": 106}),
+        ins(12, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 3, "src0": amdgcn.Operand("literal", 0xAB)}),
+        ins(16, "vop2", "v_lshlrev_b32", 0x12, 4, {"vdst": 2, "src0": amdgcn.Operand("literal", 2), "src1": amdgcn.Operand("vgpr", 0)}),
+        ins(20, "ds", "ds_write_b32", 0xD8, 8, {"vaddr": 2, "data0": 3, "offset0": 0, "gds": False}),
+        ins(28, "sop1", "s_mov_b64", 0x04, 4, {"sdst": 126, "ssrc0": 0}),
+        ins(32, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 4, "src0": amdgcn.Operand("literal", 0xCD)}),
+        ins(36, "vop2", "v_lshlrev_b32", 0x12, 4, {"vdst": 5, "src0": amdgcn.Operand("literal", 2), "src1": amdgcn.Operand("vgpr", 0)}),
+        ins(40, "ds", "ds_write_b32", 0xD8, 8, {"vaddr": 5, "data0": 4, "offset0": 4, "gds": False}),
+        ins(48, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0}),
+    ]
+    isa_mem, isa_lds, hl_mem, hl_lds = cs_compare(cs_kill)
+    rows.append(("exec cs kill predicates writes",
+                 "ok" if (hl_lds.w, hl_mem.w) == (isa_lds.w, isa_mem.w) and len(isa_lds.w) == 8
+                 else "lds=%d/%d" % (len(hl_lds.w), len(isa_lds.w))))
+    isa_mem, isa_lds, hl_mem, hl_lds = cs_compare(cs_kill, predicated=False)
+    rows.append(("exec cs kill without a predicate differs",
+                 "ok" if hl_lds.w != isa_lds.w else "control matched isa=%d" % len(isa_lds.w)))
+
+    cs_partial = [
+        ins(0, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 3, "src0": amdgcn.Operand("literal", 0xAB)}),
+        ins(4, "vopc", "v_cmpx_eq_u32", 0x88, 4, {"src0": amdgcn.Operand("vgpr", 0), "src1": amdgcn.Operand("literal", 0), "sdst": 106}),
+        ins(8, "vop2", "v_lshlrev_b32", 0x12, 4, {"vdst": 2, "src0": amdgcn.Operand("literal", 2), "src1": amdgcn.Operand("vgpr", 0)}),
+        ins(12, "ds", "ds_write_b32", 0xD8, 8, {"vaddr": 2, "data0": 3, "offset0": 0, "gds": False}),
+        ins(20, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0}),
+    ]
+    isa_mem, isa_lds, hl_mem, hl_lds = cs_compare(cs_partial)
+    kept = len(isa_lds.w)
+    rows.append(("exec cs partial kill keeps one lane",
+                 "ok" if kept == 1 and hl_lds.w == isa_lds.w else "isa=%d hlsl=%d" % (kept, len(hl_lds.w))))
 
     code2 = [
         ins(0, "vintrp", "v_interp_p2_f32", 1, 4, {"vdst": 1, "vaddr": 2, "attr": 0, "attrchan": 0}),

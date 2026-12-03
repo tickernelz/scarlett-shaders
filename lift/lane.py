@@ -14,8 +14,6 @@ class LaneOps(object):
 
     def swizzle(self, ins):
         f = ins.fields
-        if self.cs_returned:
-            raise Unsupported("cs_swizzle_after_return", ins.offset)
         imm = f["offset0"] | (f["offset1"] << 8)
         if imm & 0x8000:
             raise Unsupported("ds_swizzle_qdmode", ins.offset)
@@ -34,8 +32,6 @@ class LaneOps(object):
 
     def readlane(self, ins):
         f = ins.fields
-        if self.cs_returned:
-            raise Unsupported("cs_readlane_after_return", ins.offset)
         lin = self.lane_index()
         self.body.append("    _sput(%s, %s);" % (lin, self.operand(f["src0"])))
         self.body.append("    _bar();")
