@@ -1,0 +1,221 @@
+{
+ "provenance": {
+  "before_head": "8682c003bb69cf318d8c8d70088a6c5763ef1a11",
+  "after_head": "46729e658fd43b7c4af5851f479aca8aafe59633",
+  "after_worktree_head": "46729e658fd43b7c4af5851f479aca8aafe59633",
+  "before_lifter_digest": "9ccfb14afc6e73a6",
+  "after_lifter_digest": "ac47802a51411645"
+ },
+ "before": {
+  "meta": {
+   "command": "python3 blocker_census.py <shaders.rpf> --stride 1 --lanes 8",
+   "corpus_records": 26503,
+   "git_head": "8682c003bb69cf318d8c8d70088a6c5763ef1a11",
+   "lanes": 8,
+   "lifter_digest": "9ccfb14afc6e73a6",
+   "measured_on": "2026-12-03",
+   "seconds": 949.2,
+   "stride": 1
+  },
+  "summary": {
+   "classes": 249,
+   "compiles": 4388,
+   "distinct_ops": 267,
+   "equivalent": 3143,
+   "equivalent_checked": 3155,
+   "lift_clean": 4390,
+   "records": 26503
+  },
+  "stages": {
+   "CS": {
+    "compiles": 138,
+    "equivalent": 113,
+    "equivalent_checked": 118,
+    "lift_clean": 138,
+    "multi_hw_stage": 0,
+    "records": 2689
+   },
+   "GS": {
+    "compiles": 0,
+    "equivalent": 0,
+    "equivalent_checked": 0,
+    "lift_clean": 0,
+    "multi_hw_stage": 0,
+    "records": 195
+   },
+   "MS": {
+    "compiles": 908,
+    "equivalent": 0,
+    "equivalent_checked": 0,
+    "lift_clean": 908,
+    "multi_hw_stage": 0,
+    "records": 9282
+   },
+   "PS": {
+    "compiles": 2446,
+    "equivalent": 2165,
+    "equivalent_checked": 2166,
+    "lift_clean": 2448,
+    "multi_hw_stage": 0,
+    "records": 12101
+   },
+   "VS": {
+    "compiles": 896,
+    "equivalent": 865,
+    "equivalent_checked": 871,
+    "lift_clean": 896,
+    "multi_hw_stage": 195,
+    "records": 2236
+   }
+  }
+ },
+ "after": {
+  "meta": {
+   "command": "python3 blocker_census.py <shaders.rpf> --stride 1 --lanes 8",
+   "corpus_records": 26503,
+   "git_head": "46729e658fd43b7c4af5851f479aca8aafe59633",
+   "lanes": 8,
+   "lifter_digest": "ac47802a51411645",
+   "measured_on": "2026-12-03",
+   "seconds": 870.7,
+   "stride": 1
+  },
+  "summary": {
+   "classes": 249,
+   "compiles": 4388,
+   "distinct_ops": 267,
+   "equivalent": 3143,
+   "equivalent_checked": 3151,
+   "lift_clean": 4390,
+   "records": 26503
+  },
+  "stages": {
+   "CS": {
+    "compiles": 138,
+    "equivalent": 113,
+    "equivalent_checked": 114,
+    "lift_clean": 138,
+    "multi_hw_stage": 0,
+    "records": 2689
+   },
+   "GS": {
+    "compiles": 0,
+    "equivalent": 0,
+    "equivalent_checked": 0,
+    "lift_clean": 0,
+    "multi_hw_stage": 0,
+    "records": 195
+   },
+   "MS": {
+    "compiles": 908,
+    "equivalent": 0,
+    "equivalent_checked": 0,
+    "lift_clean": 908,
+    "multi_hw_stage": 0,
+    "records": 9282
+   },
+   "PS": {
+    "compiles": 2446,
+    "equivalent": 2165,
+    "equivalent_checked": 2166,
+    "lift_clean": 2448,
+    "multi_hw_stage": 0,
+    "records": 12101
+   },
+   "VS": {
+    "compiles": 896,
+    "equivalent": 865,
+    "equivalent_checked": 871,
+    "lift_clean": 896,
+    "multi_hw_stage": 195,
+    "records": 2236
+   }
+  }
+ },
+ "records": {
+  "before": [
+   {
+    "index": 22183,
+    "name": "ambient_map:CS_AmbientMap_d122b046_Wrapped",
+    "stage": "CS",
+    "status": "valid",
+    "equivalent": false,
+    "equiv_detail": "words=3584 mismatch=207 mem[0x1c259330] isa=7f800000 hlsl=ffc00000"
+   },
+   {
+    "index": 22485,
+    "name": "EntityMask:CS_EntityMask_BlurSynthesis_4Channels_41a5b9c1_Wrapped",
+    "stage": "CS",
+    "status": "valid",
+    "equivalent": false,
+    "equiv_detail": "words=512 mismatch=512 mem[0x69608158] isa=00000000 hlsl=ffc00000"
+   },
+   {
+    "index": 22487,
+    "name": "EntityMask:CS_EntityMask_BlurSynthesis_6Channels_41a5b9c1_Wrapped",
+    "stage": "CS",
+    "status": "valid",
+    "equivalent": false,
+    "equiv_detail": "words=1024 mismatch=1024 mem[0x33f59988] isa=00000000 hlsl=cf105785"
+   },
+   {
+    "index": 24619,
+    "name": "water_shading:CS_RefractionRayEstimationBlur_7e728b7a_Wrapped",
+    "stage": "CS",
+    "status": "valid",
+    "equivalent": false,
+    "equiv_detail": "words=512 mismatch=128 mem[0x509fa620] isa=00000000 hlsl=50c92644"
+   },
+   {
+    "index": 24657,
+    "name": "water_tessellation_textures:CS_CalcGradientsRootNode_adb62004_Wrapped",
+    "stage": "CS",
+    "status": "valid",
+    "equivalent": false,
+    "equiv_detail": "words=2048 mismatch=2048 mem[0xf51a5368] isa=00000000 hlsl=80000000"
+   }
+  ],
+  "after": [
+   {
+    "index": 22183,
+    "name": "ambient_map:CS_AmbientMap_d122b046_Wrapped",
+    "stage": "CS",
+    "status": "valid",
+    "equivalent": null,
+    "equiv_detail": "refused: live lanes take different sides at 0x23c"
+   },
+   {
+    "index": 22485,
+    "name": "EntityMask:CS_EntityMask_BlurSynthesis_4Channels_41a5b9c1_Wrapped",
+    "stage": "CS",
+    "status": "valid",
+    "equivalent": null,
+    "equiv_detail": "no writes"
+   },
+   {
+    "index": 22487,
+    "name": "EntityMask:CS_EntityMask_BlurSynthesis_6Channels_41a5b9c1_Wrapped",
+    "stage": "CS",
+    "status": "valid",
+    "equivalent": null,
+    "equiv_detail": "no writes"
+   },
+   {
+    "index": 24619,
+    "name": "water_shading:CS_RefractionRayEstimationBlur_7e728b7a_Wrapped",
+    "stage": "CS",
+    "status": "valid",
+    "equivalent": null,
+    "equiv_detail": "no writes"
+   },
+   {
+    "index": 24657,
+    "name": "water_tessellation_textures:CS_CalcGradientsRootNode_adb62004_Wrapped",
+    "stage": "CS",
+    "status": "valid",
+    "equivalent": false,
+    "equiv_detail": "words=2048 mismatch=2048 mem[0xf51a5368] isa=00000000 hlsl=80000000"
+   }
+  ]
+ }
+}

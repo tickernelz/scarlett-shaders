@@ -88,8 +88,10 @@ def equivalence(code, stage, lanes, sig=None):
     divergent = evaluate.branch_divergence(states)
     if divergent:
         return None, "refused: live lanes take different sides at 0x%x" % divergent[0]
-    if checked == 0 or not targets:
+    if not targets:
         return None, ""
+    if checked == 0:
+        return None, "no writes"
     return (bad == 0), ("components=%d mismatch=%d %s" % (checked, bad, first)).strip()
 
 
@@ -123,7 +125,7 @@ def equivalence_cs(code, sig):
                     if not first:
                         first = "%s[0x%x] isa=%08x hlsl=%08x" % (kind, k, want & 0xFFFFFFFF, got & 0xFFFFFFFF)
     if checked == 0:
-        return None, ""
+        return None, "no writes"
     return (bad == 0), ("words=%d mismatch=%d %s" % (checked, bad, first)).strip()
 
 

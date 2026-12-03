@@ -1,0 +1,28 @@
+decode-only scan of the corpus: 64-bit SOP1/SOP2 operands carrying an inline constant
+
+float inline in a 64-bit SOP1/SOP2 operand: 360 occurrences
+   ('CS', 's_mov_b64', 243) 360 (24237, 'sr_tracing:CS_RaytraceVBuffer_ShaderBinn', '0x73dc')
+integer inline -1..-16 in a 64-bit SOP1/SOP2 operand: 56291 occurrences in 11 op/stage shapes
+   ('PS', 's_xor_b64') 22094
+   ('MS', 's_xor_b64') 14870
+   ('MS', 's_mov_b64') 9282
+   ('CS', 's_xor_b64') 6971
+   ('CS', 's_or_saveexec_b64') 1148
+   ('PS', 's_or_saveexec_b64') 1079
+   ('VS', 's_xor_b64') 437
+   ('VS', 's_cselect_b64') 195
+   ('GS', 's_cselect_b64') 195
+   ('MS', 's_or_saveexec_b64') 17
+   ('VS', 's_or_saveexec_b64') 3
+
+records and instruction counts for the float form (all CS, all s_mov_b64 with inline 243):
+records: 6 occurrences: 360
+   (24237, 'CS', 'sr_tracing:CS_RaytraceVBuffer_ShaderBinning_cc9d9f89', 40)
+   (24238, 'CS', 'sr_tracing:CS_RaytraceVBuffer_ShaderBinning_WithFar_', 80)
+   (24239, 'CS', 'sr_tracing:CS_RaytraceVBuffer_RayBinning_ShaderBinni', 40)
+   (24240, 'CS', 'sr_tracing:CS_RaytraceVBuffer_RayBinning_ShaderBinni', 80)
+   (24241, 'CS', 'sr_tracing:CS_RaytraceVBuffer_RayBinning_ShaderBinni', 40)
+   (24242, 'CS', 'sr_tracing:CS_RaytraceVBuffer_RayBinning_ShaderBinni', 80)
+
+the six records are refused by the lifter today (cs_cmpx_exec_restored), so the float form
+changes no census count; 24237 was checked directly: 40 hits, first at 0x73dc (s_mov_b64 s[53]).

@@ -1,0 +1,21 @@
+record 22485 / 22487 through measure.equivalence and the per-workgroup models
+
+# before the sign extension (8682c00)
+record 22485 EntityMask:CS_EntityMask_BlurSynthesis_4Channels numthreads (8, 8, 1)
+   hlsl: uint p5a = s0 ^ 0xFFFFFFFFu; uint p5b = s1 ^ 0u;
+   gid (0, 0, 0) isa exec_lo=00000000 exec_hi=ffffffff isa_words 0 hlsl_words 256 lds 0 0
+   gid (1, 0, 2) isa exec_lo=00000000 exec_hi=ffffffff isa_words 0 hlsl_words 256 lds 0 0
+record 22487 EntityMask:CS_EntityMask_BlurSynthesis_6Channels numthreads (8, 8, 1)
+   hlsl: uint p5a = s0 ^ 0xFFFFFFFFu; uint p5b = s1 ^ 0u;
+   gid (0, 0, 0) isa exec_lo=00000000 exec_hi=ffffffff isa_words 0 hlsl_words 512 lds 0 0
+   gid (1, 0, 2) isa exec_lo=00000000 exec_hi=ffffffff isa_words 0 hlsl_words 512 lds 0 0
+
+# after the sign extension (this branch)
+record 22485 EntityMask:CS_EntityMask_BlurSynthesis_4Channels numthreads (8, 8, 1)
+   hlsl: uint p5a = s0 ^ 0xFFFFFFFFu; uint p5b = s1 ^ 0xFFFFFFFFu;
+   gid (0, 0, 0) isa exec_lo=00000000 exec_hi=00000000 isa_words 0 hlsl_words 0 lds 0 0
+   gid (1, 0, 2) isa exec_lo=00000000 exec_hi=00000000 isa_words 0 hlsl_words 0 lds 0 0
+record 22487 EntityMask:CS_EntityMask_BlurSynthesis_6Channels numthreads (8, 8, 1)
+   hlsl: uint p5a = s0 ^ 0xFFFFFFFFu; uint p5b = s1 ^ 0xFFFFFFFFu;
+   gid (0, 0, 0) isa exec_lo=00000000 exec_hi=00000000 isa_words 0 hlsl_words 0 lds 0 0
+   gid (1, 0, 2) isa exec_lo=00000000 exec_hi=00000000 isa_words 0 hlsl_words 0 lds 0 0
