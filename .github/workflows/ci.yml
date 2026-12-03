@@ -59,3 +59,7 @@ jobs:
         run: python3 vectors.py
       - name: Unit tests
         run: python3 -m unittest discover -s tests
+      - name: No undefined names
+        run: |
+          python3 -m pip install --quiet ruff==0.15.0
+          ruff check --select F821 lift evaluate vectors.py tests

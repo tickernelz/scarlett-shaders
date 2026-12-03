@@ -344,12 +344,17 @@ class Isa(object):
             s = f16_to_f32(packed & 0xFFFF)
             t = f16_to_f32(packed >> 16)
         else:
-            second = f["vaddr_hi"][0] if f["nsa"] else f["vaddr"] + 1
-            s = f32(self.v.get(f["vaddr"], 0))
+            lead = lift.IMAGE_VADDR_LEAD.get(i.name, 0)
+            if f["nsa"]:
+                regs = [f["vaddr"]] + list(f["vaddr_hi"])
+                first, second = regs[lead], regs[lead + 1]
+            else:
+                first, second = f["vaddr"] + lead, f["vaddr"] + lead + 1
+            s = f32(self.v.get(first, 0))
             t = f32(self.v.get(second, 0))
         if self.mem is None:
             if slices:
-                third = f["vaddr_hi"][1] if f["nsa"] else f["vaddr"] + 2
+                third = regs[lead + 2] if f["nsa"] else f["vaddr"] + lead + 2
                 z = img_int(f32(self.v.get(third, 0)))
                 if kind == "gather":
                     chan = (f["dmask"] & -f["dmask"]).bit_length() - 1

@@ -156,7 +156,9 @@ MUBUF_DWORD_LOADS = {"buffer_load_dword": 1, "buffer_load_dwordx2": 2, "buffer_l
 SMEM_NULL_SOFFSET = 0xFA
 MUBUF_NULL_SOFFSET = 0x80
 IMAGE_OPS = {"image_load": "load", "image_sample": "sample", "image_sample_l": "sample", "image_sample_lz": "sample",
+             "image_sample_d": "sample",
              "image_sample_b": "sample", "image_gather4_lz": "gather"}
+IMAGE_VADDR_LEAD = {"image_sample_b": 1, "image_sample_d": 4}
 IMAGE_DIM_2D = 1
 IMAGE_DIM_2D_ARRAY = 5
 IMAGE_STORE = "image_store"
