@@ -141,6 +141,17 @@ def exec_ops():
     rows.append(("exec cs table load uses the stored base",
                  "ok" if 0x12345678 in isa_mem.w and 0x12345678 in hl_mem.w else "isa=%d hlsl=%d"
                  % (0x12345678 in isa_mem.w, 0x12345678 in hl_mem.w)))
+    cs_partial = [
+        ins(0, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 3, "src0": amdgcn.Operand("literal", 0xAB)}),
+        ins(4, "vopc", "v_cmpx_eq_u32", 0x88, 4, {"src0": amdgcn.Operand("vgpr", 0), "src1": amdgcn.Operand("literal", 0), "sdst": 106}),
+        ins(8, "vop2", "v_lshlrev_b32", 0x12, 4, {"vdst": 2, "src0": amdgcn.Operand("literal", 2), "src1": amdgcn.Operand("vgpr", 0)}),
+        ins(12, "ds", "ds_write_b32", 0xD8, 8, {"vaddr": 2, "data0": 3, "offset0": 0, "gds": False}),
+        ins(20, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0}),
+    ]
+    isa_mem, isa_lds, hl_mem, hl_lds = cs_compare(cs_partial)
+    kept = len(isa_lds.w)
+    rows.append(("exec cs partial kill keeps one lane",
+                 "ok" if kept == 1 and hl_lds.w == isa_lds.w else "isa=%d hlsl=%d" % (kept, len(hl_lds.w))))
 
     code2 = [
         ins(0, "vintrp", "v_interp_p2_f32", 1, 4, {"vdst": 1, "vaddr": 2, "attr": 0, "attrchan": 0}),

@@ -1,479 +1,399 @@
 {
- "rpf": "/mnt/d/Games/GTAVI-xbox/games/GTA6.Xbox.v1.0.2.1/shaders.rpf",
- "stage": "CS",
- "method": "per record: blocker_census.blockers, then measure.compile_and_validate (dxc/dxv) and measure.equivalence_cs",
- "before": {
-  "commit": "25407e2",
-  "records": 2689,
-  "lift_clean": 138,
-  "compiles": 138,
-  "equivalent": 113,
-  "equivalent_checked": 118,
-  "not_equivalent": 5
- },
  "after": {
-  "commit": "21be4b2",
-  "records": 2689,
-  "lift_clean": 195,
-  "compiles": 195,
-  "equivalent": 126,
-  "equivalent_checked": 128,
-  "not_equivalent": 2
+  "rows": "after.json"
  },
- "lost": [],
- "equivalence_regressions": [],
- "not_equivalent_after": [
-  {
-   "index": 22420,
-   "name": "deferred_tiled:CS_GenerateNormalConesSecondPass_fc178e1f_Wrapped",
-   "detail": "words=764 mismatch=504 mem[0x10] isa=a27d483d hlsl=00000000"
-  },
-  {
-   "index": 24657,
-   "name": "water_tessellation_textures:CS_CalcGradientsRootNode_adb62004_Wrapped",
-   "detail": "words=2048 mismatch=2048 mem[0xf51a5368] isa=00000000 hlsl=80000000"
-  }
- ],
- "gained_lift": [
-  {
-   "index": 22172,
-   "name": "ambient_map:CS_AmbientMapSkyCBFill_e49b3357_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 22391,
-   "name": "decoration_blend:CS_DecorationDilate_bd897855_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 22420,
-   "name": "deferred_tiled:CS_GenerateNormalConesSecondPass_fc178e1f_Wrapped",
-   "status": "valid",
-   "equivalent": false
-  },
-  {
-   "index": 22443,
-   "name": "depth_pyramid:CS_DepthPyramid3_e4231698_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 22444,
-   "name": "depth_pyramid:CS_DepthPyramid4_e4231698_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 22445,
-   "name": "depth_pyramid:CS_InitDepthPyramid2x2_e4231698_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 22446,
-   "name": "depth_pyramid:CS_InitDepthPyramid2x3_e4231698_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 22447,
-   "name": "depth_pyramid:CS_InitDepthPyramid2x4_e4231698_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 22448,
-   "name": "depth_pyramid:CS_InitDepthPyramid3x2_e4231698_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 22449,
-   "name": "depth_pyramid:CS_InitDepthPyramid3x3_e4231698_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 22450,
-   "name": "depth_pyramid:CS_InitDepthPyramid3x4_e4231698_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 22451,
-   "name": "depth_pyramid:CS_InitDepthPyramid4x2_e4231698_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 22452,
-   "name": "depth_pyramid:CS_InitDepthPyramid4x3_e4231698_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 22453,
-   "name": "depth_pyramid:CS_InitDepthPyramid4x4_e4231698_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 22454,
-   "name": "depth_pyramid:CS_DepthPyramidWithCpuOcclusion1_e4231698_Wrapped",
-   "status": "valid",
-   "equivalent": true
-  },
-  {
-   "index": 22455,
-   "name": "depth_pyramid:CS_DepthPyramidWithCpuOcclusion2_e4231698_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 22456,
-   "name": "depth_pyramid:CS_DepthPyramidWithCpuOcclusion3_e4231698_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 22457,
-   "name": "depth_pyramid:CS_DepthPyramidWithCpuOcclusion4_e4231698_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 22458,
-   "name": "depth_pyramid:CS_InitDepthPyramidWithCpuOcclusion2x2_e4231698_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 22459,
-   "name": "depth_pyramid:CS_InitDepthPyramidWithCpuOcclusion2x3_e4231698_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 22460,
-   "name": "depth_pyramid:CS_InitDepthPyramidWithCpuOcclusion2x4_e4231698_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 22461,
-   "name": "depth_pyramid:CS_InitDepthPyramidWithCpuOcclusion3x2_e4231698_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 22462,
-   "name": "depth_pyramid:CS_InitDepthPyramidWithCpuOcclusion3x3_e4231698_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 22463,
-   "name": "depth_pyramid:CS_InitDepthPyramidWithCpuOcclusion3x4_e4231698_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 22464,
-   "name": "depth_pyramid:CS_InitDepthPyramidWithCpuOcclusion4x2_e4231698_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 22465,
-   "name": "depth_pyramid:CS_InitDepthPyramidWithCpuOcclusion4x3_e4231698_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 22466,
-   "name": "depth_pyramid:CS_InitDepthPyramidWithCpuOcclusion4x4_e4231698_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 22570,
-   "name": "height_buffer_offset:CS_HeightOffsetDepthGenFullscreen_60ee3c83_Wrapped",
-   "status": "valid",
-   "equivalent": true
-  },
-  {
-   "index": 22848,
-   "name": "OceanWaveSim:CS_GeneratePowerSpectrum_41489ae6_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 23363,
-   "name": "shadowSmartBlit:CS_DepthDownSampleDilate_854a0f92_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 23423,
-   "name": "ShallowWaterSim:CS_CreateQuadMaskWithCurrentQuads_aee929b7_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 23424,
-   "name": "ShallowWaterSim:CS_CreateQuadMaskWithDisturbQuads_aee929b7_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 23425,
-   "name": "ShallowWaterSim:CS_CreateQuadMask_aee929b7_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 23436,
-   "name": "ShallowWaterSim:CS_CopyForVirtualUpdate_8c9ff7c6_Wrapped",
-   "status": "valid",
-   "equivalent": true
-  },
-  {
-   "index": 23439,
-   "name": "ShallowWaterSim:CS_GenerateFoam_22080cf3_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 23443,
-   "name": "ShallowWaterSim:CS_UpscaleForRendering_eb5be12c_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 23444,
-   "name": "ShallowWaterSim:CS_DownscaleForRendering_2b155175_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 24303,
-   "name": "TemporalAA:CS_ExpandStencil_a12bd7d0_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 24314,
-   "name": "FSRCreateMasks:CS_CreateMasks_83b3318e_Wrapped",
-   "status": "valid",
-   "equivalent": true
-  },
-  {
-   "index": 24462,
-   "name": "vfx_proj_decal_hit_detection:CS_ReduceHitDetectionResults_ec657259_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 24537,
-   "name": "waterTex:CS_ComputeDeepOceanGradients_1c537fa3_Wrapped",
-   "status": "valid",
-   "equivalent": true
-  },
-  {
-   "index": 24538,
-   "name": "waterTex:CS_ComputeAdditionalData_30c30eaf_Wrapped",
-   "status": "valid",
-   "equivalent": true
-  },
-  {
-   "index": 24553,
-   "name": "water_underwater_mask:CS_NearPlane_e90a4734_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 24557,
-   "name": "water_underwater_mask:CS_NearPlaneSingleRender_e90a4734_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 24604,
-   "name": "water_combined_reflections:CS_GenerateGlossChainH_a905cfb4_Wrapped",
-   "status": "valid",
-   "equivalent": true
-  },
-  {
-   "index": 24605,
-   "name": "water_combined_reflections:CS_GenerateGlossChainV_a905cfb4_Wrapped",
-   "status": "valid",
-   "equivalent": true
-  },
-  {
-   "index": 24627,
-   "name": "water_compressed_simulation_rendertarget:CS_MinMax_Int_SinglePlane_a6b53783_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 24629,
-   "name": "water_compressed_simulation_rendertarget:CS_MinMax_Float_SinglePlane_f6e82aeb_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 24631,
-   "name": "water_compressed_simulation_rendertarget:CS_MinMax_Float_DualPlane_60bdc355_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 24653,
-   "name": "water_tessellation_textures:CS_AddParentValues_d564a5e0_Wrapped",
-   "status": "valid",
-   "equivalent": true
-  },
-  {
-   "index": 24654,
-   "name": "water_tessellation_textures:CS_TaperToParentValues_7dd0a217_Wrapped",
-   "status": "valid",
-   "equivalent": true
-  },
-  {
-   "index": 24658,
-   "name": "water_tessellation_textures:CS_CalcGradients_adb62004_Wrapped",
-   "status": "valid",
-   "equivalent": true
-  },
-  {
-   "index": 24673,
-   "name": "water_tessellation_textures:CS_CollapseHistogramSlices64_3b31bac0_Wrapped",
-   "status": "valid",
-   "equivalent": true
-  },
-  {
-   "index": 24675,
-   "name": "water_tessellation_textures:CS_ApplyHistogramCutOff_f6d2b967_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 24720,
-   "name": "RiverSimPacket:CS_SparseTexture_Decompress_Float_Red_fc003e05_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 24722,
-   "name": "RiverSimPacket:CS_SparseTexture_Decompress_Float4_Red_8cc31aca_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  },
-  {
-   "index": 24723,
-   "name": "RiverSimPacket:CS_SparseTexture_Decompress_Float4_Green_8cc31aca_Wrapped",
-   "status": "valid",
-   "equivalent": null
-  }
- ],
+ "before": {
+  "rows": "before.json"
+ },
+ "counts": {
+  "blocked": 2494,
+  "equivalent": 126,
+  "mismatch": 2,
+  "unchecked": 67
+ },
  "equivalence_gained": [
   {
+   "after_detail": "words=3584 mismatch=0",
+   "before_detail": "words=3584 mismatch=207 mem[0x1c259330] isa=7f800000 hlsl=ffc00000",
    "index": 22183,
-   "name": "ambient_map:CS_AmbientMap_d122b046_Wrapped",
-   "before": "words=3584 mismatch=207 mem[0x1c259330] isa=7f800000 hlsl=ffc00000",
-   "after": "words=3584 mismatch=0"
-  },
-  {
-   "index": 22454,
-   "name": "depth_pyramid:CS_DepthPyramidWithCpuOcclusion1_e4231698_Wrapped",
-   "before": null,
-   "after": "words=512 mismatch=0"
-  },
-  {
-   "index": 22570,
-   "name": "height_buffer_offset:CS_HeightOffsetDepthGenFullscreen_60ee3c83_Wrapped",
-   "before": null,
-   "after": "words=672 mismatch=0"
-  },
-  {
-   "index": 23436,
-   "name": "ShallowWaterSim:CS_CopyForVirtualUpdate_8c9ff7c6_Wrapped",
-   "before": null,
-   "after": "words=2048 mismatch=0"
-  },
-  {
-   "index": 24314,
-   "name": "FSRCreateMasks:CS_CreateMasks_83b3318e_Wrapped",
-   "before": null,
-   "after": "words=4096 mismatch=0"
-  },
-  {
-   "index": 24537,
-   "name": "waterTex:CS_ComputeDeepOceanGradients_1c537fa3_Wrapped",
-   "before": null,
-   "after": "words=512 mismatch=0"
-  },
-  {
-   "index": 24538,
-   "name": "waterTex:CS_ComputeAdditionalData_30c30eaf_Wrapped",
-   "before": null,
-   "after": "words=512 mismatch=0"
-  },
-  {
-   "index": 24604,
-   "name": "water_combined_reflections:CS_GenerateGlossChainH_a905cfb4_Wrapped",
-   "before": null,
-   "after": "words=512 mismatch=0"
-  },
-  {
-   "index": 24605,
-   "name": "water_combined_reflections:CS_GenerateGlossChainV_a905cfb4_Wrapped",
-   "before": null,
-   "after": "words=512 mismatch=0"
-  },
-  {
-   "index": 24653,
-   "name": "water_tessellation_textures:CS_AddParentValues_d564a5e0_Wrapped",
-   "before": null,
-   "after": "words=2048 mismatch=0"
-  },
-  {
-   "index": 24654,
-   "name": "water_tessellation_textures:CS_TaperToParentValues_7dd0a217_Wrapped",
-   "before": null,
-   "after": "words=2048 mismatch=0"
-  },
-  {
-   "index": 24658,
-   "name": "water_tessellation_textures:CS_CalcGradients_adb62004_Wrapped",
-   "before": null,
-   "after": "words=2048 mismatch=0"
-  },
-  {
-   "index": 24673,
-   "name": "water_tessellation_textures:CS_CollapseHistogramSlices64_3b31bac0_Wrapped",
-   "before": null,
-   "after": "words=256 mismatch=0"
+   "name": "ambient_map:CS_AmbientMap_d122b046_Wrapped"
   }
  ],
- "record_24537": {
-  "before": {
-   "index": 24537,
-   "name": "waterTex:CS_ComputeDeepOceanGradients_1c537fa3_Wrapped",
-   "blockers": [
-    "cs_cmpx_exec_restored"
-   ]
+ "equivalence_regressions": [],
+ "lanes": 8,
+ "lost_checks": [
+  {
+   "after_detail": "",
+   "before": "mismatch",
+   "index": 22485,
+   "name": "EntityMask:CS_EntityMask_BlurSynthesis_4Channels_41a5b9c1_Wrapped"
   },
-  "after": {
-   "index": 24537,
-   "name": "waterTex:CS_ComputeDeepOceanGradients_1c537fa3_Wrapped",
-   "blockers": [],
-   "status": "valid",
-   "detail": "Validation succeeded.",
-   "equivalent": true,
-   "equiv_detail": "words=512 mismatch=0"
+  {
+   "after_detail": "",
+   "before": "mismatch",
+   "index": 22487,
+   "name": "EntityMask:CS_EntityMask_BlurSynthesis_6Channels_41a5b9c1_Wrapped"
+  },
+  {
+   "after_detail": "",
+   "before": "mismatch",
+   "index": 24619,
+   "name": "water_shading:CS_RefractionRayEstimationBlur_7e728b7a_Wrapped"
   }
+ ],
+ "method": "census rows compared per record",
+ "newly_lifted_equivalent": [
+  {
+   "after_detail": "words=512 mismatch=0",
+   "index": 22454,
+   "name": "depth_pyramid:CS_DepthPyramidWithCpuOcclusion1_e4231698_Wrapped"
+  },
+  {
+   "after_detail": "words=672 mismatch=0",
+   "index": 22570,
+   "name": "height_buffer_offset:CS_HeightOffsetDepthGenFullscreen_60ee3c83_Wrapped"
+  },
+  {
+   "after_detail": "words=2048 mismatch=0",
+   "index": 23436,
+   "name": "ShallowWaterSim:CS_CopyForVirtualUpdate_8c9ff7c6_Wrapped"
+  },
+  {
+   "after_detail": "words=4096 mismatch=0",
+   "index": 24314,
+   "name": "FSRCreateMasks:CS_CreateMasks_83b3318e_Wrapped"
+  },
+  {
+   "after_detail": "words=512 mismatch=0",
+   "index": 24537,
+   "name": "waterTex:CS_ComputeDeepOceanGradients_1c537fa3_Wrapped"
+  },
+  {
+   "after_detail": "words=512 mismatch=0",
+   "index": 24538,
+   "name": "waterTex:CS_ComputeAdditionalData_30c30eaf_Wrapped"
+  },
+  {
+   "after_detail": "words=512 mismatch=0",
+   "index": 24604,
+   "name": "water_combined_reflections:CS_GenerateGlossChainH_a905cfb4_Wrapped"
+  },
+  {
+   "after_detail": "words=512 mismatch=0",
+   "index": 24605,
+   "name": "water_combined_reflections:CS_GenerateGlossChainV_a905cfb4_Wrapped"
+  },
+  {
+   "after_detail": "words=2048 mismatch=0",
+   "index": 24653,
+   "name": "water_tessellation_textures:CS_AddParentValues_d564a5e0_Wrapped"
+  },
+  {
+   "after_detail": "words=2048 mismatch=0",
+   "index": 24654,
+   "name": "water_tessellation_textures:CS_TaperToParentValues_7dd0a217_Wrapped"
+  },
+  {
+   "after_detail": "words=2048 mismatch=0",
+   "index": 24658,
+   "name": "water_tessellation_textures:CS_CalcGradients_adb62004_Wrapped"
+  },
+  {
+   "after_detail": "words=256 mismatch=0",
+   "index": 24673,
+   "name": "water_tessellation_textures:CS_CollapseHistogramSlices64_3b31bac0_Wrapped"
+  }
+ ],
+ "newly_lifted_mismatch": [
+  {
+   "after_detail": "words=764 mismatch=504 mem[0x10] isa=a27d483d hlsl=00000000",
+   "index": 22420,
+   "name": "deferred_tiled:CS_GenerateNormalConesSecondPass_fc178e1f_Wrapped"
+  }
+ ],
+ "newly_lifted_unchecked": [
+  {
+   "detail": "refused: live lanes take different sides at 0x288",
+   "index": 22172,
+   "name": "ambient_map:CS_AmbientMapSkyCBFill_e49b3357_Wrapped",
+   "reason": "divergent"
+  },
+  {
+   "detail": "checked_zero",
+   "index": 22391,
+   "name": "decoration_blend:CS_DecorationDilate_bd897855_Wrapped",
+   "reason": "checked_zero"
+  },
+  {
+   "detail": "evaluator_Unsupported: cs_nested_barrier at byte 0 ",
+   "index": 22443,
+   "name": "depth_pyramid:CS_DepthPyramid3_e4231698_Wrapped",
+   "reason": "refused:cs_nested_barrier"
+  },
+  {
+   "detail": "evaluator_Unsupported: cs_nested_barrier at byte 0 ",
+   "index": 22444,
+   "name": "depth_pyramid:CS_DepthPyramid4_e4231698_Wrapped",
+   "reason": "refused:cs_nested_barrier"
+  },
+  {
+   "detail": "evaluator_Unsupported: cs_nested_barrier at byte 0 ",
+   "index": 22445,
+   "name": "depth_pyramid:CS_InitDepthPyramid2x2_e4231698_Wrapped",
+   "reason": "refused:cs_nested_barrier"
+  },
+  {
+   "detail": "evaluator_Unsupported: cs_nested_barrier at byte 0 ",
+   "index": 22446,
+   "name": "depth_pyramid:CS_InitDepthPyramid2x3_e4231698_Wrapped",
+   "reason": "refused:cs_nested_barrier"
+  },
+  {
+   "detail": "evaluator_Unsupported: cs_nested_barrier at byte 0 ",
+   "index": 22447,
+   "name": "depth_pyramid:CS_InitDepthPyramid2x4_e4231698_Wrapped",
+   "reason": "refused:cs_nested_barrier"
+  },
+  {
+   "detail": "evaluator_Unsupported: cs_nested_barrier at byte 0 ",
+   "index": 22448,
+   "name": "depth_pyramid:CS_InitDepthPyramid3x2_e4231698_Wrapped",
+   "reason": "refused:cs_nested_barrier"
+  },
+  {
+   "detail": "evaluator_Unsupported: cs_nested_barrier at byte 0 ",
+   "index": 22449,
+   "name": "depth_pyramid:CS_InitDepthPyramid3x3_e4231698_Wrapped",
+   "reason": "refused:cs_nested_barrier"
+  },
+  {
+   "detail": "evaluator_Unsupported: cs_nested_barrier at byte 0 ",
+   "index": 22450,
+   "name": "depth_pyramid:CS_InitDepthPyramid3x4_e4231698_Wrapped",
+   "reason": "refused:cs_nested_barrier"
+  },
+  {
+   "detail": "evaluator_Unsupported: cs_nested_barrier at byte 0 ",
+   "index": 22451,
+   "name": "depth_pyramid:CS_InitDepthPyramid4x2_e4231698_Wrapped",
+   "reason": "refused:cs_nested_barrier"
+  },
+  {
+   "detail": "evaluator_Unsupported: cs_nested_barrier at byte 0 ",
+   "index": 22452,
+   "name": "depth_pyramid:CS_InitDepthPyramid4x3_e4231698_Wrapped",
+   "reason": "refused:cs_nested_barrier"
+  },
+  {
+   "detail": "evaluator_Unsupported: cs_nested_barrier at byte 0 ",
+   "index": 22453,
+   "name": "depth_pyramid:CS_InitDepthPyramid4x4_e4231698_Wrapped",
+   "reason": "refused:cs_nested_barrier"
+  },
+  {
+   "detail": "evaluator_Unsupported: cs_nested_barrier at byte 0 ",
+   "index": 22455,
+   "name": "depth_pyramid:CS_DepthPyramidWithCpuOcclusion2_e4231698_Wrapped",
+   "reason": "refused:cs_nested_barrier"
+  },
+  {
+   "detail": "evaluator_Unsupported: cs_nested_barrier at byte 0 ",
+   "index": 22456,
+   "name": "depth_pyramid:CS_DepthPyramidWithCpuOcclusion3_e4231698_Wrapped",
+   "reason": "refused:cs_nested_barrier"
+  },
+  {
+   "detail": "evaluator_Unsupported: cs_nested_barrier at byte 0 ",
+   "index": 22457,
+   "name": "depth_pyramid:CS_DepthPyramidWithCpuOcclusion4_e4231698_Wrapped",
+   "reason": "refused:cs_nested_barrier"
+  },
+  {
+   "detail": "evaluator_Unsupported: cs_nested_barrier at byte 0 ",
+   "index": 22458,
+   "name": "depth_pyramid:CS_InitDepthPyramidWithCpuOcclusion2x2_e4231698_Wrapped",
+   "reason": "refused:cs_nested_barrier"
+  },
+  {
+   "detail": "evaluator_Unsupported: cs_nested_barrier at byte 0 ",
+   "index": 22459,
+   "name": "depth_pyramid:CS_InitDepthPyramidWithCpuOcclusion2x3_e4231698_Wrapped",
+   "reason": "refused:cs_nested_barrier"
+  },
+  {
+   "detail": "evaluator_Unsupported: cs_nested_barrier at byte 0 ",
+   "index": 22460,
+   "name": "depth_pyramid:CS_InitDepthPyramidWithCpuOcclusion2x4_e4231698_Wrapped",
+   "reason": "refused:cs_nested_barrier"
+  },
+  {
+   "detail": "evaluator_Unsupported: cs_nested_barrier at byte 0 ",
+   "index": 22461,
+   "name": "depth_pyramid:CS_InitDepthPyramidWithCpuOcclusion3x2_e4231698_Wrapped",
+   "reason": "refused:cs_nested_barrier"
+  },
+  {
+   "detail": "evaluator_Unsupported: cs_nested_barrier at byte 0 ",
+   "index": 22462,
+   "name": "depth_pyramid:CS_InitDepthPyramidWithCpuOcclusion3x3_e4231698_Wrapped",
+   "reason": "refused:cs_nested_barrier"
+  },
+  {
+   "detail": "evaluator_Unsupported: cs_nested_barrier at byte 0 ",
+   "index": 22463,
+   "name": "depth_pyramid:CS_InitDepthPyramidWithCpuOcclusion3x4_e4231698_Wrapped",
+   "reason": "refused:cs_nested_barrier"
+  },
+  {
+   "detail": "evaluator_Unsupported: cs_nested_barrier at byte 0 ",
+   "index": 22464,
+   "name": "depth_pyramid:CS_InitDepthPyramidWithCpuOcclusion4x2_e4231698_Wrapped",
+   "reason": "refused:cs_nested_barrier"
+  },
+  {
+   "detail": "evaluator_Unsupported: cs_nested_barrier at byte 0 ",
+   "index": 22465,
+   "name": "depth_pyramid:CS_InitDepthPyramidWithCpuOcclusion4x3_e4231698_Wrapped",
+   "reason": "refused:cs_nested_barrier"
+  },
+  {
+   "detail": "evaluator_Unsupported: cs_nested_barrier at byte 0 ",
+   "index": 22466,
+   "name": "depth_pyramid:CS_InitDepthPyramidWithCpuOcclusion4x4_e4231698_Wrapped",
+   "reason": "refused:cs_nested_barrier"
+  },
+  {
+   "detail": "refused: live lanes take different sides at 0x174",
+   "index": 22848,
+   "name": "OceanWaveSim:CS_GeneratePowerSpectrum_41489ae6_Wrapped",
+   "reason": "divergent"
+  },
+  {
+   "detail": "checked_zero",
+   "index": 23363,
+   "name": "shadowSmartBlit:CS_DepthDownSampleDilate_854a0f92_Wrapped",
+   "reason": "checked_zero"
+  },
+  {
+   "detail": "evaluator_Unsupported: isa_branch_loop at byte 224 ",
+   "index": 23423,
+   "name": "ShallowWaterSim:CS_CreateQuadMaskWithCurrentQuads_aee929b7_Wrapped",
+   "reason": "refused:isa_branch_loop"
+  },
+  {
+   "detail": "evaluator_Unsupported: isa_branch_loop at byte 224 ",
+   "index": 23424,
+   "name": "ShallowWaterSim:CS_CreateQuadMaskWithDisturbQuads_aee929b7_Wrapped",
+   "reason": "refused:isa_branch_loop"
+  },
+  {
+   "detail": "evaluator_Unsupported: isa_branch_loop at byte 224 ",
+   "index": 23425,
+   "name": "ShallowWaterSim:CS_CreateQuadMask_aee929b7_Wrapped",
+   "reason": "refused:isa_branch_loop"
+  },
+  {
+   "detail": "refused: live lanes take different sides at 0xac",
+   "index": 23439,
+   "name": "ShallowWaterSim:CS_GenerateFoam_22080cf3_Wrapped",
+   "reason": "divergent"
+  },
+  {
+   "detail": "refused: live lanes take different sides at 0x290",
+   "index": 23443,
+   "name": "ShallowWaterSim:CS_UpscaleForRendering_eb5be12c_Wrapped",
+   "reason": "divergent"
+  },
+  {
+   "detail": "refused: live lanes take different sides at 0x2f8",
+   "index": 23444,
+   "name": "ShallowWaterSim:CS_DownscaleForRendering_2b155175_Wrapped",
+   "reason": "divergent"
+  },
+  {
+   "detail": "refused: live lanes take different sides at 0x1f8",
+   "index": 24303,
+   "name": "TemporalAA:CS_ExpandStencil_a12bd7d0_Wrapped",
+   "reason": "divergent"
+  },
+  {
+   "detail": "evaluator_Unsupported: isa_branch_loop at byte 204 ",
+   "index": 24462,
+   "name": "vfx_proj_decal_hit_detection:CS_ReduceHitDetectionResults_ec657259_Wrapped",
+   "reason": "refused:isa_branch_loop"
+  },
+  {
+   "detail": "evaluator_OverflowError: cannot convert float infinity to integer",
+   "index": 24553,
+   "name": "water_underwater_mask:CS_NearPlane_e90a4734_Wrapped",
+   "reason": "evaluator_overflow"
+  },
+  {
+   "detail": "evaluator_OverflowError: cannot convert float infinity to integer",
+   "index": 24557,
+   "name": "water_underwater_mask:CS_NearPlaneSingleRender_e90a4734_Wrapped",
+   "reason": "evaluator_overflow"
+  },
+  {
+   "detail": "evaluator_Unsupported: isa_branch_loop at byte 188 ",
+   "index": 24627,
+   "name": "water_compressed_simulation_rendertarget:CS_MinMax_Int_SinglePlane_a6b53783_Wrapped",
+   "reason": "refused:isa_branch_loop"
+  },
+  {
+   "detail": "evaluator_Unsupported: isa_branch_loop at byte 188 ",
+   "index": 24629,
+   "name": "water_compressed_simulation_rendertarget:CS_MinMax_Float_SinglePlane_f6e82aeb_Wrapped",
+   "reason": "refused:isa_branch_loop"
+  },
+  {
+   "detail": "evaluator_Unsupported: isa_branch_loop at byte 180 ",
+   "index": 24631,
+   "name": "water_compressed_simulation_rendertarget:CS_MinMax_Float_DualPlane_60bdc355_Wrapped",
+   "reason": "refused:isa_branch_loop"
+  },
+  {
+   "detail": "evaluator_Unsupported: cs_nested_barrier at byte 0 ",
+   "index": 24675,
+   "name": "water_tessellation_textures:CS_ApplyHistogramCutOff_f6d2b967_Wrapped",
+   "reason": "refused:cs_nested_barrier"
+  },
+  {
+   "detail": "evaluator_Unsupported: isa_branch_loop at byte 100 ",
+   "index": 24720,
+   "name": "RiverSimPacket:CS_SparseTexture_Decompress_Float_Red_fc003e05_Wrapped",
+   "reason": "refused:isa_branch_loop"
+  },
+  {
+   "detail": "evaluator_Unsupported: isa_branch_loop at byte 100 ",
+   "index": 24722,
+   "name": "RiverSimPacket:CS_SparseTexture_Decompress_Float4_Red_8cc31aca_Wrapped",
+   "reason": "refused:isa_branch_loop"
+  },
+  {
+   "detail": "evaluator_Unsupported: isa_branch_loop at byte 100 ",
+   "index": 24723,
+   "name": "RiverSimPacket:CS_SparseTexture_Decompress_Float4_Green_8cc31aca_Wrapped",
+   "reason": "refused:isa_branch_loop"
+  }
+ ],
+ "not_equivalent_after": [
+  {
+   "after_detail": "words=764 mismatch=504 mem[0x10] isa=a27d483d hlsl=00000000",
+   "index": 22420,
+   "name": "deferred_tiled:CS_GenerateNormalConesSecondPass_fc178e1f_Wrapped"
+  },
+  {
+   "after_detail": "words=2048 mismatch=2048 mem[0xf51a5368] isa=00000000 hlsl=80000000",
+   "index": 24657,
+   "name": "water_tessellation_textures:CS_CalcGradientsRootNode_adb62004_Wrapped"
+  }
+ ],
+ "unchecked_reasons": {
+  "checked_zero": 2,
+  "divergent": 6,
+  "evaluator_overflow": 2,
+  "refused:cs_nested_barrier": 24,
+  "refused:isa_branch_loop": 10
  }
 }
