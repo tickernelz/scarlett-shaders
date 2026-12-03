@@ -27,6 +27,13 @@ def endpgm():
     return ins(8, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0})
 
 
+def store_env(infinity=True):
+    return {"v2": 0, "v3": 0, "v4": 0x7F800000 if infinity else 0, "v5": 0,
+            "f": evaluate.f32,
+            "mad": lambda a, b, c: evaluate.fma_float(a, b, c),
+            "asuint": lambda x: evaluate.bits(x) if isinstance(x, float) else evaluate.u32(x)}
+
+
 class BitOperandTest(unittest.TestCase):
     def test_float_operand_is_refused_by_every_raw_bit_operator(self):
         for op in ("&", "|", "^", "<<", ">>"):
@@ -54,13 +61,37 @@ class BitOperandTest(unittest.TestCase):
         self.assertEqual(evaluate.Interp({"a": 0x7F800000}).run("(float)a"), 2139095040.0)
 
 
+class RegisterStoreTest(unittest.TestCase):
+    def test_a_float_result_is_refused_at_the_assignment(self):
+        with self.assertRaises(lift.Unsupported) as caught:
+            evaluate.eval_statement(store_env(), ("v5", "mad(f(v2), f(v3), f(v4))"))
+        self.assertEqual(caught.exception.op, "hlsl_float_to_uint")
+
+    def test_an_integer_assignment_is_stored(self):
+        env = store_env()
+        evaluate.eval_statement(env, ("v5", "asuint(mad(f(v2), f(v3), f(v4))) >> 23u"))
+        self.assertEqual(env["v5"], 0xFF)
+
+
 class FmaMixStoreTest(unittest.TestCase):
-    def test_fma_mix_writes_raw_bits_of_the_float_result(self):
+    def test_fma_mix_stores_the_bits_of_its_float_result(self):
         sig = {"in": [], "out": [], "rsrc2": 2444, "numthreads": (16, 16, 1)}
         lifter, _ = lift.lift_function(None, "cs", sig, ins=[fma_mix(), endpgm()])
-        body = [line for line in lifter.body if "(mad(" in line]
-        self.assertEqual(len(body), 1)
-        self.assertIn("asuint(mad(", body[0])
+        stmt = [line.strip().rstrip(";") for line in lifter.body if "(mad(" in line][0]
+        name, expr = stmt.split(" = ", 1)
+        self.assertIn("asuint(mad(", expr)
+        env = store_env()
+        evaluate.eval_statement(env, (name, expr))
+        self.assertIsInstance(env[name], int)
+        self.assertEqual(env[name], 0x7F800000)
+
+    def test_fma_mix_without_the_wrap_would_be_refused(self):
+        sig = {"in": [], "out": [], "rsrc2": 2444, "numthreads": (16, 16, 1)}
+        lifter, _ = lift.lift_function(None, "cs", sig, ins=[fma_mix(), endpgm()])
+        stmt = [line.strip().rstrip(";") for line in lifter.body if "(mad(" in line][0]
+        name, expr = stmt.split(" = ", 1)
+        with self.assertRaises(lift.Unsupported):
+            evaluate.eval_statement(store_env(), (name, expr[len("asuint("):-1]))
 
 
 if __name__ == "__main__":

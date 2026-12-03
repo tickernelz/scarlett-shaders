@@ -58,33 +58,36 @@ def equivalence(code, stage, lanes, sig=None):
     vs_fetch = evaluate.vs_fetch_writes((sig or {}).get("in")) if stage == "vs" else None
     wave32 = (sig or {}).get("wave32")
     states = []
-    for lane in range(lanes):
-        st = evaluate.Isa(ins, lane, key, ps_ena=ps_ena, vs_fetch=vs_fetch, stage=stage, wave32=wave32)
-        states.append(st)
-        isa = st.run()
-        hl = evaluate.render_env(text, lane, ps_ena=ps_ena)
-        hl_discard = bool(hl.get("@discard"))
-        if hl_discard:
-            hl = {}
-        if stage == "ps" and not st.valid:
-            checked += 1
-            if not hl_discard:
-                if bad == 0:
-                    first = "lane=%d valid isa=0 hlsl=1 exports=%s" % (lane, sorted(hl))
-                bad += 1
-            continue
-        for tgt in isa:
-            for k in range(4):
-                want = isa[tgt][k]
-                if want is None:
-                    continue
-                got = hl.get(tgt, [None] * 4)[k]
-                got_bits = evaluate.bits(got) if isinstance(got, float) else got
+    try:
+        for lane in range(lanes):
+            st = evaluate.Isa(ins, lane, key, ps_ena=ps_ena, vs_fetch=vs_fetch, stage=stage, wave32=wave32)
+            states.append(st)
+            isa = st.run()
+            hl = evaluate.render_env(text, lane, ps_ena=ps_ena)
+            hl_discard = bool(hl.get("@discard"))
+            if hl_discard:
+                hl = {}
+            if stage == "ps" and not st.valid:
                 checked += 1
-                if not evaluate.same_bits(want, got_bits):
+                if not hl_discard:
                     if bad == 0:
-                        first = "lane=%d %s.%s isa=%s hlsl=%s" % (lane, tgt, "xyzw"[k], "%08x" % (want or 0), "%08x" % (got_bits or 0))
+                        first = "lane=%d valid isa=0 hlsl=1 exports=%s" % (lane, sorted(hl))
                     bad += 1
+                continue
+            for tgt in isa:
+                for k in range(4):
+                    want = isa[tgt][k]
+                    if want is None:
+                        continue
+                    got = hl.get(tgt, [None] * 4)[k]
+                    got_bits = evaluate.bits(got) if isinstance(got, float) else got
+                    checked += 1
+                    if not evaluate.same_bits(want, got_bits):
+                        if bad == 0:
+                            first = "lane=%d %s.%s isa=%s hlsl=%s" % (lane, tgt, "xyzw"[k], "%08x" % (want or 0), "%08x" % (got_bits or 0))
+                        bad += 1
+    except lift.Unsupported as e:
+        return None, "refused: " + e.op
     divergent = evaluate.branch_divergence(states)
     if divergent:
         return None, "refused: live lanes take different sides at 0x%x" % divergent[0]

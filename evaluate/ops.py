@@ -503,10 +503,10 @@ class Interp(object):
             fa, fb = (f32(a), f32(b)) if isinstance(a, float) or isinstance(b, float) else (a, b)
             r = {"==": fa == fb, "!=": fa != fb, "<": fa < fb, ">": fa > fb, "<=": fa <= fb, ">=": fa >= fb}[op]
             return 1 if r else 0
-        if op in ("<<", ">>", "&", "|", "^", "%"):
+        if op in ("<<", ">>", "&", "|", "^"):
             a, b = bit_operand(a, op), bit_operand(b, op)
             return {"<<": lambda: u32(a << (b & 31)), ">>": lambda: u32(a >> (b & 31)), "&": lambda: u32(a & b),
-                    "|": lambda: u32(a | b), "^": lambda: u32(a ^ b), "%": lambda: u32(a % b)}[op]()
+                    "|": lambda: u32(a | b), "^": lambda: u32(a ^ b)}[op]()
         if isinstance(a, float) or isinstance(b, float):
             fa, fb = flushed(f32(a), self.ftz), flushed(f32(b), self.ftz)
             if op == "/":
