@@ -116,7 +116,7 @@ def state(row):
 def summarize(args):
     before, after = load(args.before), load(args.after)
     out = {"method": args.method, "lanes": args.lanes,
-           "before": {"rows": args.before}, "after": {"rows": args.after},
+           "before": {"rows": os.path.basename(args.before)}, "after": {"rows": os.path.basename(args.after)},
            "counts": {}, "equivalence_gained": [], "newly_lifted_equivalent": [],
            "newly_lifted_unchecked": [], "newly_lifted_mismatch": [],
            "lost_checks": [], "not_equivalent_after": [], "equivalence_regressions": []}

@@ -1,9 +1,9 @@
 {
  "after": {
-  "rows": "/tmp/zha8998-run/after.json"
+  "rows": "after.json"
  },
  "before": {
-  "rows": "/tmp/zha8998-run/before.json"
+  "rows": "before.json"
  },
  "counts": {
   "blocked": 2494,
