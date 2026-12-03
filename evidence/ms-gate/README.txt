@@ -13,10 +13,13 @@ DXC_DIR tools/dxc.
     (parity_denorm_flush.json, copied to parity_flush.json). The file is
     {"denorm", "denorm_recorded", "default_words_mode", "results"}, and the name carries the mode;
     --default-words skip writes parity_denorm_<mode>_defaultskip.json instead of overwriting it.
-    Exit code: 0 when every compared word matches, 1 when any row has a mismatch or a
-    default_mismatch, 2 for the guards below. gpu/run.sh depends on this: its two gate lines
-    abort the script on a failing gate, and its diagnostic lines (--mem-offset, --nudge) run
-    through control(), which prints the code and never aborts.
+    Exit code: 0 when every compared word matches; 1 when any row has a mismatch or a
+    default_mismatch, when a lifted variant has no readback or no DXIL, and when no variant is
+    ok at all (records 0, pass 0); 2 for the guards below. Without the last three rules a
+    crashed or timed-out device run leaves no .bin and the gate still reports success.
+    gpu/run.sh runs both gates through gate(), keeps the largest code, and exits with it after
+    the diagnostic lines; those (--mem-offset, --nudge) run through control(), which prints the
+    code and never aborts.
 
 Readback provenance and the freshness rule:
   prepare saves the lift text it compiled from in <d>/hlsl/<row["hlsl"]>, and the DXIL the
@@ -65,9 +68,10 @@ Controls:
     21/21 with widest_ulp 1; --nudge 2 --force-budget 1 fails 361 words with widest_ulp 2
     (nudge.txt, parity_nudge*_budget1_denorm_flush.json).
   - exit code: the clean readback exits 0; the same readback with one bit flipped in word 96 of
-    0046_plain.bin exits 1 and names the failing record; restoring the bit exits 0 (exit.txt).
-    Before this rule compare exited 0 on a failing readback, so a gate driven by the exit code
-    could not fail.
+    0046_plain.bin exits 1 and names the failing record; restoring the bit exits 0. Removing one
+    `.bin` exits 1 with `no_readback` 1, and removing the whole `so` directory exits 1 with
+    `records` 0 and `pass` 0, so neither a crashed nor a timed-out device run can pass the gate
+    (exit.txt). Before these rules compare exited 0 in all four cases.
 
 Other gates on the same tree:
   python3 vectors.py                                   every section fail=0, denorm fail=0

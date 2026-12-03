@@ -418,8 +418,11 @@ def compare(args):
         nan = sum(r.get("nan_both", 0) for r in sel)
         decidable = words - nan
         mism = sum(r["mismatch"] for r in sel)
+        no_readback = len([r for r in results if r["status"] == "no_readback" and r.get("variant") == tag])
+        no_dxil = len([r for r in results if r["status"] == "no_dxil" and r.get("variant") == tag])
         print(json.dumps({"variant": tag, "denorm": args.denorm, "default_words_mode": default_mode,
                           "records": len(sel), "pass": len(passed),
+                          "no_readback": no_readback, "no_dxil": no_dxil,
                           "words": words, "default_words": default_words, "checked": checked, "written": written,
                           "nan_both": nan, "decidable": decidable,
                           "coverage": round(checked / written, 4) if written else None,
@@ -430,8 +433,9 @@ def compare(args):
                           "tolerated_words": sum(r["tolerated_words"] for r in sel),
                           "widest_ulp": max([r["widest_ulp"] for r in sel] or [0]),
                           "failing": [r["name"] for r in sel if r["mismatch"] or r.get("default_mismatch")][:8]}, indent=1))
-    failed = [r for r in results if r["status"] == "ok" and (r["mismatch"] or r.get("default_mismatch", 0))]
-    return 1 if failed else 0
+    failed = [r for r in ok_variants if r["mismatch"] or r.get("default_mismatch", 0)]
+    unchecked = [r for r in results if r["status"] in ("no_readback", "no_dxil")]
+    return 1 if (failed or unchecked or not ok_variants) else 0
 
 
 

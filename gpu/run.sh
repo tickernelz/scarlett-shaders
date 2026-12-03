@@ -38,11 +38,21 @@ grep -E '^pgpu' "$WD/logs/gpu-math.log" | tail -5 || true
 python3 "$HERE/parity_run.py" probe-math-compare --dir "$WD/pm" > "$WD/logs/pm-compare.json"
 cp "$WD/pm/ulp_table.json" "$HERE/ulp_table.json"
 export ULP_TABLE="$HERE/ulp_table.json"
-python3 "$HERE/parity_run.py" compare "$RPF" --dir "$WD/d"
-python3 "$HERE/parity_run.py" compare "$RPF" --dir "$WD/ps"
+GATE_RC=0
+gate() {
+  set +e
+  "$@"
+  local rc=$?
+  set -e
+  echo "gate rc=${rc}: $*"
+  if [ "$rc" -gt "$GATE_RC" ]; then GATE_RC=$rc; fi
+}
+gate python3 "$HERE/parity_run.py" compare "$RPF" --dir "$WD/d"
+gate python3 "$HERE/parity_run.py" compare "$RPF" --dir "$WD/ps"
 control python3 "$HERE/parity_run.py" compare "$RPF" --dir "$WD/d" --mem-offset 4
 control python3 "$HERE/parity_run.py" compare "$RPF" --dir "$WD/ps" --mem-offset 4
 python3 "$HERE/parity_run.py" probe-compare --dir "$WD/pr" | grep -E '"variant"|emulation_matches_flush|raw_matches_preserve'
 control python3 "$HERE/parity_run.py" compare "$RPF" --dir "$WD/ps" --nudge 1 --force-budget 1
 control python3 "$HERE/parity_run.py" compare "$RPF" --dir "$WD/ps" --nudge 2 --force-budget 1
 control python3 "$HERE/parity_run.py" compare "$RPF" --dir "$WD/d" --nudge 1
+exit "$GATE_RC"

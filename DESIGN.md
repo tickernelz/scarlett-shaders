@@ -986,9 +986,13 @@ inputs give 0.
   for the same compare without it). The numbers above come from a readback made at merge
   commit `bb61e82`, the same tree that produced this section.
 - Exit code of `compare`: 0 when every compared word matches, 1 when any row has a
-  `mismatch` or a `default_mismatch`, 2 for the two guards above. `gpu/run.sh` relies on it:
-  its two gate lines abort the script on a failing gate, and its diagnostic lines
-  (`--mem-offset`, `--nudge`) go through `control()`, which prints the code and never aborts.
+  `mismatch` or a `default_mismatch`, when a lifted variant has no readback (`no_readback`) or no
+  DXIL (`no_dxil`), and when no variant is `ok` at all (`records` 0, `pass` 0), 2 for the two
+  guards above. The last three rules close the vacuous pass: without them a crashed or timed-out
+  device run leaves no `.bin`, and the gate reports success without comparing one word.
+  `gpu/run.sh` runs both gates through `gate()`, keeps the largest code, and exits with it after
+  the diagnostic lines; those (`--mem-offset`, `--nudge`) go through `control()`, which prints
+  the code and never aborts.
 - `tests/test_parity_default_words.py` pins the two modes without a device: a stubbed lift and
   oracle leave three of four words per vertex unset, so `expect` on a readback holding a nonzero
   word there exits 1 with `default_mismatch` 1, `skip` on the same readback exits 0 with

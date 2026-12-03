@@ -1,23 +1,38 @@
 compare exit code on a device readback (RX 6800 XT / vkd3d-proton, 2026-12-03)
 
-Device run first: prepare --count 167 --stage MS --denorm flush, then parity_gpu.exe over 42 jobs
-("pgpu: done jobs=42 failed=0").
+Both runs prepare 21 lifted MS records (--count 167 --stage MS --denorm flush) and execute
+parity_gpu.exe over 42 jobs: "pgpu: done jobs=42 failed=0" in both.
 
-1. clean readback, --denorm flush, --default-words expect (default)
-   plain: pass 21/21, words 1019, default_words 15613, checked 16632, mismatch 0, default_mismatch 0
-   Gis:   pass 21/21, mismatch 0, default_mismatch 0
-   exit=0
+Rule: 0 when every compared word matches; 1 when any row has a mismatch or a default_mismatch,
+when a lifted variant has no readback (no_readback) or no DXIL (no_dxil), and when no variant is
+ok at all (records 0, pass 0); 2 for the two guards (denorm mode, stale readback).
 
-2. same readback, byte 0 of word 96 in d/so/0046_plain.bin flipped (^= 0x01)
-   plain: pass 20/21, mismatch 1, default_mismatch 0, failing MSNC_VS_Cable_Cascade_869aac04_Wrapped
-   Gis:   pass 21/21, mismatch 0
-   exit=1
+A. mismatch rule
+   1. clean readback, --default-words expect (default)
+      plain: pass 21/21, words 1019, default_words 15613, checked 16632, mismatch 0, default_mismatch 0
+      Gis:   pass 21/21, mismatch 0, default_mismatch 0
+      exit=0
+   2. byte 0 of word 96 in d/so/0046_plain.bin flipped (^= 0x01)
+      plain: pass 20/21, mismatch 1, failing MSNC_VS_Cable_Cascade_869aac04_Wrapped
+      Gis:   pass 21/21
+      exit=1
+   3. the flipped bit restored
+      plain: pass 21/21, Gis: pass 21/21
+      exit=0
 
-3. the flipped bit restored
-   plain: pass 21/21, mismatch 0
-   Gis:   pass 21/21, mismatch 0
-   exit=0
+B. vacuous pass rule (the first round of this PR exited 0 here)
+   1. clean readback
+      records 21, pass 21, no_readback 0, mismatch 0 (plain and Gis)
+      exit=0
+   2. d/so/0046_plain.bin removed
+      plain: records 20, pass 20, no_readback 1
+      Gis:   records 21, pass 21, no_readback 0
+      exit=1
+   3. that .bin restored
+      exit=0
+   4. the whole d/so directory removed
+      plain: records 0, pass 0, no_readback 21
+      Gis:   records 0, pass 0, no_readback 21
+      exit=1
 
-Every summary line carried "default_words_mode": "expect". The rule the code applies: exit 1 when
-any row has mismatch or default_mismatch, exit 0 otherwise, exit 2 for the two guards (a recorded
-denorm mode that differs from --denorm, and a readback the current lift did not produce).
+Every summary line carried "default_words_mode": "expect".

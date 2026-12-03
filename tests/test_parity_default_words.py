@@ -116,6 +116,33 @@ class DefaultWordsTest(unittest.TestCase):
         self.assertEqual(self.row("expect")["default_words"], 3)
         self.assertEqual(self.row("expect")["default_mismatch"], 0)
 
+    def test_a_missing_readback_exits_non_zero(self):
+        self.build([0x3F800000, 0x00000000, 0x00000000, 0x00000000])
+        shutil.rmtree(os.path.join(self.root, "so"))
+        rc, out = self.compare("expect")
+        self.assertEqual(rc, 1)
+        self.assertEqual(out.count('"no_readback": 1'), 2)
+        self.assertEqual(out.count('"records": 0'), 2)
+
+    def test_one_missing_variant_exits_non_zero(self):
+        self.build([0x3F800000, 0x00000000, 0x00000000, 0x00000000])
+        os.remove(os.path.join(self.root, "so", "0000_Gis.bin"))
+        rc, out = self.compare("expect")
+        self.assertEqual(rc, 1)
+        self.assertIn('"no_readback": 1', out)
+
+    def test_a_record_without_dxil_exits_non_zero(self):
+        self.build([0x3F800000, 0x00000000, 0x00000000, 0x00000000])
+        path = os.path.join(self.root, "prepare.json")
+        with open(path) as f:
+            rows = json.load(f)
+        rows[0]["dxil"]["Gis"] = {"status": "dxc_error", "detail": "control"}
+        with open(path, "w") as f:
+            json.dump(rows, f)
+        rc, out = self.compare("expect")
+        self.assertEqual(rc, 1)
+        self.assertIn('"no_dxil": 1', out)
+
     def test_an_exported_word_mismatch_exits_non_zero(self):
         parity_run.oracle = lambda text, ins, vid, stage, cost: ({"o0": [0x3F800001, None, None, None]}, {})
         self.build([0x3F800000, 0x00000000, 0x00000000, 0x00000000])
