@@ -71,6 +71,26 @@ def exec_ops():
                 control += 1
     rows.append(("exec ps control fails", "ok" if control > 0 else "control=%d" % control))
 
+    cs_restore = [
+        ins(0, "sop1", "s_mov_b64", 0x04, 4, {"sdst": 0, "ssrc0": 126}),
+        ins(4, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 3, "src0": amdgcn.Operand("literal", 0xAB)}),
+        ins(8, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 1, "src0": amdgcn.Operand("literal", 1)}),
+        ins(12, "vopc", "v_cmpx_eq_u32", 0x88, 4, {"src0": amdgcn.Operand("vgpr", 1), "src1": amdgcn.Operand("literal", 0), "sdst": 106}),
+        ins(16, "sop1", "s_mov_b64", 0x04, 4, {"sdst": 126, "ssrc0": 0}),
+        ins(20, "vop2", "v_lshlrev_b32", 0x12, 4, {"vdst": 2, "src0": amdgcn.Operand("literal", 2), "src1": amdgcn.Operand("vgpr", 0)}),
+        ins(24, "ds", "ds_write_b32", 0xD8, 8, {"vaddr": 2, "data0": 3, "offset0": 0, "gds": False}),
+        ins(32, "sopp", "s_endpgm", 129, 4, {"simm16": 0, "simm16_signed": 0}),
+    ]
+    isa_mem, isa_lds = ev.Mem(), ev.Lds()
+    ev.cs_workgroup(cs_restore, (8, 1, 1), (0, 0, 0), isa_mem, isa_lds, layout=lift.cs_layout(0x2))
+    wrote = len(isa_lds.w)
+    rows.append(("exec cs restore keeps every lane", "ok" if wrote == 8 else "lanes=%d" % wrote))
+    try:
+        lift.lift_function(None, "cs", {"numthreads": (8, 1, 1), "rsrc2": 0x2}, ins=cs_restore)
+        rows.append(("exec cs restore refused", "lifter accepted a dead-lane restore"))
+    except lift.Unsupported as e:
+        rows.append(("exec cs restore refused", "ok" if e.op == "cs_cmpx_exec_restored" else "refused %s" % e.op))
+
     code2 = [
         ins(0, "vintrp", "v_interp_p2_f32", 1, 4, {"vdst": 1, "vaddr": 2, "attr": 0, "attrchan": 0}),
         ins(4, "vop1", "v_mov_b32", 0x01, 4, {"vdst": 2, "src0": amdgcn.Operand("fconst", 0.5)}),

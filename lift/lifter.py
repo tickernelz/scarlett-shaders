@@ -331,8 +331,6 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
         if name.startswith("v_cmpx"):
             cond = self.subst(self.template(CMP, name.replace("v_cmpx_", "v_cmp_", 1))[0], {"a": a, "b": b})
             if self.stage == "cs":
-                if self.cs_returned:
-                    raise Unsupported("cs_cmpx_after_return", ins.offset)
                 self.body.append("    if (!(%s)) {" % cond)
                 self.body.append("        return;")
                 self.body.append("    }")
@@ -413,8 +411,23 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
         elif name != "s_cselect_b32":
             self.scc_known = False
 
+    def refuse_exec_restore(self, ins):
+        masked = False
+        for i in ins:
+            name = i.name or ""
+            if name.startswith("v_cmpx"):
+                masked = True
+                continue
+            if not masked or i.format not in ("sop1", "sop2"):
+                continue
+            if i.fields.get("sdst") != 126 or name in ("s_and_b64", "s_and_saveexec_b64", "s_andn2_b64"):
+                continue
+            raise Unsupported("cs_cmpx_exec_restored", i.offset)
+
     def plan_control_flow(self, ins):
         self.predicated = self.predicated_override if self.predicated_override is not None else (self.stage != "cs" and any(self.masks_exec(i) for i in ins))
+        if self.stage == "cs":
+            self.refuse_exec_restore(ins)
         offsets = {i.offset for i in ins}
         limit = self.limit = ins[-1].offset + ins[-1].size
         spans = []
@@ -781,8 +794,6 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
         if ins.format == "vopc":
             if name.startswith("v_cmpx"):
                 if self.stage == "cs":
-                    if self.cs_returned:
-                        raise Unsupported("cs_cmpx_after_return", ins.offset)
                     cond = self.subst(self.template(CMP, name.replace("v_cmpx_", "v_cmp_", 1))[0], {"a": self.operand(f["src0"]), "b": self.operand(f["src1"])})
                     self.body.append("    if (!(%s)) {" % cond)
                     self.body.append("        return;")

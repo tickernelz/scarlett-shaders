@@ -89,7 +89,7 @@ class Isa(object):
         return (self.exec_hi >> (self.lid - 32)) & 1
 
     def wr(self, idx, value):
-        if self.stage == "cs" or self.exec_bit():
+        if self.exec_bit():
             self.v[idx] = u32(value)
 
     def val(self, op):
@@ -396,7 +396,7 @@ class Isa(object):
             self.wr(f["vdst"] + slot, fn(self.mem, base, w, h, s, t, k))
 
     def image_store(self, i):
-        if self.stage != "cs" and not self.exec_bit():
+        if not self.exec_bit():
             return
         f = i.fields
         if f["dim"] not in (lift.IMAGE_DIM_2D, lift.IMAGE_DIM_2D_ARRAY) or f["tfe"] or f["lwe"]:
@@ -433,7 +433,7 @@ class Isa(object):
             raise lift.Unsupported("isa-ds_no_lds", i.offset)
         addr = u32(self.v.get(f["vaddr"], 0))
         if n == "ds_write_b32":
-            if self.stage == "cs" or self.exec_bit():
+            if self.exec_bit():
                 self.lds.st(addr + f["offset0"], self.v.get(f["data0"], 0))
             return
         if n == "ds_read_b32":
@@ -466,8 +466,6 @@ class Isa(object):
                 cond = bool(cond_ref(sdwa_src(self.val(f["src0"]), f["src0_sel"]),
                                      sdwa_src(self.val(f["src1"]), f["src1_sel"])))
                 if (n or "").startswith("v_cmpx"):
-                    if self.stage == "cs":
-                        return "end" if not cond else None
                     if not cond:
                         if self.lid < 32:
                             self.exec_lo = (self.exec_lo & ~(1 << self.lid)) & 0xFFFFFFFF
@@ -551,10 +549,6 @@ class Isa(object):
                 raise lift.Unsupported("isa-" + str(n), i.offset)
             cond = bool(ref(self.val(f["src0"]), self.val(f["src1"])))
             if n.startswith("v_cmpx"):
-                if self.stage == "cs":
-                    if not cond:
-                        return "end"
-                    return None
                 if not cond:
                     if self.lid < 32:
                         self.exec_lo = (self.exec_lo & ~(1 << self.lid)) & 0xFFFFFFFF
