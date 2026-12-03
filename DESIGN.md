@@ -377,7 +377,8 @@ refused by `sop_src` (240..247 already read as their f32 pattern), so `sop_src` 
 caller marks the operand 32-bit wide (`float_const=True`, used by these two opcodes only). A decode-only scan of the corpus finds 2,724
 of the two opcodes (`s_lshl_b64` 2,392, `s_lshr_b64` 332), every shift amount an integer inline constant
 (128+1, 2, 6, 8, 23), where the pair and the 32-bit path carry the same low dword, so no lifted record
-changes. Transcript:
+changes. The same path also makes `vcc_hi`, `m0` and `exec_hi` legal shift amounts, which `pair_src`
+refused; the corpus has none, and `m0` reads 0 on both sides (`render.py` initialises it to 0). Transcript:
 `evidence/shift-operand/llvm-mc.txt`, counts: `evidence/shift-operand/corpus.txt`.
 
 Full-corpus census (`blocker_census.py <shaders.rpf> --lanes 8`, 26,503 records): 4,390 lift clean and
