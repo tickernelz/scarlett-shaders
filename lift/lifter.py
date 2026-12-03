@@ -990,7 +990,7 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
                 raise Unsupported("%s_%s" % (ins.format, name), ins.offset)
             if f["clamp"] or f["omod"] or any(f["neg"]) or any(f["abs"]):
                 raise Unsupported("vop3p_modifier", ins.offset)
-            self.vw(f["vdst"], "mad(%s, %s, %s)" % tuple(
+            self.vw(f["vdst"], "asuint(mad(%s, %s, %s))" % tuple(
                 self.mix_operand(f["src%d" % k], f["op_sel"][k], f["hi"][k]) for k in range(3)))
             return
         raise Unsupported("%s_%s" % (ins.format, name), ins.offset)

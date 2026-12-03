@@ -1077,28 +1077,51 @@ the end, which the return model lost for every lane.
 **Measured** (2689 CS records, 8 CPU lanes, two row files compared per record by
 `tools/cs_lane_exec_census.py`). Before (`25407e2`): 138 records lift and compile,
 118 checked, 113 equivalent, 5 mismatch, 20 unchecked. After: 195 lift and compile,
-128 checked, 126 equivalent, 2 mismatch, 67 unchecked. No record that lifted before
+153 checked, 151 equivalent, 2 mismatch, 42 unchecked. No record that lifted before
 stopped lifting. Record 24537 lifts and matches the reference on 512 written words.
 With the memory-visibility fix recorded below the same census reads CS 127 / 128
 equivalent, and the whole corpus 3157 / 3165 (`docs/coverage.md`).
 
-Of the 57 newly lifted records, 12 are equivalent, 44 have no usable check and 1 is
-not equivalent. Exactly one record moved from mismatch to equivalent
-(`ambient_map:CS_AmbientMap`), so `equivalence_gained` is 1, not 13; the other twelve
-are recorded as newly lifted and equivalent, which is not a gain against a check that
-never ran. Three records that had a check before are unchecked now (they were
-`mismatch` and their test inputs stopped keeping a lane alive):
-`EntityMask:CS_EntityMask_BlurSynthesis_4Channels` (was 512/512),
-`..._6Channels` (1024/1024) and `water_shading:CS_RefractionRayEstimationBlur`
-(128/512). They are listed under `lost_checks` and are not counted as equivalent.
+The evaluator now runs a compute barrier inside the pc dispatcher: a lifted block
+stops at every `_bar()` and all live lanes must stand at the same block and part
+before any of them continues, which is the rule the workgroup reference already
+enforces at `s_barrier`. `run_hlsl_cs` refuses a barrier under an `if` or a loop
+(`cs_barrier_in_control_flow`), a barrier reached after a branch inside the same
+block (`cs_barrier_after_control_flow`), a block without a terminator
+(`cs_block_fallthrough`) and lanes parked at different barriers
+(`cs_barrier_divergent`). A dispatcher whose shape does not match what the lifter
+emits is refused instead of read loosely: a body with more than the block chain
+(`cs_dispatch_body`), a condition that is not a decimal `pc == N` value
+(`cs_dispatch_condition`), a repeated block start (`cs_dispatch_duplicate`), a
+final else that is not `break` (`cs_dispatch_tail`) and any statement after the
+dispatcher loop (`cs_dispatch_trailer`). The flat path no longer counts a `} else {`
+line as one extra open block, which is what kept
+`water_tessellation_textures:CS_ApplyHistogramCutOff` refused.
 
-The 44 unchecked new records, by reason: 24 `cs_nested_barrier` (the evaluator
-refuses `_bar()` inside a lifted block; all depth_pyramid), 10 `isa_branch_loop`
-(waterfall loops), 6 divergent (live lanes take different sides), 2 evaluator
-overflow (`water_underwater_mask`, records 24553 and 24557) and 2 checked zero (the
-test inputs kill every lane before the store). Each carries its reason in
-`summary.json`; none of them is claimed as equivalent. `cs_cmpx_exec_restored` no
-longer appears in the blocker table.
+Of the 57 newly lifted records, 37 are equivalent, 19 have no usable check and 1 is
+not equivalent. The 23 depth_pyramid records the evaluator used to refuse with
+`cs_nested_barrier` now check equivalent on 640 to 680 written words, and so does
+`depth_pyramid:CS_DepthPyramid2`, which was already lifted at `25407e2`.
+`water_tessellation_textures:CS_ApplyHistogramCutOff` carried the same refusal for
+a different reason: its barrier already sits at the top level of the flat lift and
+only the `} else {` depth miscount made it look nested, so it is equivalent without
+running a barrier at all (2 written words), and the flat-else test pins the count.
+`ShallowWaterSim:CS_UpscaleForRendering` also gains a check it used to refuse as
+divergent. Four records that had a check before are unchecked now: the
+three previous `lost_checks` (`EntityMask:CS_EntityMask_BlurSynthesis_4Channels`
+was 512/512, `..._6Channels` 1024/1024 and
+`water_shading:CS_RefractionRayEstimationBlur` 128/512) and
+`ambient_map:CS_AmbientMap`, which the merged `1b5ccb9` refuses with live lanes on
+different sides at 0x23c. The earlier summary recorded that last one as a
+mismatch-to-equivalent gain, but the gain came from a dirty worktree run that does
+not reproduce at the merged commit, so it is a lost check here and
+`equivalence_gained` is 0. The 19 unchecked new records, by reason: 10
+`isa_branch_loop` (waterfall loops), 5 divergent (live lanes take different sides),
+2 evaluator overflow (`water_underwater_mask`, records 24553 and 24557) and 2
+checked zero (the test inputs kill every lane before the store). Each carries its
+reason in `summary.json`; none of them is claimed as equivalent.
+`cs_nested_barrier` no longer appears in the summary, and `cs_cmpx_exec_restored`
+no longer appears in the blocker table.
 
 **Gates.** `vectors_exec.exec_ops` replaces the two CS exit rows with five: the
 save/kill/restore program is compared against the workgroup reference word for word,
@@ -1106,7 +1129,7 @@ a second program writes inside a killed block and again after the restore, the s
 program lifted with predication off must differ, and a partial kill (`v_cmpx_eq_u32`
 on `v0`, the thread id) must leave exactly one groupshared word and fail if the
 predication is removed. All 25 exec rows pass, `vectors.py` exits 0, and
-`unittest discover -s tests` is 99 tests OK, 1 skipped.
+`unittest discover -s tests` is 118 tests OK, 1 skipped.
 
 **The remaining mismatch, attributed.** `deferred_tiled:CS_GenerateNormalConesSecondPass`
 (record 22420) was the only newly lifted CS record that still differed, and the cause was
@@ -1145,8 +1168,68 @@ with each other while disagreeing with hardware. `s_wqm_b32` and
 `s_and_saveexec_b32` (the 32-bit saveexec) remain the largest single blockers behind
 the class.
 **Not covered.** `water_tessellation_textures:CS_CalcGradientsRootNode` still differs on
-all 2048 words, and CS records that raise `cs_nested_barrier` or write no words remain
-outside the compared set. The comparison still cannot see a write of 0 (a key absent from
+all 2048 words, and CS records the evaluator refuses or that write no words remain outside
+the compared set. The comparison still cannot see a write of 0 (a key absent from
 one side defaults to 0), which is why the two stale zero-write records above passed
 before the fix. `s_wqm_b32` and `s_and_saveexec_b32` (the 32-bit saveexec) are now the
 largest single blockers behind the class.
+
+## 23. A v register holds raw bits, and a float in a register is a refusal
+
+Every VGPR in the rendered HLSL is declared `uint`: the lifter writes the raw words the
+ISA reference keeps, so a float result has to be stored as `asuint(expr)`. `emit()` does
+that wrap for the float-result tables. `v_fma_mix_f32` builds its own statement in the
+`vop3p` branch and skipped it, so `v5 = mad(...)` assigned a float expression to the
+`uint` register. DXC compiles that assignment as `fptoui` + `uitofp`: the value is
+truncated numerically instead of keeping its bits, and for infinity, NaN or a magnitude
+above 2^32 the conversion is undefined. The first record that hit it was
+`water_underwater_mask:CS_NearPlane_e90a4734_Wrapped` (24553), then its `_SingleRender`
+twin (24557): a `v_fma_mix_f32` result feeds `v_and_b32`, and the CPU interpreter
+crashed in `int()` on the infinity while reading it back as a raw bit pattern.
+
+- **Fix:** the `vop3p` store emits `asuint(mad(...))`, the same rule the other
+  float-result ops already follow. Both records then check equal: 2048 words, 0
+  mismatch against the ISA reference.
+- **The store is the guard, not only the operator:** `eval_statement` refuses a float
+  value assigned to a register as `hlsl_float_to_uint`. `u32()` in the interpreter keeps
+  the bits of `2.5` (`0x40200000`) while DXC's implicit conversion truncates it to `2`,
+  so an assignment from a float expression cannot be modelled and must not be scored.
+  Ten VS/PS records with `v_fma_mix_f32` were already scored equivalent before the wrap,
+  which is the measured size of that hole. After it, no lifted record in the corpus
+  assigns a float (probe over 4447 lifted records, all stages, zero assignments), and
+  reverting the wrap on `PS_TexturedUnlit` 11678 turns its verdict into
+  `refused: hlsl_float_to_uint` instead of equivalent.
+- **Operators keep a typed refusal too:** a raw-bit operator (`&`, `|`, `^`, `<<`, `>>`,
+  `~`) needs an integer-tagged operand and refuses a float one as `hlsl_bitop_float`
+  instead of crashing in `int()`. `%` is not part of that contract: the Pratt parser has
+  no precedence for it, so an emitted `%` would not parse at all.
+- **The verdict keeps the type:** `measure.equivalence` and `measure.equivalence_cs`
+  catch a refusal raised by the ISA reference or by the HLSL run and return
+  `refused: <op>`, so the census files a refused record under that reason rather than
+  under a generic evaluator error. The summary also records a record that moves from
+  unchecked to checked under `checked_gained`, so a fix to the evaluator is visible in
+  the same file as the OverflowError it replaced.
+
+**Measured** (2689 CS records, 8 CPU lanes, two row files compared per record by
+`tools/cs_lane_exec_census.py`). Before (`1b5ccb9`): 195 records lift and compile, 128
+checked, 126 equivalent, 2 mismatch, 67 unchecked, 2 of them `evaluator_overflow`. After
+(`bacc9c4`): 195 records lift and compile, 130 checked, 128 equivalent, 2 mismatch, 65
+unchecked. No record is newly lifted and unchecked in this comparison, and
+`checked_gained` carries both `water_underwater_mask` records with the
+`evaluator_OverflowError` line each used to raise and its `words=2048 mismatch=0`
+verdict; `lost_checks` and `equivalence_regressions` stay empty.
+
+**All stages** (`blocker_census.py --stride 1 --lanes 8`, 26503 records, `07ff633` vs
+`bacc9c4`): lift_clean 4447 = 4447, compiles 4445 = 4445, equivalent 3158 = 3158,
+checked 3167 = 3167. Zero records change state. 52 unchecked VS/PS records change only
+their detail type, from `evaluator_error Unsupported: <op> at byte N` to
+`refused: <op>`, which is the same treatment `equivalence_cs` already gave a compute
+record. The ten `v_fma_mix_f32` records (VS 4106 and 4089, `PS_TexturedUnlit` 11678,
+11689, 11696, 11701, 11715, 11738, 11745 and 11752) stay equivalent with unchanged
+component counts.
+
+**Against main** (`bb25a67`, after the dispatch-barrier work): the same census reads
+equivalent 151 -> 153, checked 153 -> 155, unchecked 42 -> 40, with `checked_gained`
+still only 24553 and 24557 and `lost_checks` empty. No record in the merged census is
+refused with `hlsl_float_to_uint` or `hlsl_bitop_float`, so the new guards do not reject
+the records the barrier change now evaluates.
