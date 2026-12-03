@@ -1,0 +1,343 @@
+llvm-mc gfx1030: inline constants in 64-bit SOP1/SOP2 instructions
+
+# xor -1 from a pair of -1 (assembler)
+$ /usr/bin/llvm-mc --assemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030 -show-encoding
+> s_mov_b32 s2, -1
+> s_mov_b32 s3, -1
+> s_xor_b64 s[0:1], s[2:3], -1
+> v_mov_b32 v0, s0
+> v_mov_b32 v1, s1
+> exp mrt0 v0, v1, off, off done vm
+> s_endpgm
+
+	.amdgcn_target "amdgcn-amd-amdhsa--gfx1030"
+	s_mov_b32 s2, -1                        ; encoding: [0xc1,0x03,0x82,0xbe]
+	s_mov_b32 s3, -1                        ; encoding: [0xc1,0x03,0x83,0xbe]
+	s_xor_b64 s[0:1], s[2:3], -1            ; encoding: [0x02,0xc1,0x80,0x89]
+	v_mov_b32_e32 v0, s0                    ; encoding: [0x00,0x02,0x00,0x7e]
+	v_mov_b32_e32 v1, s1                    ; encoding: [0x01,0x02,0x02,0x7e]
+	exp mrt0 v0, v1, off, off done vm       ; encoding: [0x03,0x18,0x00,0xf8,0x00,0x01,0x00,0x00]
+	s_endpgm                                ; encoding: [0x00,0x00,0x81,0xbf]
+
+# xor -1 from a pair of -1 (disassembly of the assembled bytes)
+$ /usr/bin/llvm-mc --disassemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030
+> 0xc1 0x03 0x82 0xbe 0xc1 0x03 0x83 0xbe 0x02 0xc1 0x80 0x89 0x00 0x02 0x00 0x7e 0x01 0x02 0x02 0x7e 0x03 0x18 0x00 0xf8 0x00 0x01 0x00 0x00 0x00 0x00 0x81 0xbf
+
+	s_mov_b32 s2, -1
+	s_mov_b32 s3, -1
+	s_xor_b64 s[0:1], s[2:3], -1
+	v_mov_b32_e32 v0, s0
+	v_mov_b32_e32 v1, s1
+	exp mrt0 v0, v1, off, off done vm
+	s_endpgm
+
+# andn2 -1 (assembler)
+$ /usr/bin/llvm-mc --assemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030 -show-encoding
+> s_mov_b32 s2, -1
+> s_mov_b32 s3, -1
+> s_andn2_b64 s[0:1], s[2:3], -1
+> v_mov_b32 v0, s0
+> v_mov_b32 v1, s1
+> exp mrt0 v0, v1, off, off done vm
+> s_endpgm
+
+	.amdgcn_target "amdgcn-amd-amdhsa--gfx1030"
+	s_mov_b32 s2, -1                        ; encoding: [0xc1,0x03,0x82,0xbe]
+	s_mov_b32 s3, -1                        ; encoding: [0xc1,0x03,0x83,0xbe]
+	s_andn2_b64 s[0:1], s[2:3], -1          ; encoding: [0x02,0xc1,0x80,0x8a]
+	v_mov_b32_e32 v0, s0                    ; encoding: [0x00,0x02,0x00,0x7e]
+	v_mov_b32_e32 v1, s1                    ; encoding: [0x01,0x02,0x02,0x7e]
+	exp mrt0 v0, v1, off, off done vm       ; encoding: [0x03,0x18,0x00,0xf8,0x00,0x01,0x00,0x00]
+	s_endpgm                                ; encoding: [0x00,0x00,0x81,0xbf]
+
+# andn2 -1 (disassembly of the assembled bytes)
+$ /usr/bin/llvm-mc --disassemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030
+> 0xc1 0x03 0x82 0xbe 0xc1 0x03 0x83 0xbe 0x02 0xc1 0x80 0x8a 0x00 0x02 0x00 0x7e 0x01 0x02 0x02 0x7e 0x03 0x18 0x00 0xf8 0x00 0x01 0x00 0x00 0x00 0x00 0x81 0xbf
+
+	s_mov_b32 s2, -1
+	s_mov_b32 s3, -1
+	s_andn2_b64 s[0:1], s[2:3], -1
+	v_mov_b32_e32 v0, s0
+	v_mov_b32_e32 v1, s1
+	exp mrt0 v0, v1, off, off done vm
+	s_endpgm
+
+# mov -1 (assembler)
+$ /usr/bin/llvm-mc --assemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030 -show-encoding
+> s_mov_b64 s[0:1], -1
+> v_mov_b32 v0, s0
+> v_mov_b32 v1, s1
+> exp mrt0 v0, v1, off, off done vm
+> s_endpgm
+
+	.amdgcn_target "amdgcn-amd-amdhsa--gfx1030"
+	s_mov_b64 s[0:1], -1                    ; encoding: [0xc1,0x04,0x80,0xbe]
+	v_mov_b32_e32 v0, s0                    ; encoding: [0x00,0x02,0x00,0x7e]
+	v_mov_b32_e32 v1, s1                    ; encoding: [0x01,0x02,0x02,0x7e]
+	exp mrt0 v0, v1, off, off done vm       ; encoding: [0x03,0x18,0x00,0xf8,0x00,0x01,0x00,0x00]
+	s_endpgm                                ; encoding: [0x00,0x00,0x81,0xbf]
+
+# mov -1 (disassembly of the assembled bytes)
+$ /usr/bin/llvm-mc --disassemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030
+> 0xc1 0x04 0x80 0xbe 0x00 0x02 0x00 0x7e 0x01 0x02 0x02 0x7e 0x03 0x18 0x00 0xf8 0x00 0x01 0x00 0x00 0x00 0x00 0x81 0xbf
+
+	s_mov_b64 s[0:1], -1
+	v_mov_b32_e32 v0, s0
+	v_mov_b32_e32 v1, s1
+	exp mrt0 v0, v1, off, off done vm
+	s_endpgm
+
+# not -1 (assembler)
+$ /usr/bin/llvm-mc --assemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030 -show-encoding
+> s_not_b64 s[0:1], -1
+> v_mov_b32 v0, s0
+> v_mov_b32 v1, s1
+> exp mrt0 v0, v1, off, off done vm
+> s_endpgm
+
+	.amdgcn_target "amdgcn-amd-amdhsa--gfx1030"
+	s_not_b64 s[0:1], -1                    ; encoding: [0xc1,0x08,0x80,0xbe]
+	v_mov_b32_e32 v0, s0                    ; encoding: [0x00,0x02,0x00,0x7e]
+	v_mov_b32_e32 v1, s1                    ; encoding: [0x01,0x02,0x02,0x7e]
+	exp mrt0 v0, v1, off, off done vm       ; encoding: [0x03,0x18,0x00,0xf8,0x00,0x01,0x00,0x00]
+	s_endpgm                                ; encoding: [0x00,0x00,0x81,0xbf]
+
+# not -1 (disassembly of the assembled bytes)
+$ /usr/bin/llvm-mc --disassemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030
+> 0xc1 0x08 0x80 0xbe 0x00 0x02 0x00 0x7e 0x01 0x02 0x02 0x7e 0x03 0x18 0x00 0xf8 0x00 0x01 0x00 0x00 0x00 0x00 0x81 0xbf
+
+	s_not_b64 s[0:1], -1
+	v_mov_b32_e32 v0, s0
+	v_mov_b32_e32 v1, s1
+	exp mrt0 v0, v1, off, off done vm
+	s_endpgm
+
+# xor -1.0 (assembler)
+$ /usr/bin/llvm-mc --assemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030 -show-encoding
+> s_mov_b32 s2, -1
+> s_mov_b32 s3, -1
+> s_xor_b64 s[0:1], s[2:3], -1.0
+> v_mov_b32 v0, s0
+> v_mov_b32 v1, s1
+> exp mrt0 v0, v1, off, off done vm
+> s_endpgm
+
+	.amdgcn_target "amdgcn-amd-amdhsa--gfx1030"
+	s_mov_b32 s2, -1                        ; encoding: [0xc1,0x03,0x82,0xbe]
+	s_mov_b32 s3, -1                        ; encoding: [0xc1,0x03,0x83,0xbe]
+	s_xor_b64 s[0:1], s[2:3], -1.0          ; encoding: [0x02,0xf3,0x80,0x89]
+	v_mov_b32_e32 v0, s0                    ; encoding: [0x00,0x02,0x00,0x7e]
+	v_mov_b32_e32 v1, s1                    ; encoding: [0x01,0x02,0x02,0x7e]
+	exp mrt0 v0, v1, off, off done vm       ; encoding: [0x03,0x18,0x00,0xf8,0x00,0x01,0x00,0x00]
+	s_endpgm                                ; encoding: [0x00,0x00,0x81,0xbf]
+
+# xor -1.0 (disassembly of the assembled bytes)
+$ /usr/bin/llvm-mc --disassemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030
+> 0xc1 0x03 0x82 0xbe 0xc1 0x03 0x83 0xbe 0x02 0xf3 0x80 0x89 0x00 0x02 0x00 0x7e 0x01 0x02 0x02 0x7e 0x03 0x18 0x00 0xf8 0x00 0x01 0x00 0x00 0x00 0x00 0x81 0xbf
+
+	s_mov_b32 s2, -1
+	s_mov_b32 s3, -1
+	s_xor_b64 s[0:1], s[2:3], -1.0
+	v_mov_b32_e32 v0, s0
+	v_mov_b32_e32 v1, s1
+	exp mrt0 v0, v1, off, off done vm
+	s_endpgm
+
+# xor 1.0 (assembler)
+$ /usr/bin/llvm-mc --assemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030 -show-encoding
+> s_mov_b64 s[0:1], 0
+> s_xor_b64 s[0:1], s[0:1], 1.0
+> v_mov_b32 v0, s0
+> v_mov_b32 v1, s1
+> exp mrt0 v0, v1, off, off done vm
+> s_endpgm
+
+	.amdgcn_target "amdgcn-amd-amdhsa--gfx1030"
+	s_mov_b64 s[0:1], 0                     ; encoding: [0x80,0x04,0x80,0xbe]
+	s_xor_b64 s[0:1], s[0:1], 1.0           ; encoding: [0x00,0xf2,0x80,0x89]
+	v_mov_b32_e32 v0, s0                    ; encoding: [0x00,0x02,0x00,0x7e]
+	v_mov_b32_e32 v1, s1                    ; encoding: [0x01,0x02,0x02,0x7e]
+	exp mrt0 v0, v1, off, off done vm       ; encoding: [0x03,0x18,0x00,0xf8,0x00,0x01,0x00,0x00]
+	s_endpgm                                ; encoding: [0x00,0x00,0x81,0xbf]
+
+# xor 1.0 (disassembly of the assembled bytes)
+$ /usr/bin/llvm-mc --disassemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030
+> 0x80 0x04 0x80 0xbe 0x00 0xf2 0x80 0x89 0x00 0x02 0x00 0x7e 0x01 0x02 0x02 0x7e 0x03 0x18 0x00 0xf8 0x00 0x01 0x00 0x00 0x00 0x00 0x81 0xbf
+
+	s_mov_b64 s[0:1], 0
+	s_xor_b64 s[0:1], s[0:1], 1.0
+	v_mov_b32_e32 v0, s0
+	v_mov_b32_e32 v1, s1
+	exp mrt0 v0, v1, off, off done vm
+	s_endpgm
+
+# xor 64 (assembler)
+$ /usr/bin/llvm-mc --assemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030 -show-encoding
+> s_mov_b64 s[0:1], 0
+> s_xor_b64 s[0:1], s[0:1], 64
+> v_mov_b32 v0, s0
+> v_mov_b32 v1, s1
+> exp mrt0 v0, v1, off, off done vm
+> s_endpgm
+
+	.amdgcn_target "amdgcn-amd-amdhsa--gfx1030"
+	s_mov_b64 s[0:1], 0                     ; encoding: [0x80,0x04,0x80,0xbe]
+	s_xor_b64 s[0:1], s[0:1], 64            ; encoding: [0x00,0xc0,0x80,0x89]
+	v_mov_b32_e32 v0, s0                    ; encoding: [0x00,0x02,0x00,0x7e]
+	v_mov_b32_e32 v1, s1                    ; encoding: [0x01,0x02,0x02,0x7e]
+	exp mrt0 v0, v1, off, off done vm       ; encoding: [0x03,0x18,0x00,0xf8,0x00,0x01,0x00,0x00]
+	s_endpgm                                ; encoding: [0x00,0x00,0x81,0xbf]
+
+# xor 64 (disassembly of the assembled bytes)
+$ /usr/bin/llvm-mc --disassemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030
+> 0x80 0x04 0x80 0xbe 0x00 0xc0 0x80 0x89 0x00 0x02 0x00 0x7e 0x01 0x02 0x02 0x7e 0x03 0x18 0x00 0xf8 0x00 0x01 0x00 0x00 0x00 0x00 0x81 0xbf
+
+	s_mov_b64 s[0:1], 0
+	s_xor_b64 s[0:1], s[0:1], 64
+	v_mov_b32_e32 v0, s0
+	v_mov_b32_e32 v1, s1
+	exp mrt0 v0, v1, off, off done vm
+	s_endpgm
+
+# xor -16 (assembler)
+$ /usr/bin/llvm-mc --assemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030 -show-encoding
+> s_mov_b32 s2, -1
+> s_mov_b32 s3, -1
+> s_xor_b64 s[0:1], s[2:3], -16
+> v_mov_b32 v0, s0
+> v_mov_b32 v1, s1
+> exp mrt0 v0, v1, off, off done vm
+> s_endpgm
+
+	.amdgcn_target "amdgcn-amd-amdhsa--gfx1030"
+	s_mov_b32 s2, -1                        ; encoding: [0xc1,0x03,0x82,0xbe]
+	s_mov_b32 s3, -1                        ; encoding: [0xc1,0x03,0x83,0xbe]
+	s_xor_b64 s[0:1], s[2:3], -16           ; encoding: [0x02,0xd0,0x80,0x89]
+	v_mov_b32_e32 v0, s0                    ; encoding: [0x00,0x02,0x00,0x7e]
+	v_mov_b32_e32 v1, s1                    ; encoding: [0x01,0x02,0x02,0x7e]
+	exp mrt0 v0, v1, off, off done vm       ; encoding: [0x03,0x18,0x00,0xf8,0x00,0x01,0x00,0x00]
+	s_endpgm                                ; encoding: [0x00,0x00,0x81,0xbf]
+
+# xor -16 (disassembly of the assembled bytes)
+$ /usr/bin/llvm-mc --disassemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030
+> 0xc1 0x03 0x82 0xbe 0xc1 0x03 0x83 0xbe 0x02 0xd0 0x80 0x89 0x00 0x02 0x00 0x7e 0x01 0x02 0x02 0x7e 0x03 0x18 0x00 0xf8 0x00 0x01 0x00 0x00 0x00 0x00 0x81 0xbf
+
+	s_mov_b32 s2, -1
+	s_mov_b32 s3, -1
+	s_xor_b64 s[0:1], s[2:3], -16
+	v_mov_b32_e32 v0, s0
+	v_mov_b32_e32 v1, s1
+	exp mrt0 v0, v1, off, off done vm
+	s_endpgm
+
+# The 64-bit value of an inline constant, read from the assembler
+
+# operand range
+$ /usr/bin/llvm-mc --assemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030 -show-encoding
+> s_xor_b64 s[0:1], s[0:1], -1
+
+	.amdgcn_target "amdgcn-amd-amdhsa--gfx1030"
+	s_xor_b64 s[0:1], s[0:1], -1            ; encoding: [0x00,0xc1,0x80,0x89]
+
+# operand range
+$ /usr/bin/llvm-mc --assemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030 -show-encoding
+> s_xor_b64 s[0:1], s[0:1], 0xffffffffffffffff
+
+	.amdgcn_target "amdgcn-amd-amdhsa--gfx1030"
+	s_xor_b64 s[0:1], s[0:1], -1            ; encoding: [0x00,0xc1,0x80,0x89]
+
+# operand range
+$ /usr/bin/llvm-mc --assemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030 -show-encoding
+> s_xor_b64 s[0:1], s[0:1], 0xffffffff
+
+	.amdgcn_target "amdgcn-amd-amdhsa--gfx1030"
+	s_xor_b64 s[0:1], s[0:1], 0xffffffff    ; encoding: [0x00,0xff,0x80,0x89,0xff,0xff,0xff,0xff]
+
+# operand range
+$ /usr/bin/llvm-mc --assemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030 -show-encoding
+> s_xor_b64 s[0:1], s[0:1], 18446744073709551615
+
+	.amdgcn_target "amdgcn-amd-amdhsa--gfx1030"
+	s_xor_b64 s[0:1], s[0:1], -1            ; encoding: [0x00,0xc1,0x80,0x89]
+
+# operand range
+$ /usr/bin/llvm-mc --assemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030 -show-encoding
+> s_xor_b64 s[0:1], s[0:1], 4294967295
+
+	.amdgcn_target "amdgcn-amd-amdhsa--gfx1030"
+	s_xor_b64 s[0:1], s[0:1], 0xffffffff    ; encoding: [0x00,0xff,0x80,0x89,0xff,0xff,0xff,0xff]
+
+# operand range
+$ /usr/bin/llvm-mc --assemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030 -show-encoding
+> s_mov_b64 s[0:1], 0xffffffffffffffff
+
+	.amdgcn_target "amdgcn-amd-amdhsa--gfx1030"
+	s_mov_b64 s[0:1], -1                    ; encoding: [0xc1,0x04,0x80,0xbe]
+
+# operand range
+$ /usr/bin/llvm-mc --assemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030 -show-encoding
+> s_mov_b64 s[0:1], 0xffffffff
+
+	.amdgcn_target "amdgcn-amd-amdhsa--gfx1030"
+	s_mov_b64 s[0:1], 0xffffffff            ; encoding: [0xff,0x04,0x80,0xbe,0xff,0xff,0xff,0xff]
+
+s_xor_b64 with the 64-bit -1 written out at full width encodes the inline constant 0xc1 (193); the 32-bit
+value 0xffffffff does not, it becomes a 32-bit literal. So inline 193 is the sign-extended 64-bit -1.
+
+# Float inline constants in 64-bit instructions keep their 32-bit pattern
+
+# float inline
+$ /usr/bin/llvm-mc --assemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030 -show-encoding
+> s_xor_b64 s[0:1], s[0:1], 0.5
+
+	.amdgcn_target "amdgcn-amd-amdhsa--gfx1030"
+	s_xor_b64 s[0:1], s[0:1], 0.5           ; encoding: [0x00,0xf0,0x80,0x89]
+
+# float inline
+$ /usr/bin/llvm-mc --assemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030 -show-encoding
+> s_xor_b64 s[0:1], s[0:1], -0.5
+
+	.amdgcn_target "amdgcn-amd-amdhsa--gfx1030"
+	s_xor_b64 s[0:1], s[0:1], -0.5          ; encoding: [0x00,0xf1,0x80,0x89]
+
+# float inline
+$ /usr/bin/llvm-mc --assemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030 -show-encoding
+> s_xor_b64 s[0:1], s[0:1], 1.0
+
+	.amdgcn_target "amdgcn-amd-amdhsa--gfx1030"
+	s_xor_b64 s[0:1], s[0:1], 1.0           ; encoding: [0x00,0xf2,0x80,0x89]
+
+# float inline
+$ /usr/bin/llvm-mc --assemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030 -show-encoding
+> s_xor_b64 s[0:1], s[0:1], -1.0
+
+	.amdgcn_target "amdgcn-amd-amdhsa--gfx1030"
+	s_xor_b64 s[0:1], s[0:1], -1.0          ; encoding: [0x00,0xf3,0x80,0x89]
+
+# float inline
+$ /usr/bin/llvm-mc --assemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030 -show-encoding
+> s_xor_b64 s[0:1], s[0:1], 2.0
+
+	.amdgcn_target "amdgcn-amd-amdhsa--gfx1030"
+	s_xor_b64 s[0:1], s[0:1], 2.0           ; encoding: [0x00,0xf4,0x80,0x89]
+
+# float inline
+$ /usr/bin/llvm-mc --assemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030 -show-encoding
+> s_xor_b64 s[0:1], s[0:1], -2.0
+
+	.amdgcn_target "amdgcn-amd-amdhsa--gfx1030"
+	s_xor_b64 s[0:1], s[0:1], -2.0          ; encoding: [0x00,0xf5,0x80,0x89]
+
+# float inline
+$ /usr/bin/llvm-mc --assemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030 -show-encoding
+> s_xor_b64 s[0:1], s[0:1], 4.0
+
+	.amdgcn_target "amdgcn-amd-amdhsa--gfx1030"
+	s_xor_b64 s[0:1], s[0:1], 4.0           ; encoding: [0x00,0xf6,0x80,0x89]
+
+# float inline
+$ /usr/bin/llvm-mc --assemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030 -show-encoding
+> s_xor_b64 s[0:1], s[0:1], -4.0
+
+	.amdgcn_target "amdgcn-amd-amdhsa--gfx1030"
+	s_xor_b64 s[0:1], s[0:1], -4.0          ; encoding: [0x00,0xf7,0x80,0x89]

@@ -1,7 +1,9 @@
 """Per-op test vectors: the ISA reference (Python, from the RDNA2 ISA) against the lifter's HLSL template evaluated on the CPU."""
 import math
 from fractions import Fraction
+import shutil
 import struct
+import subprocess
 import sys
 
 import amdgcn
@@ -615,6 +617,58 @@ def pair_ops():
             rows.append((name, type(e).__name__ + ": " + str(e)[:60]))
     return rows
 
+INLINE64_PROGRAMS = (
+    ("s_xor_b64 -1", (0xBE8203C1, 0xBE8303C1, 0x8980C102, 0x7E000200, 0x7E020201, 0xF8001803, 0x00000100, 0xBF810000), 2,
+     "s_xor_b64 s[0:1], s[2:3], -1", (0x00000000, 0x00000000)),
+    ("s_andn2_b64 -1", (0xBE8203C1, 0xBE8303C1, 0x8A80C102, 0x7E000200, 0x7E020201, 0xF8001803, 0x00000100, 0xBF810000), 2,
+     "s_andn2_b64 s[0:1], s[2:3], -1", (0x00000000, 0x00000000)),
+    ("s_mov_b64 -1", (0xBE8004C1, 0x7E000200, 0x7E020201, 0xF8001803, 0x00000100, 0xBF810000), 0,
+     "s_mov_b64 s[0:1], -1", (0xFFFFFFFF, 0xFFFFFFFF)),
+    ("s_not_b64 -1", (0xBE8008C1, 0x7E000200, 0x7E020201, 0xF8001803, 0x00000100, 0xBF810000), 0,
+     "s_not_b64 s[0:1], -1", (0x00000000, 0x00000000)),
+    ("s_xor_b64 -1.0", (0xBE8203C1, 0xBE8303C1, 0x8980F302, 0x7E000200, 0x7E020201, 0xF8001803, 0x00000100, 0xBF810000), 2,
+     "s_xor_b64 s[0:1], s[2:3], -1.0", (0x407FFFFF, 0x00000000)),
+    ("s_xor_b64 1.0", (0xBE800480, 0x8980F200, 0x7E000200, 0x7E020201, 0xF8001803, 0x00000100, 0xBF810000), 1,
+     "s_xor_b64 s[0:1], s[0:1], 1.0", (0x3F800000, 0x00000000)),
+    ("s_xor_b64 64", (0xBE800480, 0x8980C000, 0x7E000200, 0x7E020201, 0xF8001803, 0x00000100, 0xBF810000), 1,
+     "s_xor_b64 s[0:1], s[0:1], 64", (0x00000040, 0x00000000)),
+    ("s_xor_b64 -16", (0xBE8203C1, 0xBE8303C1, 0x8980D002, 0x7E000200, 0x7E020201, 0xF8001803, 0x00000100, 0xBF810000), 2,
+     "s_xor_b64 s[0:1], s[2:3], -16", (0x0000000F, 0x00000000)),
+)
+
+
+def inline64_ops():
+    rows = []
+    llvm = shutil.which("llvm-mc")
+    for name, dwords, at, text, want in INLINE64_PROGRAMS:
+        body = struct.pack("<%dI" % len(dwords), *dwords)
+        bad = []
+        if llvm:
+            proc = subprocess.run([llvm, "--disassemble", "--triple=amdgcn-amd-amdhsa", "--mcpu=gfx1030"],
+                                  input=" ".join("0x%02x" % b for b in body) + chr(10), capture_output=True, text=True)
+            dis = [line.strip() for line in proc.stdout.splitlines() if line.strip() and not line.startswith("<stdin>")]
+            if proc.returncode == 0 and len(dis) > at and dis[at] != text:
+                bad.append("llvm-mc reads %s" % dis[at])
+        try:
+            lifter, ins_list = lift.lift_function(None, "ps", {}, ins=amdgcn.decode(body))
+            rendered = lifter.render()
+        except Exception as e:
+            rows.append((name, type(e).__name__ + ": " + str(e)[:60]))
+            continue
+        for lane in range(4):
+            isa = ev.Isa(ins_list, lane, 0, stage="ps").run()
+            hl = ev.render_env(rendered, lane)
+            for k in (0, 1):
+                word = (isa.get("mrt0") or [None] * 4)[k]
+                if word is None or (word & 0xFFFFFFFF) != want[k]:
+                    bad.append("isa[%d]=%s" % (k, "none" if word is None else "%08x" % (word & 0xFFFFFFFF)))
+                got = (hl.get("mrt0") or [None] * 4)[k]
+                got = bits(got) if isinstance(got, float) else got
+                if got is None or (got & 0xFFFFFFFF) != want[k]:
+                    bad.append("hlsl[%d]=%s" % (k, "none" if got is None else "%08x" % (got & 0xFFFFFFFF)))
+        rows.append((name, "; ".join(bad[:2]) if bad else "ok"))
+    return rows
+
 
 def texture_ops():
     def ins(offset, fmt, name, opcode, size, fields):
@@ -729,6 +783,58 @@ def texture_ops():
             rows.append((name, "lane_mismatch=%d" % bad if bad else "ok"))
         except Exception as e:
             rows.append((name, type(e).__name__ + ": " + str(e)[:60]))
+    return rows
+
+INLINE64_PROGRAMS = (
+    ("s_xor_b64 -1", (0xBE8203C1, 0xBE8303C1, 0x8980C102, 0x7E000200, 0x7E020201, 0xF8001803, 0x00000100, 0xBF810000), 2,
+     "s_xor_b64 s[0:1], s[2:3], -1", (0x00000000, 0x00000000)),
+    ("s_andn2_b64 -1", (0xBE8203C1, 0xBE8303C1, 0x8A80C102, 0x7E000200, 0x7E020201, 0xF8001803, 0x00000100, 0xBF810000), 2,
+     "s_andn2_b64 s[0:1], s[2:3], -1", (0x00000000, 0x00000000)),
+    ("s_mov_b64 -1", (0xBE8004C1, 0x7E000200, 0x7E020201, 0xF8001803, 0x00000100, 0xBF810000), 0,
+     "s_mov_b64 s[0:1], -1", (0xFFFFFFFF, 0xFFFFFFFF)),
+    ("s_not_b64 -1", (0xBE8008C1, 0x7E000200, 0x7E020201, 0xF8001803, 0x00000100, 0xBF810000), 0,
+     "s_not_b64 s[0:1], -1", (0x00000000, 0x00000000)),
+    ("s_xor_b64 -1.0", (0xBE8203C1, 0xBE8303C1, 0x8980F302, 0x7E000200, 0x7E020201, 0xF8001803, 0x00000100, 0xBF810000), 2,
+     "s_xor_b64 s[0:1], s[2:3], -1.0", (0x407FFFFF, 0x00000000)),
+    ("s_xor_b64 1.0", (0xBE800480, 0x8980F200, 0x7E000200, 0x7E020201, 0xF8001803, 0x00000100, 0xBF810000), 1,
+     "s_xor_b64 s[0:1], s[0:1], 1.0", (0x3F800000, 0x00000000)),
+    ("s_xor_b64 64", (0xBE800480, 0x8980C000, 0x7E000200, 0x7E020201, 0xF8001803, 0x00000100, 0xBF810000), 1,
+     "s_xor_b64 s[0:1], s[0:1], 64", (0x00000040, 0x00000000)),
+    ("s_xor_b64 -16", (0xBE8203C1, 0xBE8303C1, 0x8980D002, 0x7E000200, 0x7E020201, 0xF8001803, 0x00000100, 0xBF810000), 2,
+     "s_xor_b64 s[0:1], s[2:3], -16", (0x0000000F, 0x00000000)),
+)
+
+
+def inline64_ops():
+    rows = []
+    llvm = shutil.which("llvm-mc")
+    for name, dwords, at, text, want in INLINE64_PROGRAMS:
+        body = struct.pack("<%dI" % len(dwords), *dwords)
+        bad = []
+        if llvm:
+            proc = subprocess.run([llvm, "--disassemble", "--triple=amdgcn-amd-amdhsa", "--mcpu=gfx1030"],
+                                  input=" ".join("0x%02x" % b for b in body) + chr(10), capture_output=True, text=True)
+            dis = [line.strip() for line in proc.stdout.splitlines() if line.strip() and not line.startswith("<stdin>")]
+            if proc.returncode == 0 and len(dis) > at and dis[at] != text:
+                bad.append("llvm-mc reads %s" % dis[at])
+        try:
+            lifter, ins_list = lift.lift_function(None, "ps", {}, ins=amdgcn.decode(body))
+            rendered = lifter.render()
+        except Exception as e:
+            rows.append((name, type(e).__name__ + ": " + str(e)[:60]))
+            continue
+        for lane in range(4):
+            isa = ev.Isa(ins_list, lane, 0, stage="ps").run()
+            hl = ev.render_env(rendered, lane)
+            for k in (0, 1):
+                word = (isa.get("mrt0") or [None] * 4)[k]
+                if word is None or (word & 0xFFFFFFFF) != want[k]:
+                    bad.append("isa[%d]=%s" % (k, "none" if word is None else "%08x" % (word & 0xFFFFFFFF)))
+                got = (hl.get("mrt0") or [None] * 4)[k]
+                got = bits(got) if isinstance(got, float) else got
+                if got is None or (got & 0xFFFFFFFF) != want[k]:
+                    bad.append("hlsl[%d]=%s" % (k, "none" if got is None else "%08x" % (got & 0xFFFFFFFF)))
+        rows.append((name, "; ".join(bad[:2]) if bad else "ok"))
     return rows
 
 
@@ -1092,6 +1198,13 @@ def run():
             pair_fail += 1
     print("pair_ops fail=%d" % pair_fail)
     total_fail += pair_fail
+    inline_fail = 0
+    for name, status in inline64_ops():
+        print("inline64 %-18s %s" % (name, status))
+        if status != "ok":
+            inline_fail += 1
+    print("inline64_ops fail=%d" % inline_fail)
+    total_fail += inline_fail
     exec_fail = 0
     for name, status in vectors_exec.exec_ops():
         print("exec %-24s %s" % (name, status))

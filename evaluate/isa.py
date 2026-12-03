@@ -142,7 +142,8 @@ class Isa(object):
         if raw in (107, 124, 127):
             return 0, 0
         if raw >= 128:
-            return self.ssrc(raw, literal), 0
+            lo = self.ssrc(raw, literal)
+            return lo, (0xFFFFFFFF if lo & 0x80000000 else 0)
         return self.s.get(raw, 0), self.s.get(raw + 1, 0)
 
     def sop2_b64(self, n, f):

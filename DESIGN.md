@@ -350,6 +350,26 @@ What was added, all of it exact 64-bit integer arithmetic on SGPR pairs, plus th
 
 SOP2 with a 64-bit inline literal now sizes as 12 bytes and exposes `literal_hi`, like the SOP1 case in section 11.
 
+**64-bit inline constants are sign-extended.** A 64-bit SOP1/SOP2 instruction reads a 32-bit inline constant
+(the integer sets 0..64 and -1..-16, and the float set 0.5..-4.0) and sign-extends it into the pair, so
+`s_xor_b64 s[0:1], s[0:1], -1` over `ffffffff:ffffffff` writes `0:0`, not `0:ffffffff`. Before this round
+`pair_src`, `mov_b64` and `evaluate/isa.py`'s `ssrc64` all wrote a high half of 0, so the census could not see
+it: both sides of the equivalence check were wrong the same way, and a record that turned EXEC into
+`ffffffff:ffffffff` kept running its masked region. Oracle: llvm-mc gfx1030 encodes the 64-bit `-1` (written
+`-1` or `0xffffffffffffffff`) as the inline constant 193, and the 32-bit value `0xffffffff` as a 32-bit
+literal, so inline 193 is the 64-bit -1. The same instruction with `-1.0` keeps inline constant 243, whose
+32-bit pattern `0xbf800000` has bit 31 set, so the sign bit of the 32-bit pattern decides the high half; the
+assembler transcript is `evidence/inline-const-64/llvm-mc.txt`. Gate: `vectors.py`'s `inline64_ops()` pins
+eight llvm-mc-encoded programs and requires both the ISA reference and the rendered HLSL to hit the expected
+pair words.
+
+Full-corpus census (`blocker_census.py <shaders.rpf> --lanes 8`, 26,503 records): 4,390 lift clean and
+4,388 compile on both sides; equivalent 3,143/3,155 before and 3,143/3,151 after, with CS going from five
+non-equivalent records to one. Three of the five now write nothing, because EXEC is `0:0` and the masked
+region is skipped on both sides; record 22183 turns into a named refusal at `0x23c` instead of a wrong
+mismatch. Evidence: `evidence/inline-const-64/census.json`.
+
+
 **Measured** (`measure.py`, the numbers in sections 2 and 4):
 
 | command | before | after |
