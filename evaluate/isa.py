@@ -436,6 +436,20 @@ class Isa(object):
             if self.exec_bit():
                 self.lds.st(addr + f["offset0"], self.v.get(f["data0"], 0))
             return
+        if n in ("ds_write2_b32", "ds_write2st64_b32"):
+            scale = 4 if n == "ds_write2_b32" else 8
+            if self.stage == "cs" or self.exec_bit():
+                self.lds.st(addr + scale * f["offset0"], self.v.get(f["data0"], 0))
+                self.lds.st(addr + scale * f["offset1"], self.v.get(f["data1"], 0))
+            return
+        if n in ("ds_add_u32", "ds_or_b32", "ds_add_rtn_u32"):
+            if self.stage == "cs" or self.exec_bit():
+                old = self.lds.ld(addr + f["offset0"])
+                new = u32(old + self.v.get(f["data0"], 0)) if n.startswith("ds_add") else u32(old | self.v.get(f["data0"], 0))
+                self.lds.st(addr + f["offset0"], new)
+                if n == "ds_add_rtn_u32":
+                    self.wr(f["vdst"], old)
+            return
         if n == "ds_read_b32":
             self.wr(f["vdst"], self.lds.ld(addr + f["offset0"]))
             return
@@ -631,6 +645,18 @@ class Isa(object):
             for k in range(count):
                 self.wr_s(f["sdst"] + k, mem_word(addr + 4 * k))
         elif i.format == "mubuf":
+            store = lift.MUBUF_DWORD_STORES.get(n)
+            if store is not None:
+                if f["tfe"]:
+                    raise lift.Unsupported("isa-mubuf_flags", i.offset)
+                soff = 0 if f["soffset"] == lift.MUBUF_NULL_SOFFSET else self.s.get(f["soffset"], 0)
+                vhi = self.v.get(f["vaddr"] + 1, 0) if f["idxen"] and f["offen"] else 0
+                addr = amdgcn.buffer_addr(self.desc_base(f["srsrc"]), self.s.get(f["srsrc"] + 1, 0),
+                                          self.v.get(f["vaddr"], 0), soff, f["offset"],
+                                          f["idxen"], f["offen"], vhi)
+                for k in range(store):
+                    self.mem.st(addr + 4 * k, self.v.get(f["vdst"] + k, 0))
+                return None
             count = lift.MUBUF_DWORD_LOADS.get(n)
             if count is None:
                 raise lift.Unsupported("isa-" + str(n), i.offset)

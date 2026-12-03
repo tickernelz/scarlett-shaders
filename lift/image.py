@@ -254,6 +254,27 @@ class ImageOps(object):
             if self.predicated:
                 self.body.append("    }")
             return
+        if n in ("ds_write2_b32", "ds_write2st64_b32"):
+            scale = 4 if n == "ds_write2_b32" else 8
+            if self.predicated:
+                self.body.append("    if (%s) {" % self.exec_test())
+            self.body.append("    _sts(%s + 0x%Xu, %s);" % (addr, scale * f["offset0"], self.v(f["data0"])))
+            self.body.append("    _sts(%s + 0x%Xu, %s);" % (addr, scale * f["offset1"], self.v(f["data1"])))
+            if self.predicated:
+                self.body.append("    }")
+            return
+        if n in ("ds_add_u32", "ds_or_b32", "ds_add_rtn_u32"):
+            if self.predicated:
+                self.body.append("    if (%s) {" % self.exec_test())
+            self.temps += 1
+            t = "c%da" % self.temps
+            self.body.append("    uint %s = _lds(%s + 0x%Xu);" % (t, addr, f["offset0"]))
+            self.body.append("    _sts(%s + 0x%Xu, %s %s %s);" % (addr, f["offset0"], t, "+" if n.startswith("ds_add") else "|", self.v(f["data0"])))
+            if n == "ds_add_rtn_u32":
+                self.vw(f["vdst"], t)
+            if self.predicated:
+                self.body.append("    }")
+            return
         if n == "ds_read_b32":
             self.vw(f["vdst"], "_lds(%s + 0x%Xu)" % (addr, f["offset0"]))
             return

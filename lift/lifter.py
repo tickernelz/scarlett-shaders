@@ -4,7 +4,8 @@ import struct
 
 import amdgcn
 
-from .tables import (ALU1, ALU2, ALU3, CMP, EXP_TARGETS, F, MUBUF_DWORD_LOADS, MUBUF_NULL_SOFFSET,
+from .tables import (ALU1, ALU2, ALU3, CMP, EXP_TARGETS, F, MUBUF_DWORD_LOADS, MUBUF_DWORD_STORES,
+                     MUBUF_NULL_SOFFSET,
                      NOP_SOPP, SCALAR_BRANCHES, SCC_EXPR, SENDMSG_NO_EFFECT, SMEM_DWORD_LOADS,
                      SMEM_NULL_SOFFSET, SOP1, SOP2, SOPC, TAKEN, TESTED, U, Unsupported)
 from . import modifiers
@@ -636,6 +637,23 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
             return
         raise Unsupported(name, self.offset)
 
+    def sop1_exec32(self, name, f):
+        src = self.sop_src(f["ssrc0"], f["literal"])
+        if name == "s_wqm_b32":
+            self.body.append("%s = %s;" % (self.s_dst(f["sdst"]), src))
+            return
+        if self.wave > 32:
+            raise Unsupported("saveexec_b32_wave64", self.offset)
+        self.need("exec_hi")
+        self.temps += 1
+        t = "c%da" % self.temps
+        self.body.append("uint %s = %s;" % (t, src))
+        self.body.append("%s = exec_lo;" % self.s_dst(f["sdst"]))
+        self.body.append("exec_lo = exec_lo %s %s;" % ({"s_and_saveexec_b32": "&", "s_or_saveexec_b32": "|",
+                                                         "s_xor_saveexec_b32": "^"}[name], t))
+        self.body.append("exec_hi = 0u;")
+        self.scc_known = False
+
     def mov_b64(self, f):
         dst = f["sdst"]
         if dst == 124:
@@ -786,7 +804,7 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
                 self.emit(f["vdst"], ("((c & 1u) != 0u) ? b : a", U),
                           {"a": self.vop3_src(f, 0), "b": self.vop3_src(f, 1), "c": self.operand(f["src2"])})
                 return
-            spec = self.template(ALU3, name)
+            spec = self.template(ALU3 if name in ALU3 else (ALU2 if name in ALU2 else ALU1), name)
             mods = modifiers.check(f, ins.offset, spec[1], sources=(1, 1, 1 if modifiers.uses_c(spec) else 0))
             self.emit(f["vdst"], spec, {"a": self.vop3_src(f, 0), "b": self.vop3_src(f, 1),
                                         "c": self.vop3_src(f, 2), "d": self.dst_read(f["vdst"])}, mods)
@@ -845,6 +863,9 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
                         "s_ff1_i32_b64", "s_not_b64"):
                 self.sop1_b64(name, f)
                 return
+            if name in ("s_wqm_b32", "s_and_saveexec_b32", "s_or_saveexec_b32", "s_xor_saveexec_b32"):
+                self.sop1_exec32(name, f)
+                return
             src = self.sop_src(f["ssrc0"], f["literal"])
             dst = "m0" if f["sdst"] == 124 else self.s_dst(f["sdst"])
             self.body.append("%s = %s;" % (dst, self.subst(self.template(SOP1, name)[0], {"a": src, "d": dst})))
@@ -860,6 +881,15 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
                 return
             if name == "s_movk_i32":
                 self.body.append("    %s = 0x%08Xu;" % (self.s_dst(f["sdst"]), f["simm16_signed"] & 0xFFFFFFFF))
+                return
+            if name in ("s_addk_i32", "s_mulk_i32"):
+                self.temps += 1
+                t = "c%da" % self.temps
+                dst = self.s_dst(f["sdst"])
+                self.body.append("    uint %s = %s;" % (t, dst))
+                op = "+" if name == "s_addk_i32" else "*"
+                self.body.append("    %s = asuint(asint(%s) %s %d);" % (dst, t, op, f["simm16_signed"]))
+                self.scc_known = False
                 return
             raise Unsupported(name, ins.offset)
         if ins.format == "sopp":
@@ -973,6 +1003,20 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
             if name and "load_format" in name:
                 raise Unsupported("needs_descriptor", ins.offset,
                                   "%s takes its data format from the buffer resource descriptor, which the record does not carry" % name)
+            if name and "store_format" in name:
+                raise Unsupported("store_format_descriptor", ins.offset,
+                                  "%s takes its data format from the buffer resource descriptor" % name)
+            store = MUBUF_DWORD_STORES.get(name)
+            if store is not None:
+                if f["tfe"]:
+                    raise Unsupported("mubuf_tfe", ins.offset)
+                soff = "s%d" % f["soffset"] if f["soffset"] != MUBUF_NULL_SOFFSET else "0u"
+                vhi = self.v(f["vaddr"] + 1) if f["idxen"] and f["offen"] else "0u"
+                addr = amdgcn.buffer_addr_expr("s%d" % f["srsrc"], "(s%d & 0x3FFFu)" % (f["srsrc"] + 1),
+                                               self.v(f["vaddr"]), soff, f["offset"], f["idxen"], f["offen"], vhi)
+                for k in range(store):
+                    self.body.append("    _st(%s + %du, %s);" % (addr, 4 * k, self.v(f["vdst"] + k)))
+                return
             count = MUBUF_DWORD_LOADS.get(name)
             if count is None:
                 raise Unsupported(name, ins.offset)

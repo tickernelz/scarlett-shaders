@@ -56,7 +56,7 @@ Expected numbers on current `main`, for a quick sanity check:
 
 | Command | Expected |
 | --- | --- |
-| `vectors.py` | decoder 67/67, scc 10,752/10,752, per-op 4,476/4,476, denorm, programs, pair_ops, exec_ops and texture models all `fail=0` |
+| `vectors.py` | decoder 67/67, scc 10,752/10,752, per-op 4,536/4,536, denorm, programs, pair_ops, exec_ops and texture models all `fail=0` |
 | `python3 -m unittest discover -s tests` | 89 tests OK, 1 skipped (needs the runtime dump) |
 | `rpf9_shaders.py verify` | 26,503 records, 26,698 hardware stages, exit 0 |
 | `measure.py --count 100 --lanes 16` | compiles 38/100, equivalent 38/38, unsupported 62, 0 errors |
