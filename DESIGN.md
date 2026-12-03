@@ -1038,7 +1038,9 @@ the end, which the return model lost for every lane.
 **Measured** (full corpus, 8 CPU lanes, `blocker_census.py --stride 1`): CS lift clean
 138 -> 195, compiles 138 -> 195, equivalent 113 -> 126 of 2689 records (checked
 118 -> 128), no CS record lost and no baseline record regressed. Whole corpus: lift
-clean 4390 -> 4447, compiles 4388 -> 4445, equivalent 3143 -> 3156. Record 24537 lifts
+clean 4390 -> 4447, compiles 4388 -> 4445, equivalent 3143 -> 3156. With the
+memory-visibility fix recorded below the census reads CS 127 / 128 equivalent and the
+whole corpus 3157 / 3165 (`docs/coverage.md`, 2026-12-04). Record 24537 lifts
 and matches the ISA reference on 512 written words with 0 mismatched. Thirteen records
 that were not equivalent before are equivalent now; the unpredicated store was their
 only mismatch. `cs_cmpx_exec_restored` no longer appears in the blocker table.
