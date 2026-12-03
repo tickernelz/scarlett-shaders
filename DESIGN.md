@@ -1030,32 +1030,59 @@ the end, which the return model lost for every lane.
   and one `s_xor_b64 exec, sX`. That is why the model keeps both halves instead of a
   single `uint lane_exec`: a half restore must leave the other half alone.
 - **The bit index is the ISA reference's lane.** For a compute thread the reference
-  uses `lid = tid.x & (wave - 1)`, so `exec_lane` emits the same expression. A saved
-  mask that is later ANDed, XORed or counted then holds the same value on both sides;
-  the linear thread index would place the same thread on a different bit and disagree
-  on that arithmetic.
+  uses `lid = tid.x & (wave - 1)`, so `exec_lane` emits the same expression. The index
+  itself is unobservable in a model where each thread owns its mask (probe in "Not
+  covered"); matching the reference's lane keeps the two sides identical by
+  construction and leaves the door open for a future shared-mask evaluator.
 
-**Measured** (full corpus, 8 CPU lanes, `blocker_census.py --stride 1`): CS lift clean
-138 -> 195, compiles 138 -> 195, equivalent 113 -> 126 of 2689 records (checked
-118 -> 128), no CS record lost and no baseline record regressed. Whole corpus: lift
-clean 4390 -> 4447, compiles 4388 -> 4445, equivalent 3143 -> 3156. Record 24537 lifts
-and matches the ISA reference on 512 written words with 0 mismatched. Thirteen records
-that were not equivalent before are equivalent now; the unpredicated store was their
-only mismatch. `cs_cmpx_exec_restored` no longer appears in the blocker table.
+**Measured** (2689 CS records, 8 CPU lanes, two row files compared per record by
+`tools/cs_lane_exec_census.py`). Before (`25407e2`): 138 records lift and compile,
+118 checked, 113 equivalent, 5 mismatch, 20 unchecked. After: 195 lift and compile,
+128 checked, 126 equivalent, 2 mismatch, 67 unchecked. No record that lifted before
+stopped lifting. Record 24537 lifts and matches the reference on 512 written words.
 
-**Gates.** `vectors_exec.exec_ops` replaces the two CS exit rows with four: the
+Of the 57 newly lifted records, 12 are equivalent, 44 have no usable check and 1 is
+not equivalent. Exactly one record moved from mismatch to equivalent
+(`ambient_map:CS_AmbientMap`), so `equivalence_gained` is 1, not 13; the other twelve
+are recorded as newly lifted and equivalent, which is not a gain against a check that
+never ran. Three records that had a check before are unchecked now (they were
+`mismatch` and their test inputs stopped keeping a lane alive):
+`EntityMask:CS_EntityMask_BlurSynthesis_4Channels` (was 512/512),
+`..._6Channels` (1024/1024) and `water_shading:CS_RefractionRayEstimationBlur`
+(128/512). They are listed under `lost_checks` and are not counted as equivalent.
+
+The 44 unchecked new records, by reason: 24 `cs_nested_barrier` (the evaluator
+refuses `_bar()` inside a lifted block; all depth_pyramid), 10 `isa_branch_loop`
+(waterfall loops), 6 divergent (live lanes take different sides), 2 evaluator
+overflow (`water_underwater_mask`, records 24553 and 24557) and 2 checked zero (the
+test inputs kill every lane before the store). Each carries its reason in
+`summary.json`; none of them is claimed as equivalent. `cs_cmpx_exec_restored` no
+longer appears in the blocker table.
+
+**Gates.** `vectors_exec.exec_ops` replaces the two CS exit rows with five: the
 save/kill/restore program is compared against the workgroup reference word for word,
-a second program writes inside a killed block and again after the restore (8 groupshared
-words, none from the dead lanes, values included), and the same program lifted with
-predication off must differ. All 22 exec rows pass, `vectors.py` exits 0, and
+a second program writes inside a killed block and again after the restore, the same
+program lifted with predication off must differ, and a partial kill (`v_cmpx_eq_u32`
+on `v0`, the thread id) must leave exactly one groupshared word and fail if the
+predication is removed. All 23 exec rows pass, `vectors.py` exits 0, and
 `unittest discover -s tests` is 99 tests OK, 1 skipped.
 
-**Not covered.** Two newly lifted CS records are not equivalent:
+**Not covered.** Two CS records are not equivalent:
 `deferred_tiled:CS_GenerateNormalConesSecondPass` (504 of 764 words; a loop with
 `s_cbranch_scc1` back over the save/kill/restore region whose later stores depend on
 words the group wrote) and the already-mismatching
 `water_tessellation_textures:CS_CalcGradientsRootNode`. The first is attributed to
 neither side yet: per-thread runs on a fixed memory image agree, the group run with
-cross-thread reads does not. Both stay outside the equivalent set. `s_wqm_b32` and
-`s_and_saveexec_b32` (the 32-bit saveexec) are now the largest single blockers behind
+cross-thread reads does not. Both stay outside the equivalent set.
+
+**EXEC is private per thread in this model, and the bit index is unobservable there.**
+The lifted shader and the ISA reference each run one thread with its own copy of
+`exec_lo/exec_hi`, so no program in the model converts a per-thread mask into a lane
+number. Measured: forcing `Lifter.exec_lane` to `"0u"` leaves all exec rows green,
+because every thread's mask still holds its own live bit at a constant position. The
+partial-kill row therefore proves the predication, not the index. Cross-lane mask
+arithmetic over a saved mask (`s_bcnt1_i32_b64`, `s_ff1_i32_b64`, `v_mbcnt`) and
+`s_cbranch_execz` skipping scalar writes are out of scope here: both sides would agree
+with each other while disagreeing with hardware. `s_wqm_b32` and
+`s_and_saveexec_b32` (the 32-bit saveexec) remain the largest single blockers behind
 the class.

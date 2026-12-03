@@ -100,8 +100,8 @@ def equivalence_cs(code, sig):
         lifter, ins = lift.lift_function(code, "cs", sig)
         text = lifter.render()
         layout = lift.cs_layout((sig or {}).get("rsrc2"))
-    except lift.Unsupported:
-        return None, ""
+    except lift.Unsupported as e:
+        return None, "refused: " + e.op
     checked = bad = 0
     first = ""
     for gid in ((0, 0, 0), (1, 0, 2)):
