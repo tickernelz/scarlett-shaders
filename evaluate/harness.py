@@ -108,7 +108,10 @@ def make_env(ftz=None):
 
 def eval_statement(env, stmt):
     name, expr = stmt
-    env[name] = Interp(env).run(expr)
+    value = Interp(env).run(expr)
+    if isinstance(value, float):
+        raise lift.Unsupported("hlsl_float_to_uint", 0, name)
+    env[name] = value
 
 
 EDGE = (0x100, 0x10000, 0xFFFFFFFF, 0x7F800000, 0x3F800000, 0x80000000, 0x00000001, 0x00FF00FF, 0x7F7FFFFF, 0x0000FFFF, 0x000000FF, 0xFF000000, 0x12345678, 0xDEADBEEF, 0x00000002, 0x01000000)
