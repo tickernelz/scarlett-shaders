@@ -1127,7 +1127,7 @@ with each other while disagreeing with hardware. `s_wqm_b32` and
 the class.
 
 
-## 23. A v register holds raw bits, and a float operand in a bit op is a refusal
+## 23. A v register holds raw bits, and a float in a register is a refusal
 
 Every VGPR in the rendered HLSL is declared `uint`: the lifter writes the raw words the
 ISA reference keeps, so a float result has to be stored as `asuint(expr)`. `emit()` does
@@ -1143,24 +1143,40 @@ crashed in `int()` on the infinity while reading it back as a raw bit pattern.
 - **Fix:** the `vop3p` store emits `asuint(mad(...))`, the same rule the other
   float-result ops already follow. Both records then check equal: 2048 words, 0
   mismatch against the ISA reference.
-- **Contract:** a raw-bit operator (`&`, `|`, `^`, `<<`, `>>`, `%`, `~`) needs an
-  integer-tagged operand. The interpreter deliberately does not model HLSL's implicit
-  conversions on assignment, so a float there means the emitted HLSL relies on one, and
-  that conversion cannot implement a bit-preserving op. The interpreter now refuses it
-  as `hlsl_bitop_float` instead of crashing in `int()`; the refusal is evidence that the
-  lift lost its bits, not a value the evaluator cannot compute.
-- **The verdict keeps the type:** `measure.equivalence_cs` catches a refusal raised by
-  the ISA reference or by the HLSL run and returns `refused: <op>`, so the census files
-  a refused record under that reason rather than under a generic evaluator error. The
-  summary also records a record that moves from unchecked to checked under
-  `checked_gained`, so a fix to the evaluator is visible in the same file as the
-  OverflowError it replaced.
+- **The store is the guard, not only the operator:** `eval_statement` refuses a float
+  value assigned to a register as `hlsl_float_to_uint`. `u32()` in the interpreter keeps
+  the bits of `2.5` (`0x40200000`) while DXC's implicit conversion truncates it to `2`,
+  so an assignment from a float expression cannot be modelled and must not be scored.
+  Ten VS/PS records with `v_fma_mix_f32` were already scored equivalent before the wrap,
+  which is the measured size of that hole. After it, no lifted record in the corpus
+  assigns a float (probe over 4447 lifted records, all stages, zero assignments), and
+  reverting the wrap on `PS_TexturedUnlit` 11678 turns its verdict into
+  `refused: hlsl_float_to_uint` instead of equivalent.
+- **Operators keep a typed refusal too:** a raw-bit operator (`&`, `|`, `^`, `<<`, `>>`,
+  `~`) needs an integer-tagged operand and refuses a float one as `hlsl_bitop_float`
+  instead of crashing in `int()`. `%` is not part of that contract: the Pratt parser has
+  no precedence for it, so an emitted `%` would not parse at all.
+- **The verdict keeps the type:** `measure.equivalence` and `measure.equivalence_cs`
+  catch a refusal raised by the ISA reference or by the HLSL run and return
+  `refused: <op>`, so the census files a refused record under that reason rather than
+  under a generic evaluator error. The summary also records a record that moves from
+  unchecked to checked under `checked_gained`, so a fix to the evaluator is visible in
+  the same file as the OverflowError it replaced.
 
 **Measured** (2689 CS records, 8 CPU lanes, two row files compared per record by
 `tools/cs_lane_exec_census.py`). Before (`1b5ccb9`): 195 records lift and compile, 128
 checked, 126 equivalent, 2 mismatch, 67 unchecked, 2 of them `evaluator_overflow`. After
-(`85040b8`): 195 records lift and compile, 130 checked, 128 equivalent, 2 mismatch, 65
-unchecked, and `unchecked_reasons` is empty. `checked_gained` carries both
-`water_underwater_mask` records, each with the `evaluator_OverflowError` line it used to
-raise and the `words=2048 mismatch=0` verdict it has now; `lost_checks`,
-`newly_lifted_unchecked` and `equivalence_regressions` all stay empty.
+(`bacc9c4`): 195 records lift and compile, 130 checked, 128 equivalent, 2 mismatch, 65
+unchecked. No record is newly lifted and unchecked in this comparison, and
+`checked_gained` carries both `water_underwater_mask` records with the
+`evaluator_OverflowError` line each used to raise and its `words=2048 mismatch=0`
+verdict; `lost_checks` and `equivalence_regressions` stay empty.
+
+**All stages** (`blocker_census.py --stride 1 --lanes 8`, 26503 records, `07ff633` vs
+`bacc9c4`): lift_clean 4447 = 4447, compiles 4445 = 4445, equivalent 3158 = 3158,
+checked 3167 = 3167. Zero records change state. 52 unchecked VS/PS records change only
+their detail type, from `evaluator_error Unsupported: <op> at byte N` to
+`refused: <op>`, which is the same treatment `equivalence_cs` already gave a compute
+record. The ten `v_fma_mix_f32` records (VS 4106 and 4089, `PS_TexturedUnlit` 11678,
+11689, 11696, 11701, 11715, 11738, 11745 and 11752) stay equivalent with unchanged
+component counts.
