@@ -958,9 +958,9 @@ inputs give 0.
   the exported-only comparison and writes a `_defaultskip` file instead of overwriting. The
   summary keeps the three ratios apart: `coverage` = checked/written (1.0), `coverage_exported`
   = exported/written (0.0613), `coverage_decidable` = exported decidable/written (0.0237, the
-  arithmetic coverage). Rows carry `words`, `default_words`, `checked`, `written`,
-  `nan_both`, `decidable` and `default_mismatch`, and the parity file carries
-  `default_words_mode`.
+  arithmetic coverage). Rows carry `words`, `default_words`, `written`, `nan_both`,
+  `decidable`, `mismatch` and `default_mismatch`; `checked` (`words` + `default_words`) exists
+  only in the summary, and the parity file carries `default_words_mode`.
 - `compare --denorm preserve` on a readback whose DXIL sha256 is identical to the flush readback:
   also 21/21 with 0 mismatched of 16,632 words. With the gate's EXEC model, a lane outside the
   mask contributes its declared default (0) in both modes, so the device run no longer separates
@@ -985,5 +985,19 @@ inputs give 0.
   `5f23651` is refused 42 of 42 jobs. It costs 0.36 s on 21 records (9.37 s against 9.01 s
   for the same compare without it). The numbers above come from a readback made at merge
   commit `bb61e82`, the same tree that produced this section.
+- Exit code of `compare`: 0 when every compared word matches, 1 when any row has a
+  `mismatch` or a `default_mismatch`, when a lifted variant has no readback (`no_readback`) or no
+  DXIL (`no_dxil`), and when no variant is `ok` at all (`records` 0, `pass` 0), 2 for the two
+  guards above. The last three rules close the vacuous pass: without them a crashed or timed-out
+  device run leaves no `.bin`, and the gate reports success without comparing one word.
+  `gpu/run.sh` runs both gates through `gate()`, keeps the largest code, and exits with it after
+  the diagnostic lines; those (`--mem-offset`, `--nudge`) go through `control()`, which prints
+  the code and never aborts.
+- `tests/test_parity_default_words.py` pins the two modes without a device: a stubbed lift and
+  oracle leave three of four words per vertex unset, so `expect` on a readback holding a nonzero
+  word there exits 1 with `default_mismatch` 1, `skip` on the same readback exits 0 with
+  `default_words` 0, and both parity files record `default_words_mode`; an exported word off by
+  one ulp exits 1 as well. With the exit rule reverted to a bare `return 0`, the two nonzero
+  cases fail, so the tests do discriminate.
 - `vectors.py` and `vectors.py --denorm preserve`: every section fail=0 including the denorm
-  rows; `unittest discover -s tests`: 85 tests OK, 1 skipped.
+  rows; `unittest discover -s tests`: 89 tests OK, 1 skipped.
