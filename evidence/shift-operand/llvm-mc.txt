@@ -1,0 +1,52 @@
+llvm-mc gfx1030: the shift amount of s_lshl_b64/s_lshr_b64 is a 32-bit operand
+
+# the shift amount accepts a 32-bit value, so 0.15915494 and its f32 pattern encode inline 248;
+# the 64-bit pattern of the same double is refused
+$ /usr/bin/llvm-mc --assemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030 -show-encoding
+> s_lshl_b64 s[0:1], s[2:3], 0.15915494
+> s_lshl_b64 s[0:1], s[2:3], 0x3e22f983
+> s_lshl_b64 s[0:1], s[2:3], 3
+> s_lshr_b64 s[0:1], s[2:3], 0.15915494
+> s_lshl_b64 s[0:1], s[2:3], 0x3fc45f306dc9c882
+
+	.amdgcn_target "amdgcn-amd-amdhsa--gfx1030"
+	s_lshl_b64 s[0:1], s[2:3], 0.15915494   ; encoding: [0x02,0xf8,0x80,0x8f]
+	s_lshl_b64 s[0:1], s[2:3], 0.15915494   ; encoding: [0x02,0xf8,0x80,0x8f]
+	s_lshl_b64 s[0:1], s[2:3], 3            ; encoding: [0x02,0x83,0x80,0x8f]
+	s_lshr_b64 s[0:1], s[2:3], 0.15915494   ; encoding: [0x02,0xf8,0x80,0x90]
+<stdin>:5:28: error: invalid operand for instruction
+s_lshl_b64 s[0:1], s[2:3], 0x3fc45f306dc9c882
+                           ^
+
+# the same double in a real 64-bit operand prints at full width
+$ /usr/bin/llvm-mc --disassemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030
+> 0x80 0x04 0x80 0xbe 0x00 0xf8 0x80 0x89 0x00 0x02 0x00 0x7e 0x01 0x02 0x02 0x7e 0x03 0x18 0x00 0xf8 0x00 0x01 0x00 0x00 0x00 0x00 0x81 0xbf
+
+	s_mov_b64 s[0:1], 0
+	s_xor_b64 s[0:1], s[0:1], 0.15915494309189532
+	v_mov_b32_e32 v0, s0
+	v_mov_b32_e32 v1, s1
+	exp mrt0 v0, v1, off, off done vm
+	s_endpgm
+
+# s_lshl_b64 s[0:1], s[2:3], 0.15915494 (the vectors row)
+$ /usr/bin/llvm-mc --disassemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030
+> 0x81 0x04 0x82 0xbe 0x02 0xf8 0x80 0x8f 0x00 0x02 0x00 0x7e 0x01 0x02 0x02 0x7e 0x03 0x18 0x00 0xf8 0x00 0x01 0x00 0x00 0x00 0x00 0x81 0xbf
+
+	s_mov_b64 s[2:3], 1
+	s_lshl_b64 s[0:1], s[2:3], 0.15915494
+	v_mov_b32_e32 v0, s0
+	v_mov_b32_e32 v1, s1
+	exp mrt0 v0, v1, off, off done vm
+	s_endpgm
+
+# s_lshr_b64 s[0:1], s[2:3], 0.15915494 (the vectors row)
+$ /usr/bin/llvm-mc --disassemble --triple=amdgcn-amd-amdhsa --mcpu=gfx1030
+> 0x88 0x04 0x82 0xbe 0x02 0xf8 0x80 0x90 0x00 0x02 0x00 0x7e 0x01 0x02 0x02 0x7e 0x03 0x18 0x00 0xf8 0x00 0x01 0x00 0x00 0x00 0x00 0x81 0xbf
+
+	s_mov_b64 s[2:3], 8
+	s_lshr_b64 s[0:1], s[2:3], 0.15915494
+	v_mov_b32_e32 v0, s0
+	v_mov_b32_e32 v1, s1
+	exp mrt0 v0, v1, off, off done vm
+	s_endpgm

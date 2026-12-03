@@ -364,8 +364,22 @@ rejected. A decode-only scan of the corpus finds the float form 360 times in a 6
 `sr_tracing:CS_RaytraceVBuffer_*Binning` records (24237..24242) that the lifter refuses today, and the
 integer form 56,291 times.
 Transcript: `evidence/inline-const-64/llvm-mc.txt`, counts: `evidence/inline-const-64/corpus.txt`.
-Gate: `vectors.py`'s `inline64_ops()` pins ten llvm-mc-encoded programs, integer and double, and requires
-both the ISA reference and the rendered HLSL to hit the expected pair words.
+Gate: `vectors.py`'s `inline64_ops()` pins twelve llvm-mc-encoded programs, integer, double and the two
+shifts below, and requires both the ISA reference and the rendered HLSL to hit the expected pair words.
+
+**The shift amount of `s_lshl_b64`/`s_lshr_b64` is a 32-bit operand.** llvm-mc gfx1030 accepts
+`0.15915494` and its f32 pattern `0x3e22f983` in `ssrc1` (both encode inline 248) and refuses the 64-bit
+pattern `0x3fc45f306dc9c882`, so the instruction reads that operand through the 32-bit source path
+(`sop_src` in the lifter, `ssrc` in the oracle), not `pair_src`/`ssrc64`. Reading it as a pair took the low
+half of the double (`0x6dc9c882`, a shift of 2) instead of the f32 pattern (`0x3e22f983`, a shift of 3);
+the wrong value was equal on both sides, so no census could see it. Of the float inline set only 248 was
+refused by `sop_src` (240..247 already read as their f32 pattern), so `sop_src` now accepts 248 where the
+caller marks the operand 32-bit wide (`float_const=True`, used by these two opcodes only). A decode-only scan of the corpus finds 2,724
+of the two opcodes (`s_lshl_b64` 2,392, `s_lshr_b64` 332), every shift amount an integer inline constant
+(128+1, 2, 6, 8, 23), where the pair and the 32-bit path carry the same low dword, so no lifted record
+changes. The same path also makes `vcc_hi`, `m0` and `exec_hi` legal shift amounts, which `pair_src`
+refused; the corpus has none, and `m0` reads 0 on both sides (`render.py` initialises it to 0). Transcript:
+`evidence/shift-operand/llvm-mc.txt`, counts: `evidence/shift-operand/corpus.txt`.
 
 Full-corpus census (`blocker_census.py <shaders.rpf> --lanes 8`, 26,503 records): 4,390 lift clean and
 4,388 compile on both sides; equivalent 3,143/3,155 before and 3,143/3,151 after, with CS going from five

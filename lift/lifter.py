@@ -137,7 +137,7 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
     def s(self, index):
         return "s%d" % index
 
-    def sop_src(self, raw, literal=None):
+    def sop_src(self, raw, literal=None, float_const=False):
         if raw == 255:
             return "0x%08Xu" % (literal if literal is not None else 0)
         if raw == 106:
@@ -151,7 +151,7 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
             return "exec_lo"
         if raw == 127:
             return "exec_hi"
-        if raw in (251, 252, 253, 239, 254, 250, 249, 248):
+        if raw in (251, 252, 253, 239, 254, 250, 249) or (raw == 248 and not float_const):
             raise Unsupported("sop_src_%d" % raw, self.offset)
         if 128 <= raw <= 192:
             return "%du" % (raw - 128)
@@ -543,15 +543,15 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
 
     def sop2_b64(self, name, f):
         a_lo, a_hi = self.pair_src(f["ssrc0"], f.get("literal"), f.get("literal_hi"))
-        b_lo, b_hi = self.pair_src(f["ssrc1"], f.get("literal"), f.get("literal_hi"))
         dlo, dhi = self.pair_dst(f["sdst"])
         if name == "s_cselect_b64":
+            b_lo, b_hi = self.pair_src(f["ssrc1"], f.get("literal"), f.get("literal_hi"))
             self.store_pair(f["sdst"], "scc ? %s : %s" % (a_lo, b_lo), "scc ? %s : %s" % (a_hi, b_hi))
             return
         if name in ("s_lshl_b64", "s_lshr_b64"):
             self.temps += 1
             k = "k%d" % self.temps
-            self.body.append("uint %s = %s & 63u;" % (k, b_lo))
+            self.body.append("uint %s = %s & 63u;" % (k, self.sop_src(f["ssrc1"], f.get("literal"), float_const=True)))
             self.body.append("uint %sl = 0u; uint %sh = 0u;" % (k, k))
             self.body.append("if (%s == 0u) {" % k)
             self.body.append("    %sl = %s; %sh = %s;" % (k, a_lo, k, a_hi))
@@ -576,6 +576,7 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
             self.body.append("%s = %sh;" % (dhi, k))
             self.scc_known = False
             return
+        b_lo, b_hi = self.pair_src(f["ssrc1"], f.get("literal"), f.get("literal_hi"))
         expr = {"s_and_b64": ("%s & %s", "%s & %s"), "s_or_b64": ("%s | %s", "%s | %s"),
                 "s_xor_b64": ("%s ^ %s", "%s ^ %s"), "s_andn2_b64": ("%s & ~%s", "%s & ~%s"),
                 "s_orn2_b64": ("%s | ~%s", "%s | ~%s"), "s_nand_b64": ("~(%s & %s)", "~(%s & %s)"),
