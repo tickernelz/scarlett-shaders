@@ -196,21 +196,30 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
             raise Unsupported("template_unverified", self.offset)
         self.vw(dst, expr)
 
-    def vop3_src(self, f, k):
+    def vop3_src(self, f, k, bits=False):
         op = (f["src0"], f["src1"], f["src2"])[k]
         neg, ab = f["neg"][k], f["abs"][k]
         if not (neg or ab):
             return self.operand(op)
         if op.kind in ("literal", "iconst", "fconst"):
             raise Unsupported("vop3_modifier_const", self.offset, "%s on %s %r" % ("neg" if neg else "abs", op.kind, op.value))
-        return modifiers.hlsl_source(self.operand(op), neg, ab)
+        text = self.operand(op)
+        if bits:
+            if ab:
+                text = "((%s) & 0x7FFFFFFFu)" % text
+            if neg:
+                text = "((%s) ^ 0x80000000u)" % text
+            return text
+        return modifiers.hlsl_source(text, neg, ab)
 
     def vop3_cmp(self, ins):
         f = ins.fields
         if f["vdst"] > 106:
             raise Unsupported("vop3_cmp_sdst_%d" % f["vdst"], ins.offset)
         modifiers.check(f, ins.offset, F, sources=(1, 1, 0), result=False)
-        cond = self.subst(self.template(CMP, ins.name)[0], {"a": self.vop3_src(f, 0), "b": self.vop3_src(f, 1)})
+        reads_bits = ins.name in ("v_cmp_class_f32", "v_cmpx_class_f32")
+        cond = self.subst(self.template(CMP, ins.name)[0],
+                          {"a": self.vop3_src(f, 0, reads_bits), "b": self.vop3_src(f, 1, reads_bits)})
         self.temps += 1
         mask = "p%d" % self.temps
         self.body.append("    uint %s = (%s) ? 0xFFFFFFFFu : 0u;" % (mask, cond))

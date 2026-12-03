@@ -10,7 +10,7 @@ import evaluate as ev
 import lift
 import vectors_exec
 import vectors_mtbuf
-from evaluate import (bits, class_f32 as _class_f32, f16_round, f16_to_f32, f2i, f2u, f32, f32bits, flush_denormal_bits,
+from evaluate import (bits, f16_round, f16_to_f32, f2i, f2u, f32, f32bits, flush_denormal_bits,
                       flushed, ftz_of, i2f, i32, set_flush, u2f, u32, u32 as U32)
 
 
@@ -307,6 +307,23 @@ def scc(fn):
     return lambda a, b: 1 if fn(a, b) else 0
 
 
+def ref_class_f32(a, b):
+    word = u32(a)
+    x = struct.unpack("<f", struct.pack("<I", word))[0]
+    sign = word >> 31
+    if math.isnan(x):
+        bit = 1 if (word >> 22) & 1 else 0
+    elif math.isinf(x):
+        bit = 2 if sign else 9
+    elif x == 0.0:
+        bit = 5 if sign else 6
+    elif abs(x) < 2.0 ** -126:
+        bit = 4 if sign else 7
+    else:
+        bit = 3 if sign else 8
+    return 1 if (1 << bit) & u32(b) else 0
+
+
 REF = {
     "v_add_f32": ff2(lambda a, b: a + b), "v_sub_f32": ff2(lambda a, b: a - b), "v_subrev_f32": ff2(lambda a, b: b - a),
     "v_mul_f32": ff2(lambda a, b: a * b), "v_mul_legacy_f32": mul_legacy_bits,
@@ -357,7 +374,7 @@ REF = {
     "v_perm_b32": lambda a, b, c: ev.perm_b32(a, b, c),
     "v_add_lshl_u32": lambda a, b, c: u32(a + (b << (c & 31))), "v_and_or_b32": lambda a, b, c: u32((a & b) | c),
     "v_or3_b32": lambda a, b, c: u32(a | b | c), "v_xor3_b32": lambda a, b, c: u32(a ^ b ^ c), "v_div_fmas_f32": fma_ref,
-    "v_cmp_f_f32": lambda a, b: 0, "v_cmp_tru_f32": lambda a, b: 1, "v_cmp_class_f32": lambda a, b: _class_f32(a, b) != 0,
+    "v_cmp_f_f32": lambda a, b: 0, "v_cmp_tru_f32": lambda a, b: 1, "v_cmp_class_f32": ref_class_f32,
     "v_cmp_lt_f32": cmpf(lambda a, b: a < b), "v_cmp_eq_f32": cmpf(lambda a, b: a == b), "v_cmp_le_f32": cmpf(lambda a, b: a <= b),
     "v_cmp_gt_f32": cmpf(lambda a, b: a > b), "v_cmp_lg_f32": cmpf(lambda a, b: a != b), "v_cmp_ge_f32": cmpf(lambda a, b: a >= b),
     "v_cmp_o_f32": cmpf(lambda a, b: not (math.isnan(a) or math.isnan(b))), "v_cmp_u_f32": cmpf(lambda a, b: math.isnan(a) or math.isnan(b)),
@@ -446,6 +463,10 @@ def inputs_for(op, arity):
         pool = Fv
     if op in ("v_dot2c_f32_f16", "v_dot4c_i32_i8"):
         pool = [0x3C003C00, 0xBC004000, 0x010201FF, 0xFF02FF03, 0, 0xFFFFFFFF]
+    if op in ("v_cmp_class_f32", "v_cmpx_class_f32"):
+        values = [0x7F800001, 0x7FC00000, 0xFF800000, 0x7F800000, 0x80000001, 0x00000001, 0x80000000, 0x00000000, 0xBF800000, 0x3F800000]
+        masks = [0x3FF, 0x000] + [1 << k for k in range(10)]
+        return [(v, m) for v in values for m in masks]
     out = []
     if arity == 1:
         return [(a,) for a in pool]
