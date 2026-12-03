@@ -1002,3 +1002,60 @@ inputs give 0.
   cases fail, so the tests do discriminate.
 - `vectors.py` and `vectors.py --denorm preserve`: every section fail=0 including the denorm
   rows; `unittest discover -s tests`: 89 tests OK, 1 skipped.
+
+## 22. A compute shader's lane test: EXEC per lane, not a return
+
+`v_cmpx_*` used to end a compute thread: the lifter emitted `if (!(cond)) return;`.
+That is only right while nothing can bring the lane back. The compiler wraps an
+if-block with `s_and_saveexec_b64` (or a bare `s_mov_b64 sX, exec`) and restores EXEC
+at the end (`s_mov_b64 exec, sX` or `s_mov_b32 exec_lo, sX`), so a lane killed inside
+the block is live again after it. The return model dropped that lane's later writes;
+the lifter refused the record instead (`cs_cmpx_exec_restored`, 2199 of 2689 CS
+records). Record 24537 `waterTex:CS_ComputeDeepOceanGradients` is the measured
+example: 53 instructions, two save/kill/restore blocks and the only `image_store` at
+the end, which the return model lost for every lane.
+
+- **The lane clears its EXEC bit**, the same emission a pixel shader uses:
+  `exec_lo = exec_lo & ~(1u << lane)`, the 64-bit form through `exec_hi`.
+- **Every side effect is predicated on that bit**: VGPR writes (`vw`), data-share
+  writes, image stores, buffer stores and the export snapshots. A compute record
+  predicates whenever `masks_exec` finds a lane test, a saveexec or a write to 126/127,
+  which is the rule the graphics stages already use. Scalar ops (buffer loads, moves)
+  stay unpredicated, because a wave's scalar state is uniform.
+- **EXEC stays a real register on both halves.** `s_mov_b64 sX, exec` saves the pair
+  and `s_mov_b64 exec, sX`, `s_mov_b32 exec_lo, sX`, `s_and_b32 exec_lo, sX` and
+  `s_andn2_b32 exec_lo, sX` write it back. The corpus restores the low half more often
+  than it restores the pair: of the 2199 refusals, 1349 were `s_mov_b32 exec_lo, sX`,
+  723 `s_mov_b64 exec, sX`, 66 `s_and_b32 exec_lo, sX`, 60 `s_andn2_b32 exec_lo, sX`
+  and one `s_xor_b64 exec, sX`. That is why the model keeps both halves instead of a
+  single `uint lane_exec`: a half restore must leave the other half alone.
+- **The bit index is the ISA reference's lane.** For a compute thread the reference
+  uses `lid = tid.x & (wave - 1)`, so `exec_lane` emits the same expression. A saved
+  mask that is later ANDed, XORed or counted then holds the same value on both sides;
+  the linear thread index would place the same thread on a different bit and disagree
+  on that arithmetic.
+
+**Measured** (full corpus, 8 CPU lanes, `blocker_census.py --stride 1`): CS lift clean
+138 -> 195, compiles 138 -> 195, equivalent 113 -> 126 of 2689 records (checked
+118 -> 128), no CS record lost and no baseline record regressed. Whole corpus: lift
+clean 4390 -> 4447, compiles 4388 -> 4445, equivalent 3143 -> 3156. Record 24537 lifts
+and matches the ISA reference on 512 written words with 0 mismatched. Thirteen records
+that were not equivalent before are equivalent now; the unpredicated store was their
+only mismatch. `cs_cmpx_exec_restored` no longer appears in the blocker table.
+
+**Gates.** `vectors_exec.exec_ops` replaces the two CS exit rows with four: the
+save/kill/restore program is compared against the workgroup reference word for word,
+a second program writes inside a killed block and again after the restore (8 groupshared
+words, none from the dead lanes, values included), and the same program lifted with
+predication off must differ. All 22 exec rows pass, `vectors.py` exits 0, and
+`unittest discover -s tests` is 99 tests OK, 1 skipped.
+
+**Not covered.** Two newly lifted CS records are not equivalent:
+`deferred_tiled:CS_GenerateNormalConesSecondPass` (504 of 764 words; a loop with
+`s_cbranch_scc1` back over the save/kill/restore region whose later stores depend on
+words the group wrote) and the already-mismatching
+`water_tessellation_textures:CS_CalcGradientsRootNode`. The first is attributed to
+neither side yet: per-thread runs on a fixed memory image agree, the group run with
+cross-thread reads does not. Both stay outside the equivalent set. `s_wqm_b32` and
+`s_and_saveexec_b32` (the 32-bit saveexec) are now the largest single blockers behind
+the class.
