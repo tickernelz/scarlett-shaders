@@ -1,7 +1,7 @@
 {
- "meta": {"command": "python3 blocker_census.py <shaders.rpf> --stride 1 --lanes 8", "corpus_records": 26503, "git_head": "1b5ccb9adb5ae4e005ac5cd49e94bb853d360b7c", "lanes": 8, "lifter_digest": "43f75ec54f55b3fc", "measured_on": "2026-12-04", "seconds": 365.8, "stride": 1},
- "summary": {"classes": 245, "compiles": 4445, "distinct_ops": 263, "equivalent": 3156, "equivalent_checked": 3165, "lift_clean": 4447, "records": 26503},
- "stages": {"CS": {"compiles": 195, "equivalent": 126, "equivalent_checked": 128, "lift_clean": 195, "multi_hw_stage": 0, "records": 2689}, "GS": {"compiles": 0, "equivalent": 0, "equivalent_checked": 0, "lift_clean": 0, "multi_hw_stage": 0, "records": 195}, "MS": {"compiles": 908, "equivalent": 0, "equivalent_checked": 0, "lift_clean": 908, "multi_hw_stage": 0, "records": 9282}, "PS": {"compiles": 2446, "equivalent": 2165, "equivalent_checked": 2166, "lift_clean": 2448, "multi_hw_stage": 0, "records": 12101}, "VS": {"compiles": 896, "equivalent": 865, "equivalent_checked": 871, "lift_clean": 896, "multi_hw_stage": 195, "records": 2236}},
+ "meta": {"command": "python3 blocker_census.py <shaders.rpf> --stride 1 --lanes 8", "corpus_records": 26503, "git_head": "7574e9351c79bf396e1ccc5c79cb443ee2c93731", "lanes": 8, "lifter_digest": "2c86eefdb9839076", "measured_on": "2026-12-04", "seconds": 613.3, "stride": 1},
+ "summary": {"classes": 245, "compiles": 4445, "distinct_ops": 263, "equivalent": 3157, "equivalent_checked": 3165, "lift_clean": 4447, "records": 26503},
+ "stages": {"CS": {"compiles": 195, "equivalent": 127, "equivalent_checked": 128, "lift_clean": 195, "multi_hw_stage": 0, "records": 2689}, "GS": {"compiles": 0, "equivalent": 0, "equivalent_checked": 0, "lift_clean": 0, "multi_hw_stage": 0, "records": 195}, "MS": {"compiles": 908, "equivalent": 0, "equivalent_checked": 0, "lift_clean": 908, "multi_hw_stage": 0, "records": 9282}, "PS": {"compiles": 2446, "equivalent": 2165, "equivalent_checked": 2166, "lift_clean": 2448, "multi_hw_stage": 0, "records": 12101}, "VS": {"compiles": 896, "equivalent": 865, "equivalent_checked": 871, "lift_clean": 896, "multi_hw_stage": 195, "records": 2236}},
  "classes": [
   {"blocked": 11400, "blocked_by_stage": {"CS": 1706, "MS": 6443, "PS": 2251, "VS": 1000}, "class": "needs_descriptor", "ops": {"needs_descriptor": 11400}, "unlocks": 1778, "unlocks_by_stage": {"CS": 21, "MS": 1719, "VS": 38}},
   {"blocked": 6187, "blocked_by_stage": {"CS": 46, "PS": 6141}, "class": "ds_swizzle_qdmode", "ops": {"ds_swizzle_qdmode": 6187}, "unlocks": 712, "unlocks_by_stage": {"PS": 712}},
@@ -633,7 +633,6 @@
   {"detail": "components=96 mismatch=1 lane=3 param1.x isa=e9b1dbcc hlsl=ea31dbcc", "name": "VS_UpdateDisturb_90f4952a_Wrapped", "stage": "VS"},
   {"detail": "components=192 mismatch=5 lane=0 pos0.x isa=6b7e501b hlsl=6bfe501b", "name": "VS_RasterizeWaterIndirectHW_BorderQuads_8928628f_Wrapped", "stage": "VS"},
   {"detail": "components=64 mismatch=4 lane=0 mrt1.x isa=3f400000 hlsl=3f800000", "name": "PS_InteriorDraw_3e9c96e1_Wrapped", "stage": "PS"},
-  {"detail": "words=764 mismatch=504 mem[0x10] isa=a27d483d hlsl=00000000", "name": "deferred_tiled:CS_GenerateNormalConesSecondPass_fc178e1f_Wrapped", "stage": "CS"},
   {"detail": "words=2048 mismatch=2048 mem[0xf51a5368] isa=00000000 hlsl=80000000", "name": "water_tessellation_textures:CS_CalcGradientsRootNode_adb62004_Wrapped", "stage": "CS"}
  ],
  "not_checked": [
