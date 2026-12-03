@@ -1,18 +1,5 @@
 #!/usr/bin/env python3
-"""Compute (CS) census for the per-lane EXEC model: per-record lift, compile and equivalence.
-
-census    writes one JSON row per CS record: blockers, dxc/dxv status, equivalence.
-summarize compares two row files and classifies every record honestly:
-
-  equivalence_gained      before mismatch, after equivalent
-  newly_lifted_equivalent before blocked, after equivalent
-  newly_lifted_unchecked  before blocked, after valid but no usable check (reason kept)
-  lost_checks             before checked (equivalent or mismatch), after unchecked
-  not_equivalent_after    after mismatch
-  equivalence_regressions before equivalent, after mismatch
-
-No record may be counted as a gain unless the before side was actually checked.
-"""
+"""Per-record CS census, and an honest before/after comparison of its rows."""
 import argparse
 import hashlib
 import json
