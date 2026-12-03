@@ -1075,7 +1075,7 @@ keep their verdict and change word count (`cs_clear_material_tiles` 2108 -> 1148
 `CS_CombinedReflectionsFast` 540 -> 316); no record is lost and none regresses. For
 `cs_clear_material_tiles` the old union held 960 ISA-only keys (stale zero-valued writes
 from a stale descriptor) and 60 HLSL-only keys; the fixed run has 124 keys on both sides,
-identical.
+identical. Per-record evidence: `evidence/cs-table-load/summary.json`.
 
 **Not covered.** `water_tessellation_textures:CS_CalcGradientsRootNode` still differs on
 all 2048 words, and CS records that raise `cs_nested_barrier` or write no words remain
