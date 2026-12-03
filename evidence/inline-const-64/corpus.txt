@@ -1,0 +1,18 @@
+decode-only scan of the corpus: 64-bit SOP1/SOP2 operands carrying an inline constant
+
+float inline in a 64-bit SOP1/SOP2 operand: 360 occurrences
+   ('CS', 's_mov_b64', 243) 360 (24237, 'sr_tracing:CS_RaytraceVBuffer_ShaderBinn', '0x73dc')
+integer inline -1..-16 in a 64-bit SOP1/SOP2 operand: 56291 occurrences in 11 op/stage shapes
+   ('PS', 's_xor_b64') 22094
+   ('MS', 's_xor_b64') 14870
+   ('MS', 's_mov_b64') 9282
+   ('CS', 's_xor_b64') 6971
+   ('CS', 's_or_saveexec_b64') 1148
+   ('PS', 's_or_saveexec_b64') 1079
+   ('VS', 's_xor_b64') 437
+   ('VS', 's_cselect_b64') 195
+   ('GS', 's_cselect_b64') 195
+   ('MS', 's_or_saveexec_b64') 17
+   ('VS', 's_or_saveexec_b64') 3
+
+record 24237 sr_tracing:CS_RaytraceVBuffer_ShaderBinning carries 40 of the 360 (s_mov_b64 s[53], -1.0 at 0x73dc, 0x73f0, 0x7544, ...) and is refused today: cs_cmpx_exec_restored at byte 1548.

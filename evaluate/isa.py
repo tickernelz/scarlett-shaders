@@ -142,6 +142,9 @@ class Isa(object):
         if raw in (107, 124, 127):
             return 0, 0
         if raw >= 128:
+            pair = lift.amdgcn.F64_CONST.get(raw)
+            if pair is not None:
+                return pair[0], pair[1]
             lo = self.ssrc(raw, literal)
             return lo, (0xFFFFFFFF if lo & 0x80000000 else 0)
         return self.s.get(raw, 0), self.s.get(raw + 1, 0)
