@@ -1087,16 +1087,25 @@ enforces at `s_barrier`. `run_hlsl_cs` refuses a barrier under an `if` or a loop
 (`cs_barrier_in_control_flow`), a barrier reached after a branch inside the same
 block (`cs_barrier_after_control_flow`), a block without a terminator
 (`cs_block_fallthrough`) and lanes parked at different barriers
-(`cs_barrier_divergent`). The flat path no longer counts a `} else {` line as one
-extra open block, which is what kept
+(`cs_barrier_divergent`). A dispatcher whose shape does not match what the lifter
+emits is refused instead of read loosely: a body with more than the block chain
+(`cs_dispatch_body`), a condition that is not a decimal `pc == N` value
+(`cs_dispatch_condition`), a repeated block start (`cs_dispatch_duplicate`), a
+final else that is not `break` (`cs_dispatch_tail`) and any statement after the
+dispatcher loop (`cs_dispatch_trailer`). The flat path no longer counts a `} else {`
+line as one extra open block, which is what kept
 `water_tessellation_textures:CS_ApplyHistogramCutOff` refused.
 
 Of the 57 newly lifted records, 37 are equivalent, 19 have no usable check and 1 is
-not equivalent. The 24 records the evaluator used to refuse with `cs_nested_barrier`
-(23 depth_pyramid plus `ApplyHistogramCutOff`) now check equivalent on 640 to 680
-written words, as does `depth_pyramid:CS_DepthPyramid2`, which was already lifted
-at `25407e2`; `ShallowWaterSim:CS_UpscaleForRendering` also gains a check it used
-to refuse as divergent. Four records that had a check before are unchecked now: the
+not equivalent. The 23 depth_pyramid records the evaluator used to refuse with
+`cs_nested_barrier` now check equivalent on 640 to 680 written words, and so does
+`depth_pyramid:CS_DepthPyramid2`, which was already lifted at `25407e2`.
+`water_tessellation_textures:CS_ApplyHistogramCutOff` carried the same refusal for
+a different reason: its barrier already sits at the top level of the flat lift and
+only the `} else {` depth miscount made it look nested, so it is equivalent without
+running a barrier at all (2 written words), and the flat-else test pins the count.
+`ShallowWaterSim:CS_UpscaleForRendering` also gains a check it used to refuse as
+divergent. Four records that had a check before are unchecked now: the
 three previous `lost_checks` (`EntityMask:CS_EntityMask_BlurSynthesis_4Channels`
 was 512/512, `..._6Channels` 1024/1024 and
 `water_shading:CS_RefractionRayEstimationBlur` 128/512) and
