@@ -360,8 +360,9 @@ the same way, and a record that turned EXEC into `ffffffff:ffffffff` kept runnin
 Oracle: llvm-mc gfx1030 maps the 64-bit `-1` (and `0xffffffffffffffff`) to inline constant 193 and
 `0xffffffff` to a 32-bit literal; it maps `0xbff0000000000000` to 243 and `0x3fc45f306dc9c882` to 248,
 while `0xffffffffbf800000` and the f32 pattern `0x3e22f983` are literals and `0x3fc45f306dc9c883` is
-rejected. A decode-only scan of the corpus finds the float form 360 times in a 64-bit operand (record
-24237 `sr_tracing:CS_RaytraceVBuffer_ShaderBinning` has 40 of them) and the integer form 56,291 times.
+rejected. A decode-only scan of the corpus finds the float form 360 times in a 64-bit operand, in six
+`sr_tracing:CS_RaytraceVBuffer_*Binning` records (24237..24242) that the lifter refuses today, and the
+integer form 56,291 times.
 Transcript: `evidence/inline-const-64/llvm-mc.txt`, counts: `evidence/inline-const-64/corpus.txt`.
 Gate: `vectors.py`'s `inline64_ops()` pins ten llvm-mc-encoded programs, integer and double, and requires
 both the ISA reference and the rendered HLSL to hit the expected pair words.

@@ -1,4 +1,11 @@
 {
+ "provenance": {
+  "before_head": "8682c003bb69cf318d8c8d70088a6c5763ef1a11",
+  "after_head": "46729e658fd43b7c4af5851f479aca8aafe59633",
+  "after_worktree_head": "46729e658fd43b7c4af5851f479aca8aafe59633",
+  "before_lifter_digest": "9ccfb14afc6e73a6",
+  "after_lifter_digest": "ac47802a51411645"
+ },
  "before": {
   "meta": {
    "command": "python3 blocker_census.py <shaders.rpf> --stride 1 --lanes 8",
@@ -66,11 +73,11 @@
   "meta": {
    "command": "python3 blocker_census.py <shaders.rpf> --stride 1 --lanes 8",
    "corpus_records": 26503,
-   "git_head": "8682c003bb69cf318d8c8d70088a6c5763ef1a11",
+   "git_head": "46729e658fd43b7c4af5851f479aca8aafe59633",
    "lanes": 8,
-   "lifter_digest": "a02bb1510c8c244c",
+   "lifter_digest": "ac47802a51411645",
    "measured_on": "2026-12-03",
-   "seconds": 942.5,
+   "seconds": 870.7,
    "stride": 1
   },
   "summary": {
@@ -183,7 +190,7 @@
     "stage": "CS",
     "status": "valid",
     "equivalent": null,
-    "equiv_detail": ""
+    "equiv_detail": "no writes"
    },
    {
     "index": 22487,
@@ -191,7 +198,7 @@
     "stage": "CS",
     "status": "valid",
     "equivalent": null,
-    "equiv_detail": ""
+    "equiv_detail": "no writes"
    },
    {
     "index": 24619,
@@ -199,7 +206,7 @@
     "stage": "CS",
     "status": "valid",
     "equivalent": null,
-    "equiv_detail": ""
+    "equiv_detail": "no writes"
    },
    {
     "index": 24657,
