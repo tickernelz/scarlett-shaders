@@ -331,8 +331,6 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
         if name.startswith("v_cmpx"):
             cond = self.subst(self.template(CMP, name.replace("v_cmpx_", "v_cmp_", 1))[0], {"a": a, "b": b})
             if self.stage == "cs":
-                if self.cs_returned:
-                    raise Unsupported("cs_cmpx_after_return", ins.offset)
                 self.body.append("    if (!(%s)) {" % cond)
                 self.body.append("        return;")
                 self.body.append("    }")
@@ -781,8 +779,6 @@ class Lifter(LaneOps, ImageOps, RenderOps, VertexOps, LinkageOps):
         if ins.format == "vopc":
             if name.startswith("v_cmpx"):
                 if self.stage == "cs":
-                    if self.cs_returned:
-                        raise Unsupported("cs_cmpx_after_return", ins.offset)
                     cond = self.subst(self.template(CMP, name.replace("v_cmpx_", "v_cmp_", 1))[0], {"a": self.operand(f["src0"]), "b": self.operand(f["src1"])})
                     self.body.append("    if (!(%s)) {" % cond)
                     self.body.append("        return;")
