@@ -63,7 +63,8 @@ ALU3 = {
     "v_bfe_u32": ("bfe(c, b, a)", U), "v_bfi_b32": ("bfi(c, a, b)", U),
     "v_alignbit_b32": ("funnelshift_r(a, b, c)", U), "v_alignbyte_b32": ("funnelshift_r(a, b, (c & 3u) * 8u)", U),
     "v_min3_f32": ("min(min(f(a), f(b)), f(c))", F), "v_max3_f32": ("max(max(f(a), f(b)), f(c))", F),
-    "v_med3_f32": ("med3(f(a), f(b), f(c))", F),
+    "v_med3_f32": ("med3(f(a), f(b), f(c))", F), "v_med3_i32": ("med3_i32(a, b, c)", U),
+    "v_med3_u32": ("max(min(a, b), min(max(a, b), c))", U), "v_lshl_or_b32": ("(a << (b & 31u)) | c", U),
     "v_mul_lo_u32": ("a * b", U), "v_mul_hi_u32": ("mulhi(a, b)", U), "v_mul_hi_i32": ("mulhi_i(a, b)", U),
     "v_add3_u32": ("a + b + c", U), "v_add_nc_u32": ("a + b", U), "v_sub_nc_u32": ("a - b", U),
     "v_subrev_nc_u32": ("b - a", U), "v_add_f32": ("f(a) + f(b)", F), "v_sub_f32": ("f(a) - f(b)", F),
@@ -195,4 +196,5 @@ TESTED = {
     "v_or3_b32", "v_or_b32", "v_rcp_clamp_f32", "v_rcp_f32", "v_rndne_f32", "v_rsq_clamp_f32", "v_rsq_f32",
     "v_sin_f32", "v_sqrt_f32", "v_sub_f32", "v_sub_i32", "v_sub_nc_u32", "v_sub_u32", "v_subrev_f32",
     "v_subrev_i32", "v_subrev_nc_u32", "v_subrev_u32", "v_trunc_f32", "v_xad_u32", "v_xnor_b32", "v_xor3_b32",
-    "v_xor_b32", "v_perm_b32", "v_rcp_iflag_f32", "s_bitset1_b32", "v_cvt_f16_f32", "v_cmp_class_f32"}
+    "v_xor_b32", "v_perm_b32", "v_rcp_iflag_f32", "s_bitset1_b32", "v_cvt_f16_f32", "v_cmp_class_f32", "v_lshl_or_b32",
+    "v_med3_i32", "v_med3_u32"}

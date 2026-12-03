@@ -58,6 +58,7 @@ uint class_f32(uint a, uint mask) { uint e = (a >> 23) & 0xFFu; uint m = a & 0x7
     else if (e == 0u) { bit = m ? (s ? 4u : 7u) : (s ? 5u : 6u); }
     else { bit = s ? 3u : 8u; }
     return (1u << bit) & mask; }
+uint med3_i32(uint a, uint b, uint c) { int x = asint(a); int y = asint(b); int z = asint(c); return asuint(max(min(x, y), min(max(x, y), z))); }
 float rcp(float a) { return 1.0 / a; }
 float rsqrt(float a) { return 1.0 / sqrt(a); }
 float2 f16topair(uint v) { return float2(f16tof32(v & 0xFFFFu), f16tof32(v >> 16)); }
