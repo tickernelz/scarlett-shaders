@@ -1,6 +1,7 @@
 {
  "denorm": "preserve",
  "denorm_recorded": "preserve",
+ "default_words_mode": "expect",
  "results": [
   {
    "index": 40,

@@ -904,7 +904,7 @@ its loop condition reads VCC, which the phantom destination had left at 0.
 
 `python3 vectors.py`: decoder 67/67, scc_expr 10,752/10,752, per-op 4,411/4,411, programs,
 pair_ops, exec_ops, vcc_branch_ops (12 rows), texture and mtbuf models all fail=0. `python3 -m
-unittest discover -s tests`: 82 tests, OK (1 skipped). `check-comments.py` 0 findings,
+unittest discover -s tests`: 85 tests, OK (1 skipped). `check-comments.py` 0 findings,
 `check-file-size.sh` and `check-task-ids.sh` clean.
 
 **Not covered.** The `v_cmp_*_e64` form with an explicit SGPR destination is still refused by the
@@ -952,12 +952,15 @@ inputs give 0.
 - `gpu/parity_run.py prepare ... --stage MS --denorm flush`: 21 lifted, 42 jobs; the device runs
   all 42 with no unwritten word.
 - `compare --denorm flush`: plain 21/21 and Gis 21/21, 0 mismatched of the 16,632 words the
-  device wrote, so coverage is 100% (16,632 checked: 1,019 exported words plus 15,613 words the
-  record never exports, expected to stay at the declared default 0). Of the exported 1,019 words
-  624 are NaN on both sides, where same_word cannot fail, so 395 are decidable. The default rule
-  is `--default-words expect` (the default); `--default-words skip` restores the exported-only
-  comparison. Each row reports `words`, `written`, `nan_both`, `decidable`, `default_words`
-  and `default_mismatch`, and the summary adds both coverage ratios.
+  device wrote: 1,019 exported (624 NaN on both sides, where same_word cannot fail, so 395
+  decidable) plus 15,613 words the record never exports, expected to stay at the declared default
+  0. The default rule is `--default-words expect` (the default); `--default-words skip` restores
+  the exported-only comparison and writes a `_defaultskip` file instead of overwriting. The
+  summary keeps the three ratios apart: `coverage` = checked/written (1.0), `coverage_exported`
+  = exported/written (0.0613), `coverage_decidable` = exported decidable/written (0.0237, the
+  arithmetic coverage). Rows carry `words`, `default_words`, `checked`, `written`,
+  `nan_both`, `decidable` and `default_mismatch`, and the parity file carries
+  `default_words_mode`.
 - `compare --denorm preserve` on a readback whose DXIL sha256 is identical to the flush readback:
   also 21/21 with 0 mismatched of 16,632 words. With the gate's EXEC model, a lane outside the
   mask contributes its declared default (0) in both modes, so the device run no longer separates
@@ -983,4 +986,4 @@ inputs give 0.
   for the same compare without it). The numbers above come from a readback made at merge
   commit `bb61e82`, the same tree that produced this section.
 - `vectors.py` and `vectors.py --denorm preserve`: every section fail=0 including the denorm
-  rows; `unittest discover -s tests`: 82 tests OK, 1 skipped.
+  rows; `unittest discover -s tests`: 85 tests OK, 1 skipped.

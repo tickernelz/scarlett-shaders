@@ -1,6 +1,7 @@
 {
  "denorm": "flush",
  "denorm_recorded": "flush",
+ "default_words_mode": "expect",
  "results": [
   {
    "index": 40,

@@ -9,9 +9,10 @@ DXC_DIR tools/dxc.
     "pgpu: done jobs=42 failed=0"; the output buffer is filled with 0xCDCDCDCD first, so a job fails
     when any word is left unwritten (0 here).
   python3 gpu/parity_run.py compare <rpf> --dir <d> --denorm flush
-    plain 21/21 and Gis 21/21, 0 of 1,019 words mismatched (parity_denorm_flush.json,
-    copied to parity_flush.json). The file is {"denorm", "denorm_recorded", "results"},
-    and the default name carries the mode.
+    plain 21/21 and Gis 21/21, 0 mismatched of the 16,632 words the device wrote
+    (parity_denorm_flush.json, copied to parity_flush.json). The file is
+    {"denorm", "denorm_recorded", "default_words_mode", "results"}, and the name carries the mode;
+    --default-words skip writes parity_denorm_<mode>_defaultskip.json instead of overwriting it.
 
 Readback provenance and the freshness rule:
   prepare saves the lift text it compiled from in <d>/hlsl/<row["hlsl"]>, and the DXIL the
@@ -26,22 +27,24 @@ Readback provenance and the freshness rule:
   it (framework 61e6306, same box), so the check costs about 0.36 s for 21 records.
 
 Coverage of the comparator:
-  each record writes 63 vertices x 3 targets x 4 words = 756 words (16,632 for 21 records).
-  compare checks all 16,632: the 1,019 words the record exports (of which 624 are NaN on both
-  sides, where same_word can never fail, so 395 are decidable) plus the 15,613 words it does
-  not export, where it expects the declared default 0. Coverage is 100%, decidable coverage is
-  2.37% of the exported set. The rule is --default-words expect (a word the record does not
-  export must be 0); --default-words skip restores the exported-only comparison. Measured
-  before the rule: only 1,019 of 16,632 words were checked (6.13%), and all 15,613 skipped
-  words were exactly 0x00000000 on the device. Every result row carries "words", "written",
-  "nan_both", "decidable", "default_words" and "default_mismatch", and the summary prints
-  "coverage" and "coverage_decidable".
+  21 records x 63 vertices x 66 targets x 4 words = 16,632 words (2 to 6 targets per record,
+  66 in total; 63 x 66 x 4 = 16,632). compare checks all of them: the 1,019 words the record
+  exports (624 of them NaN on both sides, where same_word can never fail, so 395 decidable)
+  plus the 15,613 words it does not export, where it expects the declared default 0. The rule
+  is --default-words expect (default); --default-words skip restores the exported-only
+  comparison. The three ratios stay separate so no meaning shifts: coverage = checked/written
+  (1.0), coverage_exported = exported/written (0.0613), coverage_decidable = exported decidable
+  /written (0.0237, the arithmetic coverage). Measured before the rule: only 1,019 of 16,632
+  words were checked (6.13%) and all 15,613 skipped words were exactly 0x00000000 on the
+  device. Every row carries "words", "default_words", "checked", "written", "nan_both",
+  "decidable" and "default_mismatch"; the summary prints all three ratios.
 
 Preserve mode:
-  python3 gpu/parity_run.py prepare ... --denorm preserve, then compare --denorm preserve on a readback
-  whose DXIL sha256 is identical to the flush one: plain 21/21 and Gis 21/21, 0 words
-  (parity_preserve.json). Under these seeds the 21 records do not reach a denormal arithmetic path,
-  so preserve does not separate here; vectors.py --denorm preserve is where the mode is exercised.
+  python3 gpu/parity_run.py prepare ... --denorm preserve, then compare --denorm preserve on that
+  readback: plain 21/21 and Gis 21/21, 0 mismatched of 16,632 words (parity_preserve.json). With
+  the gate's EXEC model a lane outside the record's mask contributes its declared default 0 in
+  both modes, so the device run no longer separates flush from preserve; the mode is exercised by
+  vectors.py --denorm preserve, which has a negative control per path.
 
 Controls:
   - one bit flipped in the readback of record 46 (0046_plain.bin word 96): plain 20/21 with one
@@ -60,6 +63,6 @@ Controls:
 Other gates on the same tree:
   python3 vectors.py                                   every section fail=0, denorm fail=0
   python3 vectors.py --denorm preserve                 every section fail=0, denorm fail=0
-  python3 -m unittest discover -s tests                82 tests OK, 1 skipped
+  python3 -m unittest discover -s tests                85 tests OK, 1 skipped
   python3 measure.py <rpf> --count 100 --lanes 16 --workdir <w> --out <j>   compiles 38, equivalent 38/38
   python3 measure.py <rpf> --count 100 --lanes 16 --stage MS   compiles 21, equivalent 21/21
