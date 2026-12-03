@@ -89,6 +89,7 @@ CMP = {
     "v_cmp_nlt_f32": ("!(f(a) < f(b))", U), "v_cmp_tru_f32": ("1u", U),
     "v_cmp_lt_i32": ("asint(a) < asint(b)", U), "v_cmp_eq_i32": ("asint(a) == asint(b)", U),
     "v_cmp_le_i32": ("asint(a) <= asint(b)", U), "v_cmp_gt_i32": ("asint(a) > asint(b)", U),
+    "v_cmp_class_f32": ("(class_f32(a, b) != 0u)", U),
     "v_cmp_ne_i32": ("asint(a) != asint(b)", U), "v_cmp_ge_i32": ("asint(a) >= asint(b)", U),
     "v_cmp_lt_u32": ("a < b", U), "v_cmp_eq_u32": ("a == b", U), "v_cmp_le_u32": ("a <= b", U),
     "v_cmp_gt_u32": ("a > b", U), "v_cmp_ne_u32": ("a != b", U), "v_cmp_ge_u32": ("a >= b", U),
@@ -194,4 +195,4 @@ TESTED = {
     "v_or3_b32", "v_or_b32", "v_rcp_clamp_f32", "v_rcp_f32", "v_rndne_f32", "v_rsq_clamp_f32", "v_rsq_f32",
     "v_sin_f32", "v_sqrt_f32", "v_sub_f32", "v_sub_i32", "v_sub_nc_u32", "v_sub_u32", "v_subrev_f32",
     "v_subrev_i32", "v_subrev_nc_u32", "v_subrev_u32", "v_trunc_f32", "v_xad_u32", "v_xnor_b32", "v_xor3_b32",
-    "v_xor_b32", "v_perm_b32", "v_rcp_iflag_f32", "s_bitset1_b32", "v_cvt_f16_f32"}
+    "v_xor_b32", "v_perm_b32", "v_rcp_iflag_f32", "s_bitset1_b32", "v_cvt_f16_f32", "v_cmp_class_f32"}

@@ -10,8 +10,8 @@ import evaluate as ev
 import lift
 import vectors_exec
 import vectors_mtbuf
-from evaluate import (bits, f16_round, f16_to_f32, f2i, f2u, f32, f32bits, flush_denormal_bits, flushed, ftz_of,
-                      i2f, i32, set_flush, u2f, u32, u32 as U32)
+from evaluate import (bits, class_f32 as _class_f32, f16_round, f16_to_f32, f2i, f2u, f32, f32bits, flush_denormal_bits,
+                      flushed, ftz_of, i2f, i32, set_flush, u2f, u32, u32 as U32)
 
 
 def bfe(src, off, ln):
@@ -357,7 +357,7 @@ REF = {
     "v_perm_b32": lambda a, b, c: ev.perm_b32(a, b, c),
     "v_add_lshl_u32": lambda a, b, c: u32(a + (b << (c & 31))), "v_and_or_b32": lambda a, b, c: u32((a & b) | c),
     "v_or3_b32": lambda a, b, c: u32(a | b | c), "v_xor3_b32": lambda a, b, c: u32(a ^ b ^ c), "v_div_fmas_f32": fma_ref,
-    "v_cmp_f_f32": lambda a, b: 0, "v_cmp_tru_f32": lambda a, b: 1,
+    "v_cmp_f_f32": lambda a, b: 0, "v_cmp_tru_f32": lambda a, b: 1, "v_cmp_class_f32": lambda a, b: _class_f32(a, b) != 0,
     "v_cmp_lt_f32": cmpf(lambda a, b: a < b), "v_cmp_eq_f32": cmpf(lambda a, b: a == b), "v_cmp_le_f32": cmpf(lambda a, b: a <= b),
     "v_cmp_gt_f32": cmpf(lambda a, b: a > b), "v_cmp_lg_f32": cmpf(lambda a, b: a != b), "v_cmp_ge_f32": cmpf(lambda a, b: a >= b),
     "v_cmp_o_f32": cmpf(lambda a, b: not (math.isnan(a) or math.isnan(b))), "v_cmp_u_f32": cmpf(lambda a, b: math.isnan(a) or math.isnan(b)),

@@ -15,14 +15,14 @@ from .harness import (EDGE, INTERP_SEED, Lds, Mem, PRELUDE_EVAL, STEP_CAP, cond_
                       perm_b32, perm_byte, prelude_functions, ps_system_values, render_env, run_hlsl_cs, sdwa_dst,
                       sdwa_src, spec_args, tid_of, vs_fetch_writes)
 from .isa import Isa, branch_divergence
-from .ops import (FTZ_KEY, FLUSH, Interp, bfe, bfe_i, bfi, bits, dot2c, dot4c, f16_round, f16_to_f32, f2i, f2u, f32,
+from .ops import (FTZ_KEY, FLUSH, Interp, bfe, bfe_i, bfi, bits, class_f32, dot2c, dot4c, f16_round, f16_to_f32, f2i, f2u, f32,
                   f32bits, firstbithigh, firstbitlow, flush_denormal_bits, flushed, fma_float, from_frac, ftz_of,
                   funnelshift_r, hlsl_max,
                   hlsl_min, i24_value, i2f, i32, mad, med3, mul_i24, mul_u24, mulhi, mulhi_i,
                   mulhi_i24, mulhi_u24, rcp, reversebits, rsq, sat, set_flush, sqrt_, same_bits, to_frac, u2f,
                   u32, unpack_i8, truthy)
 
-__all__ = ["EDGE", "FLUSH", "FTZ_KEY", "INTERP_SEED", "Interp", "Isa", "Lds", "Mem", "PRELUDE_EVAL", "STEP_CAP",
+__all__ = ["EDGE", "FLUSH", "FTZ_KEY", "INTERP_SEED", "Interp", "Isa", "Lds", "Mem", "PRELUDE_EVAL", "STEP_CAP", "class_f32",
            "amdgcn", "flush_denormal_bits", "flushed", "ftz_of", "set_flush", "perm_b32", "perm_byte", "sdwa_dst", "sdwa_src",
            "bfe", "bfe_i", "bfi", "bits", "branch_divergence", "cond_value", "cs_env", "cs_regs", "cs_workgroup", "dot2c",
            "dot4c", "entry_lines", "eval_statement", "exec_nodes", "f16_round", "f16_rtz",

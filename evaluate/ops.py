@@ -280,6 +280,21 @@ def bfi(src0, src1, src2):
     return (u32(src0) & u32(src2)) | (u32(src1) & ~u32(src2) & 0xFFFFFFFF)
 
 
+def class_f32(a, b):
+    a = u32(a)
+    b = u32(b)
+    e = (a >> 23) & 0xFF
+    m = a & 0x7FFFFF
+    s = a >> 31
+    if e == 0xFF:
+        bit = 1 if (m >> 22) & 1 else 0 if m else 2 if s else 9
+    elif e == 0:
+        bit = (4 if s else 7) if m else (5 if s else 6)
+    else:
+        bit = 3 if s else 8
+    return (1 << bit) & b
+
+
 def med3(a, b, c, ftz=None):
     fa, fb, fc = flushed(f32(a), ftz), flushed(f32(b), ftz), flushed(f32(c), ftz)
     return f32bits(max(min(fa, fb), min(max(fa, fb), fc)))
