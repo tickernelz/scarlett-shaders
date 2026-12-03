@@ -340,6 +340,9 @@ def compare(args):
                 checked = 0
                 nan_both = 0
                 bad = 0
+                default_words = 0
+                default_bad = 0
+                first_default = ""
                 tolerated = 0
                 widest = 0
                 first = ""
@@ -353,6 +356,14 @@ def compare(args):
                         tgt_tol = tol.get(tgt, [0, 0, 0, 0])
                         for k in range(4):
                             if want[k] is None:
+                                if getattr(args, "default_words", "expect") == "skip":
+                                    continue
+                                got = words[base + n * 4 + k]
+                                default_words += 1
+                                if got != 0:
+                                    default_bad += 1
+                                    if not first_default:
+                                        first_default = "vid=%d %s.%s gpu=%08x default=00000000" % (vid, tgt, "xyzw"[k], got)
                                 continue
                             got = words[base + n * 4 + k]
                             if is_nan_bits(got) and is_nan_bits(want[k]):
@@ -374,6 +385,8 @@ def compare(args):
                 results.append({"index": i, "name": row["name"], "variant": tag, "status": "ok",
                                 "vertices": per_vertex, "words": checked, "written": per_vertex * len(targets) * 4,
                                 "nan_both": nan_both, "decidable": checked - nan_both,
+                                "default_words": default_words, "default_mismatch": default_bad,
+                                "first_default": first_default,
                                 "mismatch": bad, "first": first,
                                 "targets": targets, "dxil_sha256": info["sha256"],
                                 "tolerated_words": tolerated, "widest_ulp": widest})
@@ -386,28 +399,37 @@ def compare(args):
                           "hint": "the lift text differs from the one prepare saved with the readback; run prepare and the device jobs again",
                           "first": stale[0]}, indent=1))
         return 2
-    name = "parity_denorm_%s.json" % args.denorm if (args.vid_offset == 0 and args.mem_offset == 0 and args.nudge == 0 and not args.force_budget) else \
-        "parity_vid_offset%d_mem_offset%d_nudge%d_budget%d_denorm_%s.json" % (
-            args.vid_offset, args.mem_offset, args.nudge, args.force_budget, args.denorm)
+    default_mode = getattr(args, "default_words", "expect")
+    suffix = "" if default_mode == "expect" else "_defaultskip"
+    name = "parity_denorm_%s%s.json" % (args.denorm, suffix) if (args.vid_offset == 0 and args.mem_offset == 0 and args.nudge == 0 and not args.force_budget) else \
+        "parity_vid_offset%d_mem_offset%d_nudge%d_budget%d_denorm_%s%s.json" % (
+            args.vid_offset, args.mem_offset, args.nudge, args.force_budget, args.denorm, suffix)
     with open(os.path.join(args.dir, name), "w") as f:
-        json.dump({"denorm": args.denorm, "denorm_recorded": recorded, "results": results}, f, indent=1)
+        json.dump({"denorm": args.denorm, "denorm_recorded": recorded, "default_words_mode": default_mode,
+                   "results": results}, f, indent=1)
     ok_variants = [r for r in results if r["status"] == "ok"]
     for tag in ("plain", "Gis"):
         sel = [r for r in ok_variants if r["variant"] == tag]
-        passed = [r for r in sel if r["mismatch"] == 0]
+        passed = [r for r in sel if r["mismatch"] == 0 and r.get("default_mismatch", 0) == 0]
         words = sum(r["words"] for r in sel)
+        default_words = sum(r.get("default_words", 0) for r in sel)
+        checked = words + default_words
         written = sum(r.get("written", 0) for r in sel)
         nan = sum(r.get("nan_both", 0) for r in sel)
         decidable = words - nan
         mism = sum(r["mismatch"] for r in sel)
-        print(json.dumps({"variant": tag, "denorm": args.denorm, "records": len(sel), "pass": len(passed),
-                          "words": words, "written": written, "nan_both": nan, "decidable": decidable,
-                          "coverage": round(words / written, 4) if written else None,
+        print(json.dumps({"variant": tag, "denorm": args.denorm, "default_words_mode": default_mode,
+                          "records": len(sel), "pass": len(passed),
+                          "words": words, "default_words": default_words, "checked": checked, "written": written,
+                          "nan_both": nan, "decidable": decidable,
+                          "coverage": round(checked / written, 4) if written else None,
+                          "coverage_exported": round(words / written, 4) if written else None,
                           "coverage_decidable": round(decidable / written, 4) if written else None,
                           "mismatch": mism,
+                          "default_mismatch": sum(r.get("default_mismatch", 0) for r in sel),
                           "tolerated_words": sum(r["tolerated_words"] for r in sel),
                           "widest_ulp": max([r["widest_ulp"] for r in sel] or [0]),
-                          "failing": [r["name"] for r in sel if r["mismatch"]][:8]}, indent=1))
+                          "failing": [r["name"] for r in sel if r["mismatch"] or r.get("default_mismatch")][:8]}, indent=1))
     return 0
 
 
@@ -944,6 +966,8 @@ def main():
     c.add_argument("--nudge", type=int, default=0, help="add N ulps to every compared word: negative control for the tolerance")
     c.add_argument("--force-budget", type=int, default=0, help="override the per-word budget: comparator control on real readback")
     c.add_argument("--denorm", choices=("flush", "preserve"), default="flush")
+    c.add_argument("--default-words", choices=("expect", "skip"), default="expect",
+                   help="a word the record does not export must be the declared default (0); skip compares exports only")
     c.set_defaults(fn=compare)
     args = ap.parse_args()
     return args.fn(args)
