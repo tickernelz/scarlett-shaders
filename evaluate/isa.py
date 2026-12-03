@@ -156,7 +156,7 @@ class Isa(object):
         if n == "s_cselect_b64":
             lo, hi = (a_lo, a_hi) if self.scc else (b_lo, b_hi)
         elif n in ("s_lshl_b64", "s_lshr_b64"):
-            sh = b_lo & 63
+            sh = self.ssrc(f["ssrc1"], f.get("literal")) & 63
             value = (a_hi << 32) | a_lo
             value = (value << sh) & 0xFFFFFFFFFFFFFFFF if n == "s_lshl_b64" else value >> sh
             lo, hi = value & 0xFFFFFFFF, value >> 32
