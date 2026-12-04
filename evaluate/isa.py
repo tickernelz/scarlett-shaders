@@ -7,7 +7,7 @@ from .ops import f16_round, f16_to_f32, f32, f32bits, i32, u32
 from .harness import (img_addr2, img_addr3, img_gather2, img_gather2m, img_gather3, img_gather3s, img_int,
                       img_load3s, img_sample3s,
                       img_load2, img_load2m, img_load3, img_sample2, img_sample2m, img_sample3,
-                      interp_value, lane_regs, mem_word, mtb_conv, mtb_field, mtb_pad, ps_system_values, sdwa_dst,
+                      interp_value, lane_regs, mem_word, mtb_bytes, mtb_conv, mtb_pad, ps_system_values, sdwa_dst,
                       sdwa_src, spec_args)
 
 
@@ -311,7 +311,7 @@ class Isa(object):
         count = i.opcode + 1
         bit = 0
         for k, width in enumerate(widths[:count]):
-            self.v[f["vdst"] + k] = mtb_conv(numfmt, mtb_field(addr, bit, width), width)
+            self.v[f["vdst"] + k] = mtb_conv(numfmt, mtb_bytes(self.load_byte, addr, bit, width), width)
             bit += width
         for k in range(len(widths), count):
             self.v[f["vdst"] + k] = mtb_pad(k, numfmt)
@@ -319,6 +319,13 @@ class Isa(object):
     def desc_base(self, sbase):
         hi = self.s.get(sbase + 1, 0) & 0xFFFF
         return (hi << 32) | self.s.get(sbase, 0)
+
+    def load_word(self, addr):
+        return self.mem.ld(addr) if self.mem is not None else mem_word(addr)
+
+    def load_byte(self, addr):
+        a = u32(addr)
+        return (self.load_word(a) >> ((a & 3) * 8)) & 0xFF
 
     def image(self, i):
         f = i.fields
@@ -633,7 +640,7 @@ class Isa(object):
             soff = 0 if f["soffset"] == lift.SMEM_NULL_SOFFSET else self.s.get(f["soffset"] >> 1, 0)
             addr = self.desc_base(f["sbase"]) + soff + f["offset"]
             for k in range(count):
-                self.wr_s(f["sdst"] + k, mem_word(addr + 4 * k))
+                self.wr_s(f["sdst"] + k, self.load_word(addr + 4 * k))
         elif i.format == "mubuf":
             count = lift.MUBUF_DWORD_LOADS.get(n)
             if count is None:
@@ -646,7 +653,7 @@ class Isa(object):
                                       self.v.get(f["vaddr"], 0), soff, f["offset"],
                                       f["idxen"], f["offen"], vhi)
             for k in range(count):
-                self.wr(f["vdst"] + k, mem_word(addr + 4 * k))
+                self.wr(f["vdst"] + k, self.load_word(addr + 4 * k))
         elif i.format == "mtbuf":
             self.mtbuf(i)
         elif i.format == "vintrp":

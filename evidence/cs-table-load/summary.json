@@ -1,0 +1,95 @@
+{
+ "record": {
+  "index": 22420,
+  "name": "deferred_tiled:CS_GenerateNormalConesSecondPass_fc178e1f_Wrapped",
+  "stage": "CS",
+  "numthreads": [
+   8,
+   8,
+   1
+  ],
+  "rsrc2": "0x98c"
+ },
+ "cause": {
+  "instruction": "s_load_dwordx8 s[4:11], s[0:1], 0x0",
+  "offset": 100,
+  "consumer": "image_store",
+  "consumer_offset": 992,
+  "isa_table_address": "0x2d5800000000",
+  "hlsl_table_address": "0x0",
+  "window_address": "0x0",
+  "lane": 1,
+  "isa_image_base_s4": "0x0",
+  "hlsl_image_base_s4": "0xa27d483d",
+  "isa_descriptor_s6": "0x9c58bb47",
+  "hlsl_descriptor_s6": "0x94a7e8c1",
+  "threads_differing": 63,
+  "threads": 64
+ },
+ "before": {
+  "equivalent": false,
+  "detail": "words=764 mismatch=504 mem[0x10] isa=a27d483d hlsl=00000000"
+ },
+ "after": {
+  "equivalent": true,
+  "detail": "words=512 mismatch=0"
+ },
+ "ab_all_lifted_cs": {
+  "records_lifted": 195,
+  "verdict_changes": [
+   {
+    "index": 22420,
+    "name": "deferred_tiled:CS_GenerateNormalConesSecondPass_fc178e1f_Wrapped",
+    "before": "not equivalent",
+    "after": "equivalent"
+   }
+  ],
+  "word_count_changes": [
+   {
+    "index": 22400,
+    "name": "deferred_mirror:cs_clear_material_tiles_e83cc5ea_Wrapped",
+    "before": "words=2108 mismatch=0",
+    "after": "words=1148 mismatch=0",
+    "isa_only_keys_before": 960,
+    "hlsl_only_keys_before": 60,
+    "keys_after": 124
+   },
+   {
+    "index": 24602,
+    "name": "water_combined_reflections:CS_CombinedReflectionsFast_0ee0bb07_Wrapped",
+    "before": "words=540 mismatch=0",
+    "after": "words=316 mismatch=0"
+   }
+  ]
+ },
+ "negative_control": {
+  "old_load_path_vector_rows": [
+   "exec cs table load sees a store",
+   "exec cs table load uses the stored base"
+  ],
+  "result": "both rows fail with the old path; message exec cs table load uses the stored base: isa=0 hlsl=1"
+ },
+ "census": {
+  "command": "python3 blocker_census.py <shaders.rpf> --stride 1 --lanes 8",
+  "before": {
+   "git_head": "21be4b2dbe48",
+   "cs_equivalent": 126,
+   "cs_checked": 128,
+   "equivalent": 3156,
+   "checked": 3165
+  },
+  "after": {
+   "git_head": "a5d4d808390c",
+   "cs_equivalent": 127,
+   "cs_checked": 128,
+   "equivalent": 3157,
+   "checked": 3165
+  }
+ },
+ "vectors": {
+  "exec_rows": 24,
+  "fail": 0,
+  "unittest": "99 tests OK, 1 skipped",
+  "ruff_F821": "clean"
+ }
+}
